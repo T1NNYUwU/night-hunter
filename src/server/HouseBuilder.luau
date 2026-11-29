@@ -530,6 +530,8 @@ local function applyLighting()
 	atmosphere.Haze = 0.6
 	atmosphere.Parent = Lighting
 	Lighting.ClockTime = 0
+	-- Lighting.LightingStyle = Realistic and PrioritizeLightingQuality = true (Future lighting) are saved in the place:
+	-- game scripts may not write them (Plugin capability). See docs/lighting.md.
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.2
 	Lighting.EnvironmentDiffuseScale = 0.15

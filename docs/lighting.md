@@ -22,9 +22,10 @@ mostly darkness, a cold blue-grey fill, small warm pools.
 
 ## Requirements in the place (not in code)
 
-- **Lighting → Technology = Future.** Set by hand in Studio's Properties (scripts cannot change it). The older
-  modes compute light on a 4-stud grid: a narrow torch beam turns into a dim, square-edged patch, and candle
-  pools smear. Everything in this file assumes Future.
+- **Future lighting:** `Lighting.LightingStyle = Realistic` with `PrioritizeLightingQuality = true`
+  (`Lighting.Technology` is deprecated and hidden in Studio). Saved in the place; game scripts cannot write them. The place had
+  `Soft`, which is shadow-map lighting: a narrow torch beam turned into a dim, square-edged patch.
+  Everything in this file assumes Future.
 - **Workspace → StreamingEnabled = false.** With streaming on, a client first gets only what is within
   64 studs of the character and the rest arrives over the next seconds: the title screen showed a
   half-loaded, unlit house. The house is small (about 16,000 parts); loading it whole is fine.
@@ -38,7 +39,7 @@ mostly darkness, a cold blue-grey fill, small warm pools.
 | Candles lit nothing | Range 3–5 studs, one light per flame (203 lights in the house) |
 | Everything outside a pool was pure black | Colour-grade contrast 0.22 on top of a near-zero ambient and thick haze |
 | Torch: a flat, burnt-out disc with a hard edge | One cone at brightness 8; an unshadowed halo; no bounce |
-| Torch: square-edged patches of light | Lighting technology was not Future (block-grid lighting) |
+| Torch: square-edged patches of light | `LightingStyle` was `Soft` (shadow-map lighting), not Realistic (Future) |
 | Lamps dark at random | The flicker killed each lamp for 0.4–2.5 s about every 11 s: one in eight was dark at any moment |
 | House half-loaded and unlit at the title screen | StreamingEnabled was on |
 

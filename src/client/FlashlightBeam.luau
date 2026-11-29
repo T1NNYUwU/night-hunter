@@ -18,19 +18,15 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
--- At the eyes, a touch right and low. It must not be in front of the camera: with your nose to a wall the
--- light would end up inside the wall and light nothing.
-local OFFSET = CFrame.new(0.25, -0.2, 0.15)
-
 local TORCH = Color3.fromRGB(232, 238, 255)
--- { angle, brightness it adds, range, casts shadows }: the centre is the sum of all six (3.5)
+-- { angle, brightness it adds, range, casts shadows }: the centre is the sum of all six (8), tuned for Future lighting
 local CONES = {
-	{ 14, 1.6, 60, true },
-	{ 22, 0.9, 60, true },
-	{ 32, 0.5, 50, true },
-	{ 44, 0.28, 40, true },
-	{ 58, 0.16, 30, false },
-	{ 74, 0.08, 22, false },
+	{ 20, 3, 80, true },
+	{ 30, 2, 75, true },
+	{ 42, 1.3, 65, true },
+	{ 56, 0.8, 50, true },
+	{ 72, 0.5, 38, false },
+	{ 90, 0.3, 26, false },
 }
 
 local FlashlightBeam = {}
@@ -95,35 +91,21 @@ function FlashlightBeam.start()
 			local fill = Instance.new("PointLight")
 			fill.Name = "Spill"
 			fill.Color = TORCH
-			fill.Range = 10 -- (reaches the floor at your feet, so you see where you step; no farther)
-			fill.Brightness = 0.35
+			fill.Range = 12 -- (reaches the floor at your feet, so you see where you step; no farther)
+			fill.Brightness = 0.6
 			fill.Shadows = false
 			fill.Parent = beam
-			-- the shaft of light in the dusty air, from the lens outward
-			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-			a0.Position = Vector3.new(0, 0, -0.3)
-			a1.Position = Vector3.new(0, 0, -22)
-			a0.Parent, a1.Parent = beam, beam
-			local shaft = Instance.new("Beam")
-			shaft.Name = "Shaft"
-			shaft.Attachment0, shaft.Attachment1 = a0, a1
-			shaft.Width0, shaft.Width1 = 0.35, 7
-			shaft.FaceCamera = true
-			shaft.LightEmission = 1
-			shaft.LightInfluence = 0
-			shaft.Color = ColorSequence.new(TORCH)
-			shaft.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.4, 0.95), NumberSequenceKeypoint.new(1, 1) }) -- (a hint of dust in the air, not a white wedge)
-			shaft.Parent = beam
 		end
 
 		for _, light in lightsOf(handle) do
 			light.Enabled = false
 		end
-		-- The light leaves the torch's lens and goes to the point the camera looks at. (From the camera itself,
-		-- a third-person view put your own body in the beam: its shadow covered everything.)
+		-- The light leaves the torch's lens (the handle's far end, toward where you look) and goes to the point the
+		-- camera looks at. The aim is smoothed, so the hand's walking sway does not shake the beam.
 		local character = player.Character
 		local zoom = (camera.CFrame.Position - camera.Focus.Position).Magnitude
-		local source = if zoom < 1.5 then (camera.CFrame * OFFSET).Position else (handle.CFrame * CFrame.new(0, 0, -0.9)).Position
+		local size = handle.Size
+		local source = handle.Position + camera.CFrame.LookVector * (math.max(size.X, size.Y, size.Z) / 2 + 0.1)
 		rayParams.FilterDescendantsInstances = { character, beam, bounce }
 		local reach = camera.CFrame.LookVector * 90
 		local start = camera.CFrame.Position + camera.CFrame.LookVector * zoom -- (past your own back)
@@ -143,7 +125,7 @@ function FlashlightBeam.start()
 			local spot = hit.Position + hit.Normal * 1.5
 			bounce.Position = if bounce.Parent then bounce.Position:Lerp(spot, 1 - math.exp(-12 * dt)) else spot
 			bounceLight.Color = TORCH:Lerp(hit.Instance.Color, 0.5)
-			level = 0.45 * math.clamp(1 - (hit.Position - source).Magnitude / 55, 0, 1)
+			level = 0.9 * math.clamp(1 - (hit.Position - source).Magnitude / 60, 0, 1)
 		end
 		bounceLight.Brightness += (level - bounceLight.Brightness) * (1 - math.exp(-12 * dt))
 		bounce.Parent = beam.Parent

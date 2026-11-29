@@ -317,6 +317,39 @@ function HunterService.start(house, hooks)
 		if hooks and hooks.onTick then
 			hooks.onTick(sample)
 		end
+		-- Studio only: ServerStorage attribute HunterLog = true prints one line to the Output whenever the hunter
+		-- hears something or picks a new target: what it heard, where everyone really is, what it believes, its choice.
+		if RunService:IsStudio() and game:GetService("ServerStorage"):GetAttribute("HunterLog") == true and (#obs.noises > 0 or target ~= hunter.lastLogged) then
+			hunter.lastLogged = target
+			local function where(node)
+				local n = node and graph.nodes[node]
+				return if n then graph.rooms[n.room].name .. (if n.kind == "hide" then " (hiding)" else "") else "-"
+			end
+			local heard, real, top = {}, {}, {}
+			for _, n in obs.noises do
+				table.insert(heard, where(n))
+			end
+			for player, node in sample.nodes do
+				table.insert(real, player.Name .. ": " .. where(node))
+			end
+			local mass = brain.belief
+			if mass then
+				local order = {}
+				for id = 1, #mass do
+					table.insert(order, id)
+				end
+				table.sort(order, function(a, b)
+					return mass[a] > mass[b]
+				end)
+				local count = math.max(1, #obs.players)
+				for i = 1, math.min(3, #order) do
+					table.insert(top, ("%s %d%%"):format(where(order[i]), math.round(100 * mass[order[i]] / count)))
+				end
+			end
+			print(("[Hunter %s] in %s | heard: %s | really: %s | believes: %s | goes to: %s"):format(
+				brainLabel(), graph.rooms[room].name, if #heard > 0 then table.concat(heard, ", ") else "nothing",
+				table.concat(real, ", "), if #top > 0 then table.concat(top, ", ") else "-", where(target)))
+		end
 
 		if best and bestHops <= 1 then
 			-- Reflex: rush at a sound in this room or the next one. A sound in this room is
