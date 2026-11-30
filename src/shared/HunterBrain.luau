@@ -202,7 +202,9 @@ function HunterBrain.newPomcp(graph, rng: Random, startNode: number?, opts)
 		brain.observe(obs)
 		brain.lastObs = obs
 		if obs.idle ~= false or not target then
-			local roomTicks = math.max(1, math.round(HouseGraph.ROOM_SIZE / (obs.patrolSpeed or 12) / TICK))
+			-- graph.roomSize: set by the simulator for other maps; the game's graph has none
+			local roomSize = graph.roomSize or HouseGraph.ROOM_SIZE
+			local roomTicks = math.max(1, math.round(roomSize / (obs.patrolSpeed or 12) / TICK))
 			target = planner.plan(obs.hunterNode, brain.filters, brain.belief, brain.model, { roomTicks = roomTicks })
 			brain.plans += 1
 			brain.lastReason = "plan"
