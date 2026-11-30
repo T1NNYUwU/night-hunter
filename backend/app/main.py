@@ -13,21 +13,23 @@ Run:  uvicorn app.main:create_app --factory --port 8000
 
 from __future__ import annotations
 
+import csv
 import hmac
 import html
 import json
+import io
 import os
 from collections import defaultdict
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from . import logs as lg
 from . import stats as st
-from .db import HUMAN_NIGHTS, ModelVersion, Night, make_sessionmaker
+from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, SimResult, make_sessionmaker
 from .routes_v2 import store_sim, store_v2
 from .schemas import NightBatch, SimBatch
 from .train import train as run_training
@@ -184,6 +186,59 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     @app.get("/v1/stats")
     def get_stats(session=Depends(get_session)):
         return compute_stats(session)
+
+    @app.get("/v1/runs")
+    def list_runs(
+        source: str | None = None,
+        condition: str | None = None,
+        night: int | None = None,
+        limit: int = Query(100, ge=1, le=1000),
+        session=Depends(get_session),
+    ):
+        q = select(Night).order_by(Night.id.desc()).limit(limit)
+        for col, val in ((Night.source, source), (Night.condition, condition), (Night.night, night)):
+            if val is not None:
+                q = q.where(col == val)
+        return [
+            {
+                "id": n.id, "runId": n.run_id, "night": n.night, "source": n.source, "condition": n.condition,
+                "result": n.outcome, "duration": n.duration_s, "players": n.players, "schema": n.schema,
+                "meanTruthMass": n.mean_truth_mass,
+            }
+            for n in session.scalars(q)
+        ]
+
+    @app.get("/v1/runs/{night_id}/log")
+    def get_run_log(night_id: int, session=Depends(get_session)):
+        if session.get(Night, night_id) is None:
+            raise HTTPException(status_code=404, detail="not found")
+        gz = session.scalar(select(NightLog.gz).where(NightLog.night_id == night_id))
+        if gz is None:
+            raise HTTPException(status_code=404, detail="no detailed log (schema 1)")
+        return lg.decompress(gz)
+
+    EXPORTS = {"nights": (Night, {"payload"}), "sim_results": (SimResult, set())}
+
+    @app.get("/v1/export/{filename}")
+    def export_csv(filename: str, session=Depends(get_session)):
+        name = filename[:-4] if filename.endswith(".csv") else None
+        if name not in EXPORTS:
+            raise HTTPException(status_code=404, detail="not found")
+        model, skip = EXPORTS[name]
+        cols = [c.key for c in model.__table__.columns if c.key not in skip]
+
+        def rows():
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(cols)
+            yield buf.getvalue()
+            for row in session.execute(select(*[getattr(model, c) for c in cols]).order_by(model.id)).yield_per(500):
+                buf.seek(0)
+                buf.truncate()
+                w.writerow(["" if v is None else v for v in row])
+                yield buf.getvalue()
+
+        return StreamingResponse(rows(), media_type="text/csv")
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(session=Depends(get_session)):
