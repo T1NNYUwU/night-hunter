@@ -20,8 +20,11 @@ import json
 import io
 import os
 from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -36,6 +39,27 @@ from .schemas import NightBatch, SimBatch
 from .train import train as run_training
 
 BASELINE = "rule"
+STATIC_DIR = Path(__file__).parent / "static"
+GRAPH_FILE = Path(__file__).parent / "house_graph.json"
+
+
+@lru_cache(maxsize=1)
+def house_layout() -> dict:
+    """Rooms (rectangles) and node positions of the mansion-25 map, parsed from house_graph.json."""
+    data = json.loads(GRAPH_FILE.read_text(encoding="utf-8"))
+    rooms, pos = [], {}
+    for tok in data["signature"].split(";")[1:]:
+        parts = tok.split(":")
+        if len(parts) == 3 and parts[1] in ("room", "hide") and parts[0].isdigit():
+            x, y, z = (float(v) for v in parts[2].split(","))
+            pos[int(parts[0])] = (parts[1], x, y, z)
+        elif len(parts) == 3 and parts[2].count(",") == 3:
+            x1, z1, x2, z2 = (float(v) for v in parts[2].split(","))
+            rooms.append({"id": len(rooms) + 1, "name": parts[0], "level": int(parts[1]),
+                          "x1": x1, "z1": z1, "x2": x2, "z2": z2})
+    nodes = [{"id": n["id"], "kind": pos[n["id"]][0], "room": n["room"], "x": pos[n["id"]][1],
+              "y": pos[n["id"]][2], "z": pos[n["id"]][3]} for n in data["nodes"] if n["id"] in pos]
+    return {"mapId": "mansion-25", "rooms": rooms, "nodes": nodes}
 
 
 def create_app(database_url: str | None = None, game_key: str | None = None, admin_key: str | None = None) -> FastAPI:
@@ -47,6 +71,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
     app = FastAPI(title="Night Hunter backend", version="1.0")
     app.state.Session = Session
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     def get_session():
         with Session() as session:
@@ -133,6 +158,10 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
                 session.rollback()
                 duplicates += 1
         return {"stored": stored, "duplicates": duplicates}
+
+    @app.get("/v1/graph")
+    def get_graph():
+        return house_layout()
 
     @app.get("/v1/params/latest")
     def params_latest(session=Depends(get_session)):
@@ -280,13 +309,16 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 body{{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px 16px;max-width:900px;margin:auto}}
 h1{{color:var(--accent);font-size:24px}} table{{border-collapse:collapse;width:100%}}
 td,th{{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}} th{{color:var(--muted);font-weight:600}}
-.wrap{{overflow-x:auto}} small{{color:var(--muted)}}
+.wrap{{overflow-x:auto}} small{{color:var(--muted)}} a{{color:#e8a0a0}}
 </style></head><body>
 <h1>7 Nights Hunter — playtest stats</h1>
 <p><small>{s['totalNights']} nights recorded · player win rate per hunter condition (95% Wilson CI)</small></p>
 <div class="wrap"><table><tr><th>Hunter</th><th>Nights</th><th>Runs</th><th>Players win</th><th>Downs / night</th><th>Plan ms</th></tr>{rows}</table></div>
 <h2>Tests vs {BASELINE}</h2><ul>{tests or '<li>needs nights from the rule condition</li>'}</ul>
 <h2>Opponent model</h2><p>{model_line}</p>
+<h2>Research logs</h2>
+<ul><li><a href="/static/runs.html">Runs / รายการรอบเล่น</a></li><li><a href="/static/replay.html">Replay</a> (เลือกจากรายการ Runs)</li>
+<li><a href="/static/compare.html">Compare / เปรียบเทียบ</a></li><li><a href="/static/report.html">Report / รายงาน</a></li></ul>
 </body></html>"""
 
     return app

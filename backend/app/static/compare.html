@@ -1,0 +1,64 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Compare - 7 Nights Hunter</title>
+<link rel="stylesheet" href="/static/app.css"></head><body>
+<nav id="nav"></nav>
+<h1>เปรียบเทียบสองกลุ่ม</h1>
+<div class="row"><label>ชุด sim <select id="exp"></select></label></div>
+<div class="row">
+  <label class="a">กลุ่ม A <select id="ga"></select></label>
+  <label class="b">กลุ่ม B <select id="gb"></select></label>
+</div>
+<div id="msg"></div>
+<div class="grid2" id="out"></div>
+<script src="/static/app.js"></script>
+<script>
+nav("Compare");
+let R = null, groups = {}, first = true;
+function build(r) {
+  const g = {};
+  for (const tree of Object.values(r.sim)) for (const [map, bots] of Object.entries(tree)) for (const [bot, brains] of Object.entries(bots))
+    for (const [brain, e] of Object.entries(brains))
+      g[`sim|${map}|${bot}|${brain}`] = { label: `sim · ${map} · ${bot} · ${brain}`, e, surv: r.survival.sim[brain], tm: r.truth_mass[brain] };
+  for (const [c, e] of Object.entries(r.human.conditions))
+    g[`human|${c}`] = { label: `จริง · ${c}`, e, surv: r.survival.human[c], tm: null };
+  return g;
+}
+function fill() {
+  groups = build(R);
+  const keys = Object.keys(groups), opts = keys.map((k) => `<option value="${esc(k)}">${esc(groups[k].label)}</option>`).join("");
+  $("#ga").innerHTML = opts; $("#gb").innerHTML = opts;
+  if (keys.length > 1) $("#gb").selectedIndex = 1;
+  draw();
+}
+function draw() {
+  const A = groups[$("#ga").value], B = groups[$("#gb").value];
+  if (!A || !B) { $("#out").innerHTML = '<div class="notice">ยังไม่มีข้อมูลให้เปรียบเทียบ (ต้องมีอย่างน้อย 1 กลุ่ม)</div>'; return; }
+  const pair = (f) => [A, B].map((x, i) => f(x, i));
+  const bars = (key, ciKey) => barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e[key], ci: x.e[ciKey], color: COLORS[i] })));
+  const card = (t, body, note = "") => `<div class="card"><h3>${t}</h3>${body}${note ? `<small>${note}</small>` : ""}</div>`;
+  const tMax = R.survival.night_length_s || 1;
+  $("#out").innerHTML =
+    card("Catch rate (CI 95%)", bars("catch_rate", "catch_rate_ci95"), `n: A=${A.e.n ?? A.e.nights}, B=${B.e.n ?? B.e.nights}`) +
+    card("Caught-any rate (CI 95%)", bars("caught_any_rate", "caught_any_ci95"), "สัดส่วนคืนที่มีผู้เล่นถูกจับอย่างน้อย 1 คน") +
+    card("Survival (Kaplan–Meier)", survivalChart(pair((x, i) => ({ pts: x.surv, color: COLORS[i] })), tMax),
+      "เส้นฟ้า = A, ส้ม = B · sim รวมทุก map/bot ของ brain นั้น" + (A.surv && B.surv ? "" : " · บางกลุ่มไม่มีข้อมูล survival")) +
+    card("Truth mass (เฉลี่ยต่อ brain)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.tm, color: COLORS[i] })), { fmt: (v) => v.toFixed(2) }),
+      "ความน่าจะเป็นที่ฮันเตอร์ให้ตำแหน่งจริงของผู้เล่น · มีเฉพาะ sim") +
+    card("Ladder (gap closed)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e.gap_closed, color: COLORS[i] })), { fmt: (v) => pct(v, 0) }),
+      "0% = random, 100% = oracle · มีเฉพาะ sim") +
+    card("กลุ่มที่เลือก", `<p class="a">A: ${esc(A.label)}</p><p class="b">B: ${esc(B.label)}</p>`);
+}
+async function load() {
+  const v = $("#exp").value, q = new URLSearchParams();
+  if (v) { const i = v.lastIndexOf("@"); q.set("experiment", v.slice(0, i)); q.set("commit", v.slice(i + 1)); }
+  try { R = await getJSON("/v1/report?" + q); } catch (e) { return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+  if (first) {
+    first = false;
+    $("#exp").innerHTML = R.meta.sim_available.map((k) => `<option${k === R.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("") || "<option value=''>(ไม่มี sim)</option>";
+  }
+  fill();
+}
+$("#exp").addEventListener("change", load);
+$("#ga").addEventListener("change", draw); $("#gb").addEventListener("change", draw);
+load();
+</script></body></html>

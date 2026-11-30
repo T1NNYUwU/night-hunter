@@ -204,6 +204,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						header = {
 							runId = ("sim-%s-%s-%s-%s-%d"):format(gitCommit:sub(1, 7), mapId, label, bot, seed),
 							condition = label,
+							night = 1, -- the backend requires an integer run.night; sim nights are all night 1
 							experiment = config.name,
 							gitCommit = gitCommit,
 							dirty = dirty,

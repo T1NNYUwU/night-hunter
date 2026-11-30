@@ -80,3 +80,24 @@ def test_csv_headers_and_rows(client):
         "mean_truth_mass", "mean_entropy", "mean_ms", "mean_sims", "received_at",
     ]
     assert client.get("/v1/export/other.csv").status_code == 404
+
+
+def test_graph_layout(client):
+    g = client.get("/v1/graph").json()
+    assert len(g["rooms"]) == 25 and len(g["nodes"]) == 52
+    hall = g["rooms"][0]
+    assert (hall["id"], hall["name"], hall["level"]) == (1, "Entrance Hall", 0)
+    assert (hall["x1"], hall["z1"], hall["x2"], hall["z2"]) == (-44, 0, 44, 92)
+    assert {r["level"] for r in g["rooms"]} == {-1, 0, 1}
+    n26 = next(n for n in g["nodes"] if n["id"] == 26)
+    assert (n26["kind"], n26["room"], n26["x"], n26["z"]) == ("hide", 1, -22, 1.85)
+    assert sum(n["kind"] == "room" for n in g["nodes"]) == 25
+
+
+@pytest.mark.parametrize("page", ["runs", "replay", "compare", "report"])
+def test_static_pages_served(client, page):
+    r = client.get(f"/static/{page}.html")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/app.css").status_code == 200
+    assert "/static/runs.html" in client.get("/").text
