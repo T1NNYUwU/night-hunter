@@ -65,6 +65,10 @@ class Night(Base):
     mean_truth_mass: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
+# Nights that count as human play for stats and training: no simulator bots, no aborted nights.
+HUMAN_NIGHTS = (Night.source != "sim", Night.outcome != "aborted")
+
+
 class NightLog(Base):
     """The full schema-2 log of a night, gzipped JSON."""
 

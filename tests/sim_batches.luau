@@ -59,3 +59,17 @@ do
 	assert(#b == 3, "row+small log / big log / small log, got " .. #b)
 end
 print("ok: sim batches")
+
+-- Item counts are capped per request even when the bytes are tiny.
+do
+	local rows = {}
+	for i = 1, 4500 do
+		table.insert(rows, row(i))
+	end
+	local b = Experiment.batches(rows, {}, 1500000)
+	assert(#b == 3, "4500 rows -> 3 batches, got " .. #b)
+	for _, batch in b do
+		assert(#batch.rows <= 2000, "row cap")
+	end
+end
+print("ok: sim batch caps")

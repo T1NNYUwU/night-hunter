@@ -130,6 +130,7 @@ end
 -- Splits rows and logs into POST bodies of at most maxBytes of JSON each (rows first, then logs, in
 -- order). A single item larger than maxBytes goes alone. Returns a list of { rows, logs, bytes } where
 -- bytes is the exact length of Experiment.encode({ rows = rows, logs = logs }) except for oversized items.
+local MAX_ROWS, MAX_LOGS = 2000, 200 -- per request; the server accepts up to 5000 rows and 500 logs
 local ENVELOPE = #'{"rows":[],"logs":[]}'
 function Experiment.batches(rows, logs, maxBytes: number)
 	local out = {}
@@ -142,7 +143,8 @@ function Experiment.batches(rows, logs, maxBytes: number)
 	end
 	local function add(list, item)
 		local size = #Experiment.encode(item) + 1 -- plus the comma
-		if cur.bytes + size > maxBytes then
+		local cap = if list == "rows" then MAX_ROWS else MAX_LOGS
+		if cur.bytes + size > maxBytes or #cur[list] >= cap then
 			flush()
 		end
 		table.insert(cur[list], item)
@@ -200,7 +202,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						quota = if bot == "collector" then 3 else nil, -- as Sim.compare
 						keepLog = true,
 						header = {
-							runId = ("sim-%s-%s-%s-%s-%d"):format(config.name, mapId, label, bot, seed),
+							runId = ("sim-%s-%s-%s-%s-%d"):format(gitCommit:sub(1, 7), mapId, label, bot, seed),
 							condition = label,
 							experiment = config.name,
 							gitCommit = gitCommit,

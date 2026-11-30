@@ -27,7 +27,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import logs as lg
 from . import stats as st
-from .db import ModelVersion, Night, make_sessionmaker
+from .db import HUMAN_NIGHTS, ModelVersion, Night, make_sessionmaker
 from .routes_v2 import store_sim, store_v2
 from .schemas import NightBatch, SimBatch
 from .train import train as run_training
@@ -68,15 +68,18 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     def healthz():
         return {"ok": True}
 
-    async def read_json(request: Request):
+    async def raw_body(request: Request) -> tuple[bytes, str | None]:
+        return await request.body(), request.headers.get("content-encoding")
+
+    def read_json(body):
         try:
-            return lg.decode_body(await request.body(), request.headers.get("content-encoding"))
+            return lg.decode_body(body[0], body[1])
         except lg.LogError as e:
             raise HTTPException(status_code=e.status, detail=e.detail)
 
     @app.post("/v1/nights", dependencies=[Depends(require(game_key))])
-    async def post_nights(request: Request, session=Depends(get_session)):
-        data = await read_json(request)
+    def post_nights(body=Depends(raw_body), session=Depends(get_session)):
+        data = read_json(body)
         records = data["nights"] if isinstance(data, dict) and isinstance(data.get("nights"), list) else [data]
         if records and all(lg.is_v2(r) for r in records):
             stored = sum(store_v2(session, r) for r in records)
@@ -88,9 +91,9 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         return store_v1(session, batch)
 
     @app.post("/v1/sim", dependencies=[Depends(require(admin_key))])
-    async def post_sim(request: Request, session=Depends(get_session)):
+    def post_sim(body=Depends(raw_body), session=Depends(get_session)):
         try:
-            batch = SimBatch.model_validate(await read_json(request))
+            batch = SimBatch.model_validate(read_json(body))
         except ValidationError as e:
             raise HTTPException(status_code=422, detail=json.loads(e.json()))
         return store_sim(session, batch)
@@ -140,7 +143,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         return run_training(session)
 
     def compute_stats(session) -> dict:
-        nights = session.scalars(select(Night)).all()
+        nights = session.scalars(select(Night).where(*HUMAN_NIGHTS)).all()
         groups: dict[str, list[Night]] = defaultdict(list)
         for n in nights:
             groups[n.condition].append(n)

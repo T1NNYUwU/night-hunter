@@ -48,6 +48,9 @@ for _, log in a.logs do
 end
 
 local b = Experiment.run(text)
+for _, log in a.logs do
+	assert(log.run.runId:find("sim-" .. a.gitCommit:sub(1, 7) .. "-", 1, true) == 1 and #log.run.runId <= 64, "runId has the commit and fits 64: " .. log.run.runId)
+end
 assert(a.csv == b.csv, "rerun gives different CSV bytes")
 
 -- meanSims counts only planning turns.

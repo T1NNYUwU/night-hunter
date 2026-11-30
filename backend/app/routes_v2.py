@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.exc import IntegrityError
 
 from . import logs as lg
@@ -27,7 +27,7 @@ def store_v2(session, log: dict) -> bool:
         if isinstance(h.get("decision"), dict) and isinstance(h["decision"].get("ms"), (int, float))
     ]
     row = Night(
-        run_id=run["runId"][:64],
+        run_id=run["runId"],
         night=run["night"],
         started_at=int(run.get("startedAt") or 0),
         server="",
@@ -63,34 +63,47 @@ def store_v2(session, log: dict) -> bool:
 
 
 def store_sim(session, batch: SimBatch) -> dict:
-    rows = duplicate_rows = 0
-    for r in batch.rows:
-        exists = session.scalar(
-            select(SimResult.id).where(
-                SimResult.experiment == r.experiment,
-                SimResult.git_commit == r.gitCommit,
-                SimResult.brain == r.brain,
-                SimResult.bot == r.bot,
-                SimResult.map_id == r.mapId,
-                SimResult.seed == r.seed,
+    """Rows go in one transaction; keys already stored (or repeated in the batch) are skipped."""
+    keys = {(r.experiment, r.gitCommit, r.brain, r.bot, r.mapId, r.seed) for r in batch.rows}
+    existing = set()
+    if keys:
+        for exp, commit in {(k[0], k[1]) for k in keys}:
+            existing.update(
+                tuple(row) for row in session.execute(
+                    select(SimResult.experiment, SimResult.git_commit, SimResult.brain, SimResult.bot, SimResult.map_id, SimResult.seed)
+                    .where(SimResult.experiment == exp, SimResult.git_commit == commit)
+                ).all()
             )
-        )
-        if exists:
+    rows = duplicate_rows = 0
+    fresh = []
+    for r in batch.rows:
+        key = (r.experiment, r.gitCommit, r.brain, r.bot, r.mapId, r.seed)
+        if key in existing:
             duplicate_rows += 1
             continue
-        session.add(
+        existing.add(key)
+        fresh.append(
             SimResult(
                 experiment=r.experiment, git_commit=r.gitCommit, dirty=r.dirty, brain=r.brain, bot=r.bot,
                 map_id=r.mapId, seed=r.seed, catch=r.catch, first_catch_t=r.firstCatchT,
                 mean_truth_mass=r.meanTruthMass, mean_entropy=r.meanEntropy, mean_ms=r.meanMs, mean_sims=r.meanSims,
             )
         )
-        try:
-            session.commit()
-            rows += 1
-        except IntegrityError:
-            session.rollback()
-            duplicate_rows += 1
+    try:
+        session.add_all(fresh)
+        session.commit()
+        rows = len(fresh)
+    except IntegrityError:  # a concurrent request stored some of them: fall back to one savepoint per row
+        session.rollback()
+        for obj in fresh:
+            obj = SimResult(**{c.key: getattr(obj, c.key) for c in SimResult.__table__.columns if c.key not in ("id", "received_at")})
+            try:
+                with session.begin_nested():
+                    session.add(obj)
+                rows += 1
+            except IntegrityError:
+                duplicate_rows += 1
+        session.commit()
     stored = 0
     for log in batch.logs:
         if isinstance(log.get("run"), dict):

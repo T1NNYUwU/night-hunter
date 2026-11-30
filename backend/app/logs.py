@@ -46,6 +46,8 @@ def validate_v2(log) -> dict:
     for key in ("runId", "source", "mode", "condition"):
         if not isinstance(run.get(key), str) or not run[key]:
             raise LogError(422, f"run.{key} must be a non-empty string")
+    if len(run["runId"]) > 64:
+        raise LogError(422, "run.runId is longer than 64 characters")
     if not isinstance(run.get("night"), int) or isinstance(run.get("night"), bool):
         raise LogError(422, "run.night must be an integer")
     for key in ("hunter", "players", "events"):

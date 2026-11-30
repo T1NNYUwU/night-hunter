@@ -129,3 +129,25 @@ def test_migrate_adds_columns_to_old_nights_table(tmp_path):
     make_sessionmaker(f"sqlite:///{path}")  # idempotent
     con = sqlite3.connect(path)
     assert con.execute("SELECT schema, source, map_id FROM nights").fetchall() == [(1, "public", None)]
+
+
+def test_sim_and_aborted_nights_do_not_change_stats(client):
+    post_v2(client, make_log("run-real-001", condition="pomcp"))
+    before = client.get("/v1/stats").json()
+    post_v2(client, make_log("run-abort-01", result="aborted", condition="pomcp"))
+    client.post("/v1/sim", json={"rows": [], "logs": [make_log("sim-abc1234-m-pomcp-hider-1", source="sim", condition="pomcp", result="Fail")]}, headers=ADMIN)
+    after = client.get("/v1/stats").json()
+    assert after == before
+    assert after["totalNights"] == 1 and after["conditions"]["pomcp"]["wins"] == 1
+    assert client.get("/").status_code == 200
+
+
+def test_long_run_id_is_rejected(client):
+    assert post_v2(client, make_log("x" * 65)).status_code == 422
+    assert post_v2(client, make_log("x" * 64)).status_code == 200
+
+
+def test_sim_logs_from_different_commits_both_stored(client):
+    logs = [make_log(f"sim-{c}-m-pomcp-hider-1", source="sim", gitCommit=c) for c in ("aaaaaaa", "bbbbbbb")]
+    r = client.post("/v1/sim", json={"rows": [sim_row(1), sim_row(1)], "logs": logs}, headers=ADMIN)
+    assert r.json() == {"rows": 1, "duplicateRows": 1, "logs": 2, "duplicateLogs": 0}
