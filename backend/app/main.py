@@ -189,14 +189,14 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         return compute_stats(session)
 
     @app.get("/v1/report")
-    def get_report(session=Depends(get_session)):
-        return an.build_report(session)
+    def get_report(experiment: str | None = None, commit: str | None = None, session=Depends(get_session)):
+        return an.build_report(session, experiment, commit)
 
     @app.get("/v1/report/figures/{name}.png")
-    def report_figure(name: str, session=Depends(get_session)):
+    def report_figure(name: str, experiment: str | None = None, commit: str | None = None, session=Depends(get_session)):
         if name not in an.FIGURES:
             raise HTTPException(status_code=404, detail="not found")
-        return Response(an.render_figure(name, an.build_report(session)), media_type="image/png")
+        return Response(an.render_figure(name, an.build_report(session, experiment, commit)), media_type="image/png")
 
     @app.get("/v1/runs")
     def list_runs(

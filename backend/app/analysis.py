@@ -25,17 +25,24 @@ FLOOR, CEILING = "random", "oracle"
 def mcnemar_paired(a: list, b: list) -> tuple[float, float]:
     """McNemar test on paired binary outcomes (pairs by index). Exact two-sided binomial when
     fewer than 25 pairs disagree, otherwise chi-square with continuity correction. (stat, p)."""
+    d = mcnemar_detail(a, b)
+    return (d["stat"], d["p"])
+
+
+def mcnemar_detail(a: list, b: list) -> dict:
+    """mcnemar_paired plus which test ran ("exact"|"chi2") and the discordant counts n10 / n01."""
     from scipy import stats as sps
 
     n10 = sum(1 for x, y in zip(a, b) if x and not y)
     n01 = sum(1 for x, y in zip(a, b) if y and not x)
     d = n10 + n01
     if d == 0:
-        return (0.0, 1.0)
+        return {"stat": 0.0, "p": 1.0, "test": "exact", "n10": 0, "n01": 0}
     if d < 25:
-        return (float(min(n10, n01)), float(sps.binomtest(min(n10, n01), d, 0.5).pvalue))
+        return {"stat": float(min(n10, n01)), "p": float(sps.binomtest(min(n10, n01), d, 0.5).pvalue),
+                "test": "exact", "n10": n10, "n01": n01}
     stat = (abs(n10 - n01) - 1) ** 2 / d
-    return (stat, float(sps.chi2.sf(stat, 1)))
+    return {"stat": stat, "p": float(sps.chi2.sf(stat, 1)), "test": "chi2", "n10": n10, "n01": n01}
 
 
 def gap_closed(x: float, random: float, oracle: float) -> float | None:
@@ -65,18 +72,18 @@ def kaplan_meier(times: list[float], events: list[bool]) -> list[tuple[float, fl
     return out
 
 
-def logrank(groups: list[tuple[list[float], list[bool]]]) -> float:
-    """Multi-group log-rank test; returns the p-value (1.0 when it cannot be computed)."""
+def logrank(groups: list[tuple[list[float], list[bool]]]) -> float | None:
+    """Multi-group log-rank test; returns the p-value, or None when it cannot be computed."""
     import numpy as np
     from scipy import stats as sps
 
     groups = [g for g in groups if len(g[0]) > 0]
     k = len(groups)
     if k < 2:
-        return 1.0
+        return None
     event_times = sorted({t for ts, ev in groups for t, e in zip(ts, ev) if e})
     if not event_times:
-        return 1.0
+        return None
     O = np.zeros(k)
     E = np.zeros(k)
     V = np.zeros((k, k))
@@ -93,7 +100,7 @@ def logrank(groups: list[tuple[list[float], list[bool]]]) -> float:
     try:
         stat = float(diff @ np.linalg.solve(cov, diff))
     except np.linalg.LinAlgError:
-        return 1.0
+        return None
     return float(sps.chi2.sf(stat, k - 1))
 
 
@@ -153,15 +160,34 @@ def sim_to_real(sim_rows: list[dict], human_rows: list[dict]) -> dict:
 
 # ---------------------------------------------------------------- data loading
 
-def _human_row(n) -> dict:
+def _human_row(n, first_down: float | None, has_log: bool) -> dict:
     payload = n.payload if isinstance(n.payload, dict) else {}
     surv = (payload.get("outcome") or {}).get("survivors") if n.schema == 2 else None
+    players = max(n.players, 1)
     if isinstance(surv, (int, float)) and not isinstance(surv, bool) and n.players > 0:
-        rate = max(0.0, min(1.0, (n.players - surv) / n.players))
+        catches = int(max(0, min(players, players - surv)))
     else:
-        rate = 0.0 if n.won else 1.0
+        catches, players = (0 if n.won else 1), 1  # no survivor count: one binary outcome per night
+    rate = catches / players
+    # Survival: time of the first down in the night's log; censored at duration when none. Nights
+    # without a log (schema 1) cannot be timed and are excluded from survival.
+    if has_log:
+        surv_t, surv_e = (first_down, True) if first_down is not None else (n.duration_s, False)
+    else:
+        surv_t = surv_e = None
     return {"condition": n.condition, "run_id": n.run_id, "night": n.night, "catch_rate": rate,
-            "caught": rate > 0, "duration_s": n.duration_s}
+            "catches": catches, "players": players, "caught": catches > 0, "duration_s": n.duration_s,
+            "surv_t": surv_t, "surv_e": surv_e}
+
+
+def _first_down(gz: bytes | None) -> float | None:
+    if gz is None:
+        return None
+    from . import logs as lg
+
+    ts = [e["t"] for e in lg.decompress(gz).get("events", [])
+          if isinstance(e, dict) and e.get("kind") in ("down", "catch") and isinstance(e.get("t"), (int, float))]
+    return float(min(ts)) if ts else None
 
 
 def _sim_rows(session) -> list[dict]:
@@ -179,11 +205,12 @@ def _sim_rows(session) -> list[dict]:
                 found[e].append(p)
     players = {e: max(set(ps), key=ps.count) for e, ps in found.items()}
     out = []
-    for r in session.scalars(select(SimResult)).all():
+    for r in session.scalars(select(SimResult).order_by(SimResult.id)).all():
         n = players.get(r.experiment, SIM_PLAYERS)
-        out.append({"experiment": r.experiment, "brain": r.brain, "bot": r.bot, "map_id": r.map_id, "seed": r.seed,
-                    "catch_rate": min(1.0, r.catch / n), "caught": r.catch > 0, "first_catch_t": r.first_catch_t,
-                    "mean_truth_mass": r.mean_truth_mass})
+        c = min(r.catch, n)
+        out.append({"id": r.id, "experiment": r.experiment, "commit": r.git_commit, "brain": r.brain, "bot": r.bot,
+                    "map_id": r.map_id, "seed": r.seed, "catch_rate": c / n, "catches": c, "players": n,
+                    "caught": r.catch > 0, "first_catch_t": r.first_catch_t, "mean_truth_mass": r.mean_truth_mass})
     return out
 
 
@@ -191,65 +218,108 @@ def _curve(times, events) -> list[list[float]]:
     return [[t, s] for t, s in kaplan_meier(times, events)]
 
 
-def build_report(session) -> dict:
+def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) -> tuple[list[dict], list[str]]:
+    """Rows of one (experiment, git_commit): the requested one, else the one with the newest row."""
+    keys: dict = {}
+    for r in rows:
+        k = (r["experiment"], r["commit"])
+        keys[k] = max(keys.get(k, 0), r["id"])
+    available = [f"{e}@{c[:7]}" for (e, c), _ in sorted(keys.items(), key=lambda kv: kv[1])]
+    cands = [k for k in keys if (experiment is None or k[0] == experiment) and (commit is None or k[1].startswith(commit))]
+    if not cands:
+        return [], available
+    pick = max(cands, key=lambda k: keys[k])
+    return [r for r in rows if (r["experiment"], r["commit"]) == pick], available
+
+
+def _wilson_pair(k: int, n: int) -> list[float]:
+    lo, hi = st.wilson(k, n)
+    return [lo, hi]
+
+
+NOTES = [
+    "catch_rate = catches / player-nights; its Wilson CI treats players within a night as independent "
+    "(they are not: they face the same hunter), so it is somewhat optimistic.",
+    "caught_any_rate = share of nights with at least one catch; caught_any_ci95 is Wilson on nights.",
+    "sim is one experiment@commit (see meta.sim_selected); seeds are paired only inside that cell.",
+]
+
+
+def build_report(session, experiment: str | None = None, commit: str | None = None) -> dict:
     from sqlalchemy import select
 
-    from .db import HUMAN_NIGHTS, Night
+    from .db import HUMAN_NIGHTS, Night, NightLog
 
-    sim = _sim_rows(session)
-    human = [_human_row(n) for n in session.scalars(select(Night).where(*HUMAN_NIGHTS)).all()]
+    sim, available = _select_sim(_sim_rows(session), experiment, commit)
+    # one row per (map, bot, brain, seed): keep the lowest id, count the rest
+    seen, dedup, dropped = set(), [], 0
+    for r in sorted(sim, key=lambda r: r["id"]):
+        k = (r["map_id"], r["bot"], r["brain"], r["seed"])
+        if k in seen:
+            dropped += 1
+            continue
+        seen.add(k)
+        dedup.append(r)
+    sim = dedup
+    sim_key = f"{sim[0]['experiment']}@{sim[0]['commit'][:7]}" if sim else None
 
-    # sim: per map x bot x brain
+    human = []
+    q = select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*HUMAN_NIGHTS)
+    for n, gz in session.execute(q).all():
+        human.append(_human_row(n, _first_down(gz), gz is not None))
+    excluded = sum(1 for r in human if r["surv_t"] is None)
+
+    # sim: map x bot x brain
     cells = defaultdict(lambda: defaultdict(list))
     for r in sim:
         cells[(r["map_id"], r["bot"])][r["brain"]].append(r)
-    sim_out = []
+    sim_tree: dict = {}
     for (map_id, bot), brains in sorted(cells.items()):
-        rate = {b: sum(x["catch_rate"] for x in rs) / len(rs) for b, rs in brains.items()}
+        rate = {b: sum(x["catches"] for x in rs) / sum(x["players"] for x in rs) for b, rs in brains.items()}
         base = {x["seed"]: x["caught"] for x in brains.get(BASELINE, [])}
         for brain, rs in sorted(brains.items()):
             k = sum(x["caught"] for x in rs)
-            lo, hi = st.wilson(k, len(rs))
-            entry = {"map": map_id, "bot": bot, "brain": brain, "n": len(rs), "catch_rate": rate[brain],
-                     "caught_nights": k, "ci95": [lo, hi]}
+            catches, pn = sum(x["catches"] for x in rs), sum(x["players"] for x in rs)
+            entry = {"n": len(rs), "catch_rate": rate[brain], "catch_rate_ci95": _wilson_pair(catches, pn),
+                     "caught_any_rate": k / len(rs), "caught_any_ci95": _wilson_pair(k, len(rs))}
             if FLOOR in rate and CEILING in rate:
                 entry["gap_closed"] = gap_closed(rate[brain], rate[FLOOR], rate[CEILING])
             if brain != BASELINE and base:
                 mine = {x["seed"]: x["caught"] for x in rs}
                 seeds = [s for s in mine if s in base]
                 if seeds:
-                    stat, p = mcnemar_paired([mine[s] for s in seeds], [base[s] for s in seeds])
-                    entry["mcnemar_vs_rule"] = {"pairs": len(seeds), "stat": stat, "p": p}
-            sim_out.append(entry)
+                    entry["mcnemar_vs_rule"] = {"pairs": len(seeds),
+                                                **mcnemar_detail([mine[s] for s in seeds], [base[s] for s in seeds])}
+            sim_tree.setdefault(map_id, {}).setdefault(bot, {})[brain] = entry
 
-    # human: per condition
     hg = defaultdict(list)
     for r in human:
         hg[r["condition"]].append(r)
     human_out = {}
     for cond, rs in sorted(hg.items()):
         k = sum(x["caught"] for x in rs)
-        lo, hi = st.wilson(k, len(rs))
+        catches, pn = sum(x["catches"] for x in rs), sum(x["players"] for x in rs)
         human_out[cond] = {"nights": len(rs), "runs": len({x["run_id"] for x in rs}),
-                           "catch_rate": sum(x["catch_rate"] for x in rs) / len(rs),
-                           "caught_nights": k, "ci95": [lo, hi]}
+                           "catch_rate": catches / pn, "catch_rate_ci95": _wilson_pair(catches, pn),
+                           "caught_any_rate": k / len(rs), "caught_any_ci95": _wilson_pair(k, len(rs))}
 
     # survival: sim censored at night length when nobody was caught
+    timed = [r for r in human if r["surv_t"] is not None]
     night_len = max([r["first_catch_t"] for r in sim if r["first_catch_t"]] + [r["duration_s"] for r in human] + [0]) or DEFAULT_NIGHT_S
     sg, hs = defaultdict(lambda: ([], [])), defaultdict(lambda: ([], []))
     for r in sim:
         t = r["first_catch_t"]
         sg[r["brain"]][0].append(t if t is not None else night_len)
         sg[r["brain"]][1].append(t is not None)
-    for r in human:
-        hs[r["condition"]][0].append(r["duration_s"])
-        hs[r["condition"]][1].append(r["caught"])
+    for r in timed:
+        hs[r["condition"]][0].append(r["surv_t"])
+        hs[r["condition"]][1].append(r["surv_e"])
     survival = {
         "night_length_s": night_len,
         "sim": {b: _curve(*v) for b, v in sorted(sg.items())},
         "human": {c: _curve(*v) for c, v in sorted(hs.items())},
-        "logrank_p_sim": logrank(list(sg.values())) if len(sg) > 1 else None,
-        "logrank_p_human": logrank(list(hs.values())) if len(hs) > 1 else None,
+        "logrank_p_sim": logrank(list(sg.values())),
+        "logrank_p_human": logrank(list(hs.values())),
     }
 
     tm = defaultdict(list)
@@ -258,14 +328,23 @@ def build_report(session) -> dict:
             tm[r["brain"]].append(r["mean_truth_mass"])
 
     return {
-        "sim": sim_out,
+        "sim": {sim_key: sim_tree} if sim_key else {},
         "human": {"conditions": human_out, "mixed_logit": mixed_logit(human)},
         "sim_to_real": sim_to_real(sim, human),
         "survival": survival,
         "truth_mass": {b: sum(v) / len(v) for b, v in sorted(tm.items())},
-        "meta": {"sim_rows": len(sim), "human_nights": len(human),
+        "meta": {"sim_rows": len(sim), "human_nights": len(human), "sim_selected": sim_key,
+                 "sim_available": available, "sim_duplicate_seeds_dropped": dropped,
+                 "survival_human_excluded_untimed": excluded, "notes": NOTES,
                  "generated_at": datetime.now(timezone.utc).isoformat()},
     }
+
+
+def _flat_sim(report: dict):
+    for tree in report["sim"].values():
+        for bots in tree.values():
+            for brains in bots.values():
+                yield from brains.items()
 
 
 # ---------------------------------------------------------------- figures
@@ -284,8 +363,8 @@ def render_figure(name: str, report: dict) -> bytes:
     drawn = False
     if name == "catch":
         agg = defaultdict(list)
-        for e in report["sim"]:
-            agg[e["brain"]].append(e["catch_rate"])
+        for brain, e in _flat_sim(report):
+            agg[brain].append(e["catch_rate"])
         sim = {b: sum(v) / len(v) for b, v in agg.items()}
         hum = {c: v["catch_rate"] for c, v in report["human"]["conditions"].items()}
         names = sorted(set(sim) | set(hum))
@@ -315,9 +394,9 @@ def render_figure(name: str, report: dict) -> bytes:
             drawn = True
     elif name == "ladder":
         g = defaultdict(list)
-        for e in report["sim"]:
+        for brain, e in _flat_sim(report):
             if e.get("gap_closed") is not None:
-                g[e["brain"]].append(e["gap_closed"])
+                g[brain].append(e["gap_closed"])
         if g:
             ax.bar(list(g), [sum(v) / len(v) for v in g.values()])
             ax.axhline(0, color="grey", lw=0.5)

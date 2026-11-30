@@ -104,3 +104,76 @@ def test_report_endpoint_and_figures(client):
 def test_report_empty_db(client):
     assert client.get("/v1/report").status_code == 200
     assert client.get("/v1/report/figures/catch.png").content[:4] == b"\x89PNG"
+
+
+def test_logrank_none_when_not_computable():
+    assert an.logrank([([1, 2], [False, False]), ([3, 4], [False, False])]) is None
+    assert an.logrank([([1, 2], [True, True])]) is None
+
+
+def test_mcnemar_detail_fields():
+    d = an.mcnemar_detail([1, 1, 0, 0], [1, 0, 0, 0])
+    assert (d["test"], d["n10"], d["n01"]) == ("exact", 1, 0)
+    assert an.mcnemar_detail([1] * 30 + [0] * 5, [0] * 30 + [1] * 5)["test"] == "chi2"
+
+
+def _post_sim(client, rows):
+    r = client.post("/v1/sim", json={"rows": rows}, headers={"X-Api-Key": "a"})
+    assert r.status_code == 200, r.text
+
+
+def _row(brain, seed, catch, commit="c1", t=None):
+    return {"experiment": "e1", "gitCommit": commit, "brain": brain, "bot": "wander", "mapId": "m1", "seed": seed,
+            "catch": catch, "firstCatchT": t}
+
+
+def test_ci_matches_its_own_point_estimate(client):
+    # 2 players, 1 caught every night: catch rate 0.5, caught-any 1.0
+    _post_sim(client, [_row("rule", s, 1, t=10.0) for s in range(10)])
+    cell = client.get("/v1/report").json()["sim"]["e1@c1"]["m1"]["wander"]["rule"]
+    assert cell["catch_rate"] == pytest.approx(0.5)
+    lo, hi = cell["catch_rate_ci95"]
+    assert lo <= 0.5 <= hi
+    assert cell["caught_any_rate"] == 1.0
+    lo, hi = cell["caught_any_ci95"]
+    assert lo <= 1.0 <= hi and lo > 0.5
+
+
+def test_commits_are_not_pooled_or_cross_paired(client):
+    # c1: pomcp catches on every seed, rule never. c2 (newer): the reverse.
+    _post_sim(client, [_row("rule", s, 0) for s in range(6)] + [_row("pomcp", s, 1, t=5.0) for s in range(6)])
+    _post_sim(client, [_row("rule", s, 1, "c2", 5.0) for s in range(6)] + [_row("pomcp", s, 0, "c2") for s in range(6)])
+    body = client.get("/v1/report").json()
+    assert list(body["sim"]) == ["e1@c2"]  # newest by row id
+    assert body["meta"]["sim_available"] == ["e1@c1", "e1@c2"]
+    c2 = body["sim"]["e1@c2"]["m1"]["wander"]
+    assert c2["pomcp"]["n"] == 6 and c2["pomcp"]["catch_rate"] == 0.0
+    assert c2["pomcp"]["mcnemar_vs_rule"]["n01"] == 6 and c2["pomcp"]["mcnemar_vs_rule"]["pairs"] == 6
+    old = client.get("/v1/report", params={"experiment": "e1", "commit": "c1"}).json()
+    c1 = old["sim"]["e1@c1"]["m1"]["wander"]
+    assert c1["pomcp"]["catch_rate"] == 0.5 and c1["pomcp"]["mcnemar_vs_rule"]["n10"] == 6
+    assert client.get("/v1/report/figures/catch.png", params={"commit": "c1"}).status_code == 200
+
+
+def test_human_survival_uses_first_down_event(client):
+    # make_log: down event at t=0.5, duration 12.5; second log has no down -> censored at its duration
+    quiet = make_log(run_id="run-h-quiet", night=1, condition="rule")
+    quiet["events"] = []
+    hit = make_log(run_id="run-h-hit", night=1, condition="rule", result="Caught")
+    v1 = {"nights": [quiet, hit]}
+    assert client.post("/v1/nights", json=v1, headers={"X-Api-Key": "g"}).status_code == 200
+    body = client.get("/v1/report").json()
+    assert body["survival"]["human"]["rule"] == [[0.5, 0.5]]  # first down at 0.5s, not duration 12.5
+    assert body["meta"]["survival_human_excluded_untimed"] == 0
+
+
+def test_human_v1_nights_excluded_from_survival(client):
+    import json
+    from pathlib import Path
+
+    record = json.loads((Path(__file__).parent / "fixtures" / "night_record.json").read_text())
+    assert client.post("/v1/nights", json={"nights": [record]}, headers={"X-Api-Key": "g"}).status_code == 200
+    body = client.get("/v1/report").json()
+    assert body["survival"]["human"] == {}
+    assert body["meta"]["survival_human_excluded_untimed"] == 1
+    assert body["meta"]["human_nights"] == 1
