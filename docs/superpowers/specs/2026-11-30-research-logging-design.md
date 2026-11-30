@@ -83,7 +83,7 @@
 - **บันทึกความคิดของผี**: `HunterBrain` เพิ่ม `brain.trace()` คืนค่า obs / belief top-5 / entropy / decision / sims / ms ของ tick ล่าสุด ใช้ตัวเดียวกันทั้งเกมและตัวจำลอง
 - **ผู้เล่น 10 Hz**: เซิร์ฟเวอร์อ่าน `HumanoidRootPart` บน Heartbeat ทุก 0.1 วิ (ไม่รับค่าจาก client)
 - **เหตุการณ์**: ใช้ `telemetry.event(...)` ที่มีอยู่แล้วใน NightCycle และ HideService เพิ่ม `noise` (พร้อมความดัง) และ `catch_try`
-- **ส่งไม่หาย**: gzip (`HttpService:PostAsync(url, json, ApplicationJson, Enum.HttpCompression.Gzip, headers)` ซึ่ง Roblox บีบอัดและใส่ `Content-Encoding: gzip` ให้; backend คลายเอง), แบ่งก้อนถ้าเกิน 1 MB, flush ใน `game:BindToClose`, คิวลองใหม่ตามเดิม
+- **ส่งไม่หาย**: gzip (`HttpService:PostAsync(url, json, ApplicationJson, Enum.HttpCompression.Gzip, headers)` ซึ่ง Roblox บีบอัดและใส่ `Content-Encoding: gzip` ให้; backend คลายเอง), ถ้า JSON เกิน 1.5 MB ลดความถี่ผู้เล่นเหลือ 0.2 วิ และตั้ง `run.playerHz = 5` (ง่ายกว่าแบ่งก้อน), flush ใน `game:BindToClose`, คิวลองใหม่ตามเดิม
 - **สองโหมด**:
   - `closed` (private server, ตั้ง attribute): โหมดทดลองแบบ blind, หน้าขอความยินยอมก่อนเล่น (ไม่ยอมรับ = เล่นได้แต่ไม่บันทึก), รหัสแบบสอบถาม 6 ตัวตอนจบรอบ
   - `public` (ค่าเริ่มต้น): story mode, ข้อความแจ้งสั้น ๆ ว่าเก็บข้อมูลการเล่นแบบไม่ระบุตัวตน
