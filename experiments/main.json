@@ -1,0 +1,8 @@
+{
+  "name": "main",
+  "brains": ["rule", "belief", "pomcp", "pomcp+model", "random", "oracle"],
+  "bots": ["hider", "collector", "decoy", "wanderer"],
+  "maps": ["mansion-16", "mansion-25"],
+  "seeds": [1, 200],
+  "sampleLogs": 10
+}

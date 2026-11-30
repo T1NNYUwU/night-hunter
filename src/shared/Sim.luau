@@ -4,10 +4,15 @@
 -- the game, so the experiments describe the game players actually play.
 --
 --   print(require(game.ReplicatedStorage.NightHunter:Clone().Sim).report({ episodes = 100 }))
+--
+-- opts.keepLog: also return `log`, the night as a schema-2 research log (RunLog), the same shape
+-- the game writes, so bot nights and human nights go through one analysis.
 
 local Acoustics = require(script.Parent.Acoustics)
 local HouseGraph = require(script.Parent.HouseGraph)
 local HunterBrain = require(script.Parent.HunterBrain)
+local Mansion16 = require(script.Parent.Mansion16)
+local RunLog = require(script.Parent.RunLog)
 
 local DT = 0.5
 local CLOSET_TICKS = 1
@@ -16,12 +21,25 @@ local SEARCH_TICKS = 2 -- ...and takes a second to open a closet
 local CATCH_BUMP = 0.3 -- walked into a room with someone in it (blind, so it may miss)
 local CATCH_CHARGE = 0.8 -- rushed at a sound made in this very room
 local BREATH_TICKS = 12 -- a hidden bot holds its breath 6 s when the hunter is in its room
-local SPAWN_ROOM, HUNTER_START = HouseGraph.SPAWN_ROOM, HouseGraph.DEFAULT_LAIR
 
 local Sim = {}
 
-local function roomTicks(speed: number): number
-	return math.max(1, math.round(HouseGraph.ROOM_SIZE / speed / DT))
+-- Maps selectable by opts.mapId. roomSize = typical distance between neighbouring rooms (travel time).
+Sim.MAPS = {
+	["mansion-25"] = { module = HouseGraph }, -- the current 3-level mansion
+	["mansion-16"] = { module = Mansion16 }, -- the old 16-room grid house
+}
+for _, map in Sim.MAPS do
+	map.spawn, map.lair, map.roomSize = map.module.SPAWN_ROOM, map.module.DEFAULT_LAIR, map.module.ROOM_SIZE
+	function map.build()
+		local graph = map.module.build()
+		graph.roomSize = map.roomSize
+		return graph
+	end
+end
+
+local function roomTicks(graph, speed: number): number
+	return math.max(1, math.round((graph.roomSize or HouseGraph.ROOM_SIZE) / speed / DT))
 end
 
 local function newMover(node: number)
@@ -47,7 +65,7 @@ local function moveToward(graph, m, goal: number, speed: number)
 	local nextNode = HouseGraph.nextStep(graph, m.node, goal)
 	local closetHop = graph.nodes[m.node].kind == "hide" or graph.nodes[nextNode].kind == "hide"
 	m.nextNode = nextNode
-	m.timer = if closetHop then CLOSET_TICKS else roomTicks(speed)
+	m.timer = if closetHop then CLOSET_TICKS else roomTicks(graph, speed)
 end
 
 local function roomsWithin(graph, room: number, maxDist: number, minDist: number?)
@@ -220,10 +238,60 @@ local function actPlayer(graph, rng: Random, p, hunter, now: number, sounds, wor
 	end
 end
 
+local function sortedKeys(set)
+	local out = {}
+	if set then
+		for k in set do
+			table.insert(out, k)
+		end
+		table.sort(out)
+	end
+	return out
+end
+
+-- Baselines for the experiments (simulator only), with the brain interface Sim uses:
+--   random: walks to a uniformly random neighbour of where it stands (the floor)
+--   oracle: walks to the true node of the nearest uncaught player (the ceiling: it cheats)
+local function newBaseline(kind: string, graph, rng: Random, players)
+	local brain = { kind = kind, lastMs = 0, planMs = 0 }
+	function brain.reset() end
+	function brain.observe() end
+	function brain.decide(obs)
+		brain.lastObs = obs
+		local here = obs.hunterNode
+		local target = here
+		if kind == "random" then
+			local options = graph.neighbors[here]
+			if #options > 0 then
+				target = options[rng:NextInteger(1, #options)]
+			end
+		else
+			local best = math.huge
+			for _, p in players do
+				if not p.caught and graph.dist[here][p.node] < best then
+					target, best = p.node, graph.dist[here][p.node]
+				end
+			end
+		end
+		brain.lastTarget = target
+		return target
+	end
+	function brain.trace()
+		local obs = brain.lastObs or { noises = {} }
+		return {
+			obs = { noises = table.clone(obs.noises), quiet = sortedKeys(obs.quiet), checked = sortedKeys(obs.checked) },
+			decision = { target = brain.lastTarget, reason = if kind == "random" then "wander" else "chase", ms = 0 },
+		}
+	end
+	return brain
+end
+
 function Sim.runEpisode(opts)
-	local graph = opts.graph or HouseGraph.build()
+	local mapId = opts.mapId or "mansion-25"
+	local map = assert(Sim.MAPS[mapId], "Sim: unknown mapId " .. tostring(mapId))
+	local graph = opts.graph or map.build()
+	local SPAWN_ROOM, HUNTER_START = map.spawn, map.lair
 	local rng = Random.new(opts.seed)
-	local brain = HunterBrain.new(opts.brain, graph, Random.new(opts.seed + 7919), SPAWN_ROOM, { model = opts.model, planner = opts.planner })
 	local hearing = opts.hearing or 1
 	local patrolSpeed = opts.patrolSpeed or 12
 	local chargeSpeed = opts.chargeSpeed or 18
@@ -258,6 +326,34 @@ function Sim.runEpisode(opts)
 		table.insert(players, p)
 	end
 
+	local brainRng = Random.new(opts.seed + 7919)
+	local brain = if opts.brain == "random" or opts.brain == "oracle"
+		then newBaseline(opts.brain, graph, brainRng, players)
+		else HunterBrain.new(opts.brain, graph, brainRng, SPAWN_ROOM, { model = opts.model, planner = opts.planner })
+
+	local log = nil
+	if opts.keepLog then
+		local header = {
+			runId = ("sim-%s-%s-%s-%d"):format(mapId, tostring(opts.brain), opts.policy or "hider", opts.seed),
+			source = "sim",
+			mode = "sim",
+			condition = opts.brain,
+			mapId = mapId,
+			players = #players,
+			bot = opts.policy or "hider",
+			seed = opts.seed,
+			startedAt = 0, -- no wall clock: a sim log is a pure function of its inputs
+		}
+		for k, v in opts.header or {} do
+			header[k] = v
+		end
+		log = RunLog.new(header)
+	end
+	local function floorOf(node): number
+		local room = graph.rooms and graph.rooms[node.room]
+		return if room and room.level then room.level else 0
+	end
+
 	local result = { caught = 0, players = #players, firstCatch = nil, allCaught = nil, win = nil }
 	local world = { crates = {}, collected = 0 }
 	if opts.quota then
@@ -278,6 +374,7 @@ function Sim.runEpisode(opts)
 		end
 	end
 	local maxTicks = math.floor((opts.seconds or 180) / DT)
+	local elapsed = 0
 
 	for tick = 1, maxTicks do
 		local now = tick * DT
@@ -315,7 +412,19 @@ function Sim.runEpisode(opts)
 					p.caught = true
 					result.caught += 1
 					result.firstCatch = result.firstCatch or now
+					if log then
+						log:event(now, "catch", p.key, p.node)
+					end
 				end
+			end
+		end
+		elapsed = now
+		if log then
+			-- One row per player per sim tick (the sim has no motion between ticks): the node's position.
+			for _, p in players do
+				local node = graph.nodes[p.node]
+				local state = if p.caught then "down" elseif node.kind == "hide" then "hidden" else p.stance
+				log:player(now, p.key, node.pos.X, node.pos.Z, floorOf(node), 0, p.node, state, false)
 			end
 		end
 		if opts.quota and world.collected >= opts.quota then
@@ -363,6 +472,9 @@ function Sim.runEpisode(opts)
 		end
 
 		local target = brain.decide(obs) -- it keeps listening while asleep
+		if log then
+			log:hunter(now, hunter.node, brain.trace())
+		end
 		if awake and hunter.dwell <= 0 then
 			if closest and closestHops <= 1 then
 				-- Reflex: a sound right here or next door → rush at it.
@@ -405,6 +517,20 @@ function Sim.runEpisode(opts)
 	result.brainMs = if ticks > 0 then msSum / ticks else 0
 	result.planMs = brain.planMs
 	result.trajectories = trajectories
+	if log then
+		result.log = log:finish({
+			-- Win = the quota of crates was collected; Fail = everyone caught, or time ran out with a
+			-- quota unmet (as in the game); Survived = no quota and someone lasted the night.
+			result = if result.win then "Win" elseif result.caught == #players or opts.quota then "Fail" else "Survived",
+			duration = elapsed,
+			progress = world.collected,
+			goal = opts.quota or 0,
+			survivors = #players - result.caught,
+		})
+		-- The sim moves in 0.5 s ticks and writes one player row per tick, so its real rate is 2 Hz
+		-- (the game samples players at 10 Hz).
+		result.log.run.playerHz = 2
+	end
 	return result
 end
 

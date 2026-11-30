@@ -1,0 +1,7 @@
+{
+  "name": "smoke",
+  "brains": ["random", "oracle"],
+  "bots": ["hider"],
+  "maps": ["mansion-25"],
+  "seeds": [1, 3]
+}

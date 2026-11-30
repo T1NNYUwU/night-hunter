@@ -1,0 +1,247 @@
+-- Runs a grid of simulator nights from an experiment file and writes one summary row per night
+-- plus sample schema-2 logs.
+--
+--   lune run sim/experiment experiments/<name>.json [--post URL]
+--
+-- Experiment file: { "name", "brains": [...], "bots": [...], "maps": [...], "seeds": [first, last],
+--   "sampleLogs": n (default 10), "players": n (default 2), "seconds": n (default 180) }
+-- Brains: rule | belief | pomcp | random | oracle, and "<kind>+model" = <kind> with the shipped
+-- DefaultModel opponent model. Every brain in a condition gets the same seeds (paired comparison).
+-- POMCP runs its fixed 200 simulations per plan (no time budget), so results do not depend on the machine.
+--
+-- Writes out/<name>/summary.csv and out/<name>/logs.jsonl (sampleLogs nights per brain x bot x map).
+-- --post URL sends { rows, logs } to URL/v1/sim with X-Api-Key from env NIGHTHUNTER_ADMIN_KEY.
+-- Also a module: tests call Experiment.run(jsonText) directly.
+local fs = require("@lune/fs")
+local net = require("@lune/net")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+local stdio = require("@lune/stdio")
+local shim = require("./shim")
+
+local Sim = shim.load("Sim")
+local OpponentModel = shim.load("OpponentModel")
+local DefaultModel = shim.load("DefaultModel")
+
+local Experiment = {}
+
+Experiment.FIELDS = {
+	"experiment", "gitCommit", "dirty", "brain", "bot", "mapId", "seed",
+	"catch", "firstCatchT", "meanTruthMass", "meanEntropy", "meanMs", "meanSims",
+}
+
+-- FNV-1a (32 bit) of the text, as 8 hex digits. Multiply split in two so no double loses bits.
+function Experiment.hash(text: string): string
+	local h = 2166136261
+	for i = 1, #text do
+		h = bit32.bxor(h, string.byte(text, i))
+		h = (bit32.lshift(h, 24) + h * 403) % 4294967296 -- h * 16777619 mod 2^32
+	end
+	return ("%08x"):format(h)
+end
+
+local function gitInfo(): (string, boolean)
+	local head = process.exec("git", { "rev-parse", "HEAD" })
+	local status = process.exec("git", { "status", "--porcelain" })
+	local commit = if head.ok then (head.stdout:gsub("%s+$", "")) else "unknown"
+	return commit, not status.ok or status.stdout:match("%S") ~= nil
+end
+
+local function mean(sum: number, n: number): number?
+	return if n > 0 then sum / n else nil
+end
+
+-- The summary of one night. catch = number of bots caught (Sim's result.caught); firstCatchT in
+-- seconds (nil if nobody was caught); meanTruthMass = Sim's beliefTruth (mean probability the
+-- belief puts on each uncaught bot's true node; nil for brains without a belief). meanSims counts
+-- only planning turns (decision.reason == "plan"): other turns repeat the last plan's sims.
+function Experiment.summaryRow(result, log, base)
+	local entropy, nEntropy, ms, nMs, sims, nSims = 0, 0, 0, 0, 0, 0
+	for _, row in log.hunter do
+		if row.belief then
+			entropy += row.belief.entropy
+			nEntropy += 1
+		end
+		ms += row.decision.ms or 0
+		nMs += 1
+		if row.decision.reason == "plan" and row.decision.sims then
+			sims += row.decision.sims
+			nSims += 1
+		end
+	end
+	return {
+		experiment = base.experiment,
+		gitCommit = base.gitCommit,
+		dirty = base.dirty,
+		brain = base.brain,
+		bot = base.bot,
+		mapId = base.mapId,
+		seed = base.seed,
+		catch = result.caught,
+		firstCatchT = result.firstCatch,
+		meanTruthMass = result.beliefTruth,
+		meanEntropy = mean(entropy, nEntropy),
+		meanMs = mean(ms, nMs),
+		meanSims = mean(sims, nSims),
+	}
+end
+
+local function cell(v): string
+	if v == nil then
+		return ""
+	elseif type(v) == "number" then
+		if v == math.floor(v) and math.abs(v) < 1e15 then
+			return ("%d"):format(v)
+		end
+		return ("%.6g"):format(v)
+	end
+	local s = tostring(v)
+	if s:find('[,"\n]') then
+		s = '"' .. s:gsub('"', '""') .. '"'
+	end
+	return s
+end
+
+function Experiment.csv(rows): string
+	local lines = { table.concat(Experiment.FIELDS, ",") }
+	for _, row in rows do
+		local cells = {}
+		for i, k in Experiment.FIELDS do
+			cells[i] = cell(row[k])
+		end
+		table.insert(lines, table.concat(cells, ","))
+	end
+	return table.concat(lines, "\n") .. "\n"
+end
+
+-- JSON for a log or a POST body. Lune encodes an empty table as {}; the schema's lists are written
+-- as [] so readers always see the same type (the game's HttpService does the same).
+local ARRAY_KEYS = { "noises", "quiet", "checked", "top", "hunter", "players", "events", "rows", "logs" }
+function Experiment.encode(value): string
+	local json = serde.encode("json", value)
+	for _, k in ARRAY_KEYS do
+		json = json:gsub('"' .. k .. '":{}', '"' .. k .. '":[]')
+	end
+	return json
+end
+
+local function parseBrain(label: string)
+	local kind, suffix = label:match("^(%w+)%+(%w+)$")
+	if suffix == "model" then
+		return kind, OpponentModel.fromParams(DefaultModel)
+	end
+	assert(not label:find("+", 1, true), "experiment: unknown brain " .. label)
+	return label, nil
+end
+
+-- Runs every condition of the experiment (JSON text). Returns { name, configHash, gitCommit, dirty,
+-- rows, logs, csv }. opts.progress(message) is called once per condition.
+function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
+	local config = serde.decode("json", text)
+	assert(type(config.name) == "string", "experiment: name")
+	assert(type(config.seeds) == "table" and #config.seeds == 2, "experiment: seeds = [first, last]")
+	local gitCommit, dirty = gitInfo()
+	local configHash = Experiment.hash(text)
+	local sampleLogs = config.sampleLogs or 10
+	local rows, logs = {}, {}
+
+	for _, mapId in config.maps do
+		local map = assert(Sim.MAPS[mapId], "experiment: unknown map " .. tostring(mapId))
+		local graph = map.build()
+		for _, bot in config.bots do
+			for _, label in config.brains do
+				local kind, model = parseBrain(label)
+				local t0 = os.clock()
+				local kept = 0
+				for seed = config.seeds[1], config.seeds[2] do
+					local base = { experiment = config.name, gitCommit = gitCommit, dirty = dirty, brain = label, bot = bot, mapId = mapId, seed = seed }
+					local r = Sim.runEpisode({
+						graph = graph,
+						mapId = mapId,
+						seed = seed,
+						brain = kind,
+						model = model,
+						policy = bot,
+						players = config.players or 2,
+						seconds = config.seconds or 180,
+						quota = if bot == "collector" then 3 else nil, -- as Sim.compare
+						keepLog = true,
+						header = {
+							runId = ("sim-%s-%s-%s-%s-%d"):format(config.name, mapId, label, bot, seed),
+							condition = label,
+							experiment = config.name,
+							gitCommit = gitCommit,
+							dirty = dirty,
+							configHash = configHash,
+						},
+					})
+					table.insert(rows, Experiment.summaryRow(r, r.log, base))
+					if kept < sampleLogs then
+						kept += 1
+						table.insert(logs, r.log)
+					end
+				end
+				if opts and opts.progress then
+					opts.progress(("%s %s %s: %d nights in %.1f s"):format(mapId, bot, label, config.seeds[2] - config.seeds[1] + 1, os.clock() - t0))
+				end
+			end
+		end
+	end
+	return { name = config.name, configHash = configHash, gitCommit = gitCommit, dirty = dirty, rows = rows, logs = logs, csv = Experiment.csv(rows) }
+end
+
+local function main(args: { string })
+	local path = args[1]
+	local postUrl = nil
+	for i = 2, #args do
+		if args[i] == "--post" then
+			postUrl = args[i + 1]
+			if not postUrl then
+				stdio.ewrite("--post needs a URL\n")
+				process.exit(2)
+			end
+		end
+	end
+
+	local out = Experiment.run(fs.readFile(path), {
+		progress = function(message)
+			print(message)
+		end,
+	})
+	local dir = "out/" .. out.name
+	fs.writeDir(dir)
+	fs.writeFile(dir .. "/summary.csv", out.csv)
+	local lines = {}
+	for _, log in out.logs do
+		table.insert(lines, Experiment.encode(log))
+	end
+	fs.writeFile(dir .. "/logs.jsonl", table.concat(lines, "\n") .. "\n")
+	print(("wrote %s/summary.csv (%d rows) and %s/logs.jsonl (%d logs); commit %s%s, config %s"):format(
+		dir, #out.rows, dir, #out.logs, out.gitCommit:sub(1, 7), if out.dirty then " (dirty)" else "", out.configHash))
+
+	if postUrl then
+		local key = process.env.NIGHTHUNTER_ADMIN_KEY
+		if not key or key == "" then
+			stdio.ewrite("--post: set NIGHTHUNTER_ADMIN_KEY\n")
+			process.exit(1)
+		end
+		local res = net.request({
+			url = postUrl:gsub("/+$", "") .. "/v1/sim",
+			method = "POST",
+			headers = { ["Content-Type"] = "application/json", ["X-Api-Key"] = key },
+			body = Experiment.encode({ rows = out.rows, logs = out.logs }),
+		})
+		if not res.ok then
+			stdio.ewrite(("POST failed: HTTP %d %s\n%s\n"):format(res.statusCode, res.statusMessage, res.body))
+			process.exit(1)
+		end
+		print(("posted to %s/v1/sim: HTTP %d"):format(postUrl, res.statusCode))
+	end
+end
+
+-- Run as a script when given an experiment file; otherwise it is being required as a module.
+if process.args[1] and process.args[1]:match("%.json$") then
+	main(process.args)
+end
+
+return Experiment
