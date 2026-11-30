@@ -35,6 +35,63 @@ local SWEEP_WEIGHT = 0.03 -- how much "not listened to for a while" is worth
 local SWEEP_HORIZON = 120 -- ticks (60 s) until a room counts as fully stale
 local TICK = 0.5
 
+local function sortedKeys(set)
+	local out = {}
+	if set then
+		for k in set do
+			table.insert(out, k)
+		end
+		table.sort(out)
+	end
+	return out
+end
+
+-- Read-only record of the latest decide(): what was heard, what is believed, what was chosen.
+-- Trace = { obs = {noises, quiet, checked}, belief = {top = {{node, p}}, entropy}?,
+--           decision = {target, reason, sims?, bestQ?, ms} }
+local TOP = 5
+local function attachTrace(brain, planner)
+	function brain.trace()
+		local obs = brain.lastObs or { noises = {} }
+		local trace = {
+			obs = { noises = table.clone(obs.noises), quiet = sortedKeys(obs.quiet), checked = sortedKeys(obs.checked) },
+			decision = { target = brain.lastTarget, reason = brain.lastReason, ms = brain.lastMs },
+		}
+		local belief = brain.belief
+		if belief then
+			local total = 0
+			for i = 1, #belief do
+				total += belief[i]
+			end
+			local top, entropy = {}, 0
+			if total > 0 then
+				for i = 1, #belief do
+					local p = belief[i] / total
+					if p > 0 then
+						entropy -= p * math.log(p)
+						-- insertion into the sorted top list (p desc, lower node first on ties)
+						local at = #top + 1
+						while at > 1 and top[at - 1][2] < p do
+							at -= 1
+						end
+						if at <= TOP then
+							table.insert(top, at, { i, p })
+							top[TOP + 1] = nil
+						end
+					end
+				end
+			end
+			trace.belief = { top = top, entropy = math.max(0, entropy) }
+		end
+		local stats = planner and planner.lastStats
+		if stats then
+			trace.decision.sims = stats.simulations
+			trace.decision.bestQ = stats.root.stats[stats.best].q
+		end
+		return trace
+	end
+end
+
 local HunterBrain = {}
 
 HunterBrain.KINDS = { "rule", "belief", "pomcp" }
@@ -107,23 +164,27 @@ function HunterBrain.newBelief(graph, rng: Random, startNode: number?, opts)
 		tick += 1
 		lastVisit[obs.hunterNode] = tick
 		brain.observe(obs)
+		brain.lastObs = obs
 
 		local belief = brain.belief
 		local players = math.max(1, #obs.players)
 		local here = graph.dist[obs.hunterNode]
-		local best, bestScore = obs.hunterNode, -math.huge
+		local best, bestScore, bestSweep, bestBelief = obs.hunterNode, -math.huge, 0, 0
 		for node = 1, #belief do
 			local staleness = math.min(tick - lastVisit[node], SWEEP_HORIZON) / SWEEP_HORIZON
 			local sweep = if graph.nodes[node].kind == "room" then SWEEP_WEIGHT * staleness else 0
 			local score = (belief[node] / players + sweep) / (1 + DISTANCE_PENALTY * here[node])
 			if node ~= obs.hunterNode and score > bestScore then
-				best, bestScore = node, score
+				best, bestScore, bestSweep, bestBelief = node, score, sweep, belief[node] / players
 			end
 		end
+		brain.lastTarget = best
+		brain.lastReason = if bestSweep > bestBelief then "sweep" else "search"
 		brain.lastMs = (os.clock() - t0) * 1000
 		return best
 	end
 
+	attachTrace(brain)
 	return brain
 end
 
@@ -139,15 +200,20 @@ function HunterBrain.newPomcp(graph, rng: Random, startNode: number?, opts)
 	function brain.decide(obs)
 		local t0 = os.clock()
 		brain.observe(obs)
+		brain.lastObs = obs
 		if obs.idle ~= false or not target then
 			local roomTicks = math.max(1, math.round(HouseGraph.ROOM_SIZE / (obs.patrolSpeed or 12) / TICK))
 			target = planner.plan(obs.hunterNode, brain.filters, brain.belief, brain.model, { roomTicks = roomTicks })
 			brain.plans += 1
+			brain.lastReason = "plan"
 			brain.planMs = (os.clock() - t0) * 1000
 		end
+		brain.lastTarget = target
 		brain.lastMs = (os.clock() - t0) * 1000
 		return target
 	end
+
+	attachTrace(brain, planner)
 
 	-- What the planner thought of each option last time (for the debug view / the report).
 	function brain.explain()
@@ -200,6 +266,7 @@ function HunterBrain.newRule(graph, rng: Random)
 
 	function brain.decide(obs)
 		local t0 = os.clock()
+		brain.lastObs = obs
 		local here = graph.dist[obs.hunterNode]
 		local target
 
@@ -210,7 +277,9 @@ function HunterBrain.newRule(graph, rng: Random)
 		end
 		if noiseTarget and noiseTarget ~= obs.hunterNode then
 			target = noiseTarget
+			brain.lastReason = "chase"
 		else
+			brain.lastReason = "wander"
 			if noiseTarget then
 				-- Reached the noise: open one of this room's closets half the time.
 				noiseTarget = nil
@@ -229,10 +298,12 @@ function HunterBrain.newRule(graph, rng: Random)
 			end
 			target = patrolTarget
 		end
+		brain.lastTarget = target
 		brain.lastMs = (os.clock() - t0) * 1000
 		return target
 	end
 
+	attachTrace(brain)
 	return brain
 end
 

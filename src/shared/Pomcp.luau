@@ -292,7 +292,7 @@ function Pomcp.new(graph, rng: Random, config)
 				best, bestN, bestQ = i, st.n, st.q
 			end
 		end
-		planner.lastStats = { root = root, best = best, simulations = done }
+		planner.lastStats = { root = root, best = best, simulations = done, sims = done }
 		return root.actions[best], bestQ
 	end
 
