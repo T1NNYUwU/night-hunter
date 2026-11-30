@@ -22,11 +22,12 @@ import os
 from collections import defaultdict
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from . import analysis as an
 from . import logs as lg
 from . import stats as st
 from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, SimResult, make_sessionmaker
@@ -186,6 +187,16 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     @app.get("/v1/stats")
     def get_stats(session=Depends(get_session)):
         return compute_stats(session)
+
+    @app.get("/v1/report")
+    def get_report(session=Depends(get_session)):
+        return an.build_report(session)
+
+    @app.get("/v1/report/figures/{name}.png")
+    def report_figure(name: str, session=Depends(get_session)):
+        if name not in an.FIGURES:
+            raise HTTPException(status_code=404, detail="not found")
+        return Response(an.render_figure(name, an.build_report(session)), media_type="image/png")
 
     @app.get("/v1/runs")
     def list_runs(
