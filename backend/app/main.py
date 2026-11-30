@@ -15,17 +15,21 @@ from __future__ import annotations
 
 import hmac
 import html
+import json
 import os
 from collections import defaultdict
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from . import logs as lg
 from . import stats as st
 from .db import ModelVersion, Night, make_sessionmaker
-from .schemas import NightBatch
+from .routes_v2 import store_sim, store_v2
+from .schemas import NightBatch, SimBatch
 from .train import train as run_training
 
 BASELINE = "rule"
@@ -39,6 +43,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     Session = make_sessionmaker(database_url)
 
     app = FastAPI(title="Night Hunter backend", version="1.0")
+    app.state.Session = Session
 
     def get_session():
         with Session() as session:
@@ -63,8 +68,34 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     def healthz():
         return {"ok": True}
 
+    async def read_json(request: Request):
+        try:
+            return lg.decode_body(await request.body(), request.headers.get("content-encoding"))
+        except lg.LogError as e:
+            raise HTTPException(status_code=e.status, detail=e.detail)
+
     @app.post("/v1/nights", dependencies=[Depends(require(game_key))])
-    def post_nights(batch: NightBatch, session=Depends(get_session)):
+    async def post_nights(request: Request, session=Depends(get_session)):
+        data = await read_json(request)
+        records = data["nights"] if isinstance(data, dict) and isinstance(data.get("nights"), list) else [data]
+        if records and all(lg.is_v2(r) for r in records):
+            stored = sum(store_v2(session, r) for r in records)
+            return {"stored": stored, "duplicates": len(records) - stored}
+        try:
+            batch = NightBatch.model_validate(data)
+        except ValidationError as e:
+            raise HTTPException(status_code=422, detail=json.loads(e.json()))
+        return store_v1(session, batch)
+
+    @app.post("/v1/sim", dependencies=[Depends(require(admin_key))])
+    async def post_sim(request: Request, session=Depends(get_session)):
+        try:
+            batch = SimBatch.model_validate(await read_json(request))
+        except ValidationError as e:
+            raise HTTPException(status_code=422, detail=json.loads(e.json()))
+        return store_sim(session, batch)
+
+    def store_v1(session, batch: NightBatch):
         stored, duplicates = 0, 0
         for record in batch.nights:
             row = Night(

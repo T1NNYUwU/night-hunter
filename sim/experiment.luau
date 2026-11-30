@@ -10,7 +10,7 @@
 -- POMCP runs its fixed 200 simulations per plan (no time budget), so results do not depend on the machine.
 --
 -- Writes out/<name>/summary.csv and out/<name>/logs.jsonl (sampleLogs nights per brain x bot x map).
--- --post URL sends { rows, logs } to URL/v1/sim with X-Api-Key from env NIGHTHUNTER_ADMIN_KEY.
+-- --post URL sends { rows, logs } to URL/v1/sim in batches of <= 1.5 MB JSON, with X-Api-Key from env NIGHTHUNTER_ADMIN_KEY.
 -- Also a module: tests call Experiment.run(jsonText) directly.
 local fs = require("@lune/fs")
 local net = require("@lune/net")
@@ -24,6 +24,8 @@ local OpponentModel = shim.load("OpponentModel")
 local DefaultModel = shim.load("DefaultModel")
 
 local Experiment = {}
+
+local MAX_POST_BYTES = 1500000 -- JSON bytes per request (the server limits the body to 2 MB)
 
 Experiment.FIELDS = {
 	"experiment", "gitCommit", "dirty", "brain", "bot", "mapId", "seed",
@@ -123,6 +125,37 @@ function Experiment.encode(value): string
 		json = json:gsub('"' .. k .. '":{}', '"' .. k .. '":[]')
 	end
 	return json
+end
+
+-- Splits rows and logs into POST bodies of at most maxBytes of JSON each (rows first, then logs, in
+-- order). A single item larger than maxBytes goes alone. Returns a list of { rows, logs, bytes } where
+-- bytes is the exact length of Experiment.encode({ rows = rows, logs = logs }) except for oversized items.
+local ENVELOPE = #'{"rows":[],"logs":[]}'
+function Experiment.batches(rows, logs, maxBytes: number)
+	local out = {}
+	local cur = { rows = {}, logs = {}, bytes = ENVELOPE }
+	local function flush()
+		if #cur.rows + #cur.logs > 0 then
+			table.insert(out, cur)
+		end
+		cur = { rows = {}, logs = {}, bytes = ENVELOPE }
+	end
+	local function add(list, item)
+		local size = #Experiment.encode(item) + 1 -- plus the comma
+		if cur.bytes + size > maxBytes then
+			flush()
+		end
+		table.insert(cur[list], item)
+		cur.bytes += size
+	end
+	for _, row in rows do
+		add("rows", row)
+	end
+	for _, log in logs do
+		add("logs", log)
+	end
+	flush()
+	return out
 end
 
 local function parseBrain(label: string)
@@ -225,20 +258,25 @@ local function main(args: { string })
 			stdio.ewrite("--post: set NIGHTHUNTER_ADMIN_KEY\n")
 			process.exit(1)
 		end
-		local sent, res = pcall(net.request, {
-			url = postUrl:gsub("/+$", "") .. "/v1/sim",
-			method = "POST",
-			headers = { ["Content-Type"] = "application/json", ["X-Api-Key"] = key },
-			body = Experiment.encode({ rows = out.rows, logs = out.logs }),
-		})
-		if not sent then
-			stdio.ewrite(("POST failed: %s\n"):format(tostring(res)))
-			process.exit(1)
-		elseif not res.ok then
-			stdio.ewrite(("POST failed: HTTP %d %s\n%s\n"):format(res.statusCode, res.statusMessage, res.body))
-			process.exit(1)
+		local url = postUrl:gsub("/+$", "") .. "/v1/sim"
+		local batches = Experiment.batches(out.rows, out.logs, MAX_POST_BYTES)
+		for i, batch in batches do
+			local sent, res = pcall(net.request, {
+				url = url,
+				method = "POST",
+				headers = { ["Content-Type"] = "application/json", ["X-Api-Key"] = key },
+				body = Experiment.encode({ rows = batch.rows, logs = batch.logs }),
+			})
+			if not sent then
+				stdio.ewrite(("POST failed (batch %d/%d): %s\n"):format(i, #batches, tostring(res)))
+				process.exit(1)
+			elseif not res.ok then
+				stdio.ewrite(("POST failed (batch %d/%d): HTTP %d %s\n%s\n"):format(i, #batches, res.statusCode, res.statusMessage, res.body))
+				process.exit(1)
+			end
+			print(("batch %d/%d: %d rows, %d logs, ~%d bytes -> HTTP %d %s"):format(i, #batches, #batch.rows, #batch.logs, batch.bytes, res.statusCode, res.body))
 		end
-		print(("posted to %s/v1/sim: HTTP %d"):format(postUrl, res.statusCode))
+		print(("posted %d rows and %d logs to %s in %d requests"):format(#out.rows, #out.logs, url, #batches))
 	end
 end
 

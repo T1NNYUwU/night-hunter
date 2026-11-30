@@ -1,0 +1,131 @@
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app import logs as lg
+from app.db import Night, NightLog, SimResult
+from app.main import create_app
+from tests.test_logs import gz, make_log
+
+FIXTURES = Path(__file__).parent / "fixtures"
+GAME = {"X-Api-Key": "game-key"}
+ADMIN = {"X-Api-Key": "admin-key"}
+GZIP = {**GAME, "Content-Encoding": "gzip", "Content-Type": "application/json"}
+
+
+@pytest.fixture
+def client(tmp_path):
+    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", game_key="game-key", admin_key="admin-key")
+    return TestClient(app)
+
+
+def post_v2(client, payload):
+    return client.post("/v1/nights", content=gz(payload), headers=GZIP)
+
+
+def test_post_v2_gzip_roundtrip(client):
+    log = make_log()
+    r = post_v2(client, log)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"stored": 1, "duplicates": 0}
+    with client.app.state.Session() as s:
+        n = s.scalar(select(Night))
+        assert (n.schema, n.source, n.map_id, n.git_commit) == (2, "closed", "mansion-25", "abc123")
+        assert n.mean_truth_mass == pytest.approx(0.25)
+        assert (n.run_id, n.night, n.condition, n.hunter_mode, n.outcome, n.won, n.players) == (
+            "run-v2-0001", 1, "pomcp", "solo", "Survived", True, 1)
+        assert n.duration_s == 12.5 and n.downs == 1
+        assert set(n.payload) == {"run", "outcome"}
+        assert lg.decompress(s.scalar(select(NightLog)).gz) == log
+
+
+def test_post_v2_batch_and_plain_json(client):
+    r = post_v2(client, {"nights": [make_log("run-a-00001"), make_log("run-b-00001")]})
+    assert r.json() == {"stored": 2, "duplicates": 0}
+    r = client.post("/v1/nights", content=json.dumps(make_log("run-c-00001")), headers={**GAME, "Content-Type": "application/json"})
+    assert r.json() == {"stored": 1, "duplicates": 0}
+
+
+def test_v1_still_accepted(client):
+    record = json.loads((FIXTURES / "night_record.json").read_text())
+    r = client.post("/v1/nights", json={"nights": [record]}, headers=GAME)
+    assert r.status_code == 200 and r.json()["stored"] == 1
+    bad = dict(record, night=99)
+    assert client.post("/v1/nights", json={"nights": [bad]}, headers=GAME).status_code == 422
+    other = dict(record, runId="another-run-0001")
+    r = client.post("/v1/nights", content=gz({"nights": [other]}), headers=GZIP)
+    assert r.json()["stored"] == 1
+
+
+def test_duplicate_night_is_idempotent(client):
+    assert post_v2(client, make_log()).json()["stored"] == 1
+    assert post_v2(client, make_log()).json() == {"stored": 0, "duplicates": 1}
+    assert client.get("/v1/stats").json()["totalNights"] == 1
+
+
+def test_aborted_night_accepted(client):
+    r = post_v2(client, make_log(result="aborted"))
+    assert r.status_code == 200 and r.json()["stored"] == 1
+
+
+def test_v2_validation_and_limits(client):
+    bad = make_log()
+    bad["outcome"] = {"duration": 3}
+    assert post_v2(client, bad).status_code == 422
+    assert client.post("/v1/nights", content=b"not gzip", headers=GZIP).status_code == 400
+    assert client.post("/v1/nights", content=gz(make_log()), headers={"Content-Encoding": "gzip"}).status_code == 401
+
+
+def test_decompressed_cap_is_413(client):
+    big = gzip.compress(b'{"x":"' + b"a" * 21_000_000 + b'"}')
+    assert len(big) < 2_000_000
+    assert client.post("/v1/nights", content=big, headers=GZIP).status_code == 413
+
+
+def sim_row(seed=1, **kw):
+    row = {"experiment": "smoke", "gitCommit": "abc123", "dirty": False, "brain": "pomcp", "bot": "hider",
+           "mapId": "mansion-25", "seed": seed, "catch": 1, "firstCatchT": 42.5, "meanTruthMass": 0.3,
+           "meanEntropy": 1.2, "meanMs": 3.0, "meanSims": 200}
+    row.update(kw)
+    return row
+
+
+def test_sim_rows_stored(client):
+    body = {"rows": [sim_row(1), sim_row(2, firstCatchT=None, meanSims=None)],
+            "logs": [make_log("sim-smoke-1", source="sim", seed=1)]}
+    r = client.post("/v1/sim", content=gz(body), headers={**ADMIN, "Content-Encoding": "gzip"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"rows": 2, "duplicateRows": 0, "logs": 1, "duplicateLogs": 0}
+    r = client.post("/v1/sim", json=body, headers=ADMIN)  # a re-sent batch changes nothing
+    assert r.json() == {"rows": 0, "duplicateRows": 2, "logs": 0, "duplicateLogs": 1}
+    with client.app.state.Session() as s:
+        rows = s.scalars(select(SimResult).order_by(SimResult.seed)).all()
+        assert [(x.seed, x.catch, x.first_catch_t, x.mean_sims, x.map_id) for x in rows] == [
+            (1, 1, 42.5, 200, "mansion-25"), (2, 1, None, None, "mansion-25")]
+        assert s.scalar(select(Night).where(Night.source == "sim")).run_id == "sim-smoke-1"
+
+
+def test_sim_requires_admin_key(client):
+    assert client.post("/v1/sim", json={"rows": []}, headers=GAME).status_code == 401
+    assert client.post("/v1/sim", json={"rows": [{"experiment": "x"}]}, headers=ADMIN).status_code == 422
+
+
+def test_migrate_adds_columns_to_old_nights_table(tmp_path):
+    import sqlite3
+
+    from app.db import make_sessionmaker
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE nights (id INTEGER PRIMARY KEY, run_id VARCHAR(64), night INTEGER)")
+    con.execute("INSERT INTO nights (run_id, night) VALUES ('old', 1)")
+    con.commit()
+    con.close()
+    make_sessionmaker(f"sqlite:///{path}")
+    make_sessionmaker(f"sqlite:///{path}")  # idempotent
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT schema, source, map_id FROM nights").fetchall() == [(1, "public", None)]

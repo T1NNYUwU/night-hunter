@@ -96,3 +96,26 @@ class NightRecord(BaseModel):
 
 class NightBatch(BaseModel):
     nights: list[NightRecord] = Field(min_length=1, max_length=50)
+
+
+class SimRow(BaseModel):
+    """One summary row from sim/experiment.luau (camelCase as the simulator writes it)."""
+
+    experiment: str = Field(min_length=1, max_length=64)
+    gitCommit: str = Field(min_length=1, max_length=64)
+    dirty: bool = False
+    brain: str = Field(min_length=1, max_length=32)
+    bot: str = Field(min_length=1, max_length=32)
+    mapId: str = Field(min_length=1, max_length=32)
+    seed: int
+    catch: int = Field(ge=0)
+    firstCatchT: float | None = None
+    meanTruthMass: float | None = None
+    meanEntropy: float | None = None
+    meanMs: float | None = None
+    meanSims: float | None = None
+
+
+class SimBatch(BaseModel):
+    rows: list[SimRow] = Field(default_factory=list, max_length=5000)
+    logs: list[dict] = Field(default_factory=list, max_length=500)
