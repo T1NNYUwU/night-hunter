@@ -59,6 +59,9 @@ local row = Experiment.summaryRow({ caught = 0 }, {
 	},
 }, {})
 assert(row.meanSims == 150 and row.meanEntropy == 2 and row.meanMs == 2, "summary means")
+local lf = text:gsub("\r\n", "\n")
+assert(Experiment.run((lf:gsub("\n", "\r\n"))).configHash == a.configHash, "configHash ignores line endings")
+assert(Experiment.hash("a") == "e40c292c", "FNV-1a 32")
 print(`ok: sim experiment (oracle {catches.oracle} vs random {catches.random} catches)`)
 
 -- Empty lists stay lists in JSON.

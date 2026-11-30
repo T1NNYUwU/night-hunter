@@ -141,7 +141,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 	assert(type(config.name) == "string", "experiment: name")
 	assert(type(config.seeds) == "table" and #config.seeds == 2, "experiment: seeds = [first, last]")
 	local gitCommit, dirty = gitInfo()
-	local configHash = Experiment.hash(text)
+	local configHash = Experiment.hash((text:gsub("\r\n", "\n"))) -- same hash on CRLF and LF checkouts
 	local sampleLogs = config.sampleLogs or 10
 	local rows, logs = {}, {}
 
@@ -225,13 +225,16 @@ local function main(args: { string })
 			stdio.ewrite("--post: set NIGHTHUNTER_ADMIN_KEY\n")
 			process.exit(1)
 		end
-		local res = net.request({
+		local sent, res = pcall(net.request, {
 			url = postUrl:gsub("/+$", "") .. "/v1/sim",
 			method = "POST",
 			headers = { ["Content-Type"] = "application/json", ["X-Api-Key"] = key },
 			body = Experiment.encode({ rows = out.rows, logs = out.logs }),
 		})
-		if not res.ok then
+		if not sent then
+			stdio.ewrite(("POST failed: %s\n"):format(tostring(res)))
+			process.exit(1)
+		elseif not res.ok then
 			stdio.ewrite(("POST failed: HTTP %d %s\n%s\n"):format(res.statusCode, res.statusMessage, res.body))
 			process.exit(1)
 		end
