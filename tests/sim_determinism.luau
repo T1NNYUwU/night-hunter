@@ -1,0 +1,13 @@
+local shim = require("../sim/shim")
+local Sim = shim.load("Sim")
+
+local function run()
+	return Sim.runEpisode({ seed = 1, brain = "pomcp", players = 2, policy = "hider" })
+end
+
+local a, b = run(), run()
+assert(a.players == 2, "expected 2 players")
+for _, k in { "caught", "firstCatch", "allCaught", "beliefTruth" } do
+	assert(a[k] == b[k], `episodes differ on {k}: {a[k]} vs {b[k]}`)
+end
+print(`ok: caught={a.caught} firstCatch={a.firstCatch}`)
