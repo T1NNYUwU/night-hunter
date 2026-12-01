@@ -206,7 +206,7 @@ local function choices(model, graph, u: number, h: number)
 end
 
 -- Sample where a player at node u will be one tick later, with the hunter in room h.
-function OpponentModel.step(model, graph, rng: Random, u: number, h: number): number
+function OpponentModel.step(model, graph, rng, u: number, h: number): number
 	local e = choices(model, graph, u, h)
 	local r = rng:NextNumber() * e.cum[#e.cum]
 	for i, c in e.cum do

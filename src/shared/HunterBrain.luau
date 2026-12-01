@@ -97,7 +97,7 @@ local HunterBrain = {}
 HunterBrain.KINDS = { "rule", "belief", "pomcp" }
 
 -- Particle filters for every player + the summed belief. Shared by `belief` and `pomcp`.
-local function newTracker(graph, rng: Random, startNode: number?, model)
+local function newTracker(graph, rng, startNode: number?, model)
 	local brain = { filters = {}, belief = table.create(#graph.nodes, 0), lastMs = 0, model = model }
 
 	-- The hunter learns a player's exact node (caught, revived): collapse onto it.
@@ -153,7 +153,7 @@ local function newTracker(graph, rng: Random, startNode: number?, model)
 	return brain
 end
 
-function HunterBrain.newBelief(graph, rng: Random, startNode: number?, opts)
+function HunterBrain.newBelief(graph, rng, startNode: number?, opts)
 	local brain = newTracker(graph, rng, startNode, opts and opts.model)
 	brain.kind = "belief"
 	local tick = 0
@@ -188,7 +188,7 @@ function HunterBrain.newBelief(graph, rng: Random, startNode: number?, opts)
 	return brain
 end
 
-function HunterBrain.newPomcp(graph, rng: Random, startNode: number?, opts)
+function HunterBrain.newPomcp(graph, rng, startNode: number?, opts)
 	opts = opts or {}
 	local brain = newTracker(graph, rng, startNode, opts.model)
 	brain.kind = "pomcp"
@@ -259,7 +259,7 @@ function HunterBrain.suspiciousSpot(brain, graph, room: number, threshold: numbe
 	return best
 end
 
-function HunterBrain.newRule(graph, rng: Random)
+function HunterBrain.newRule(graph, rng)
 	local brain = { kind = "rule", lastMs = 0 }
 	local noiseTarget: number? = nil
 	local patrolTarget: number? = nil
@@ -310,7 +310,7 @@ function HunterBrain.newRule(graph, rng: Random)
 end
 
 -- kind: "rule" | "belief" | "pomcp"; opts: { model = OpponentModel?, planner = Pomcp config? }
-function HunterBrain.new(kind: string, graph, rng: Random, startNode: number?, opts)
+function HunterBrain.new(kind: string, graph, rng, startNode: number?, opts)
 	if kind == "belief" then
 		return HunterBrain.newBelief(graph, rng, startNode, opts)
 	elseif kind == "pomcp" then

@@ -40,7 +40,7 @@ Pomcp.DEFAULTS = {
 	catchBump = 0.3, -- per tick, chance to bump into a player standing in its room
 }
 
-function Pomcp.new(graph, rng: Random, config)
+function Pomcp.new(graph, rng, config)
 	local cfg = table.clone(Pomcp.DEFAULTS)
 	for k, v in config or {} do
 		cfg[k] = v

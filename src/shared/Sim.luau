@@ -13,6 +13,7 @@ local HouseGraph = require(script.Parent.HouseGraph)
 local HunterBrain = require(script.Parent.HunterBrain)
 local Mansion16 = require(script.Parent.Mansion16)
 local RunLog = require(script.Parent.RunLog)
+local Rng = require(script.Parent.Rng)
 
 local DT = 0.5
 local CLOSET_TICKS = 1
@@ -88,7 +89,7 @@ local function closetIn(graph, room: number): number?
 	return nil
 end
 
-local function closetNear(graph, rng: Random, room: number): number?
+local function closetNear(graph, rng, room: number): number?
 	local options = {}
 	for _, r in roomsWithin(graph, room, 1) do
 		for _, id in graph.roomNodes[r] do
@@ -101,7 +102,7 @@ local function closetNear(graph, rng: Random, room: number): number?
 end
 
 -- The neighbouring room farthest from the hunter (never the hunter's own room).
-local function escapeRoom(graph, rng: Random, node: number, hunterRoom: number): number?
+local function escapeRoom(graph, rng, node: number, hunterRoom: number): number?
 	local best, bestScore = nil, -1
 	for _, v in graph.neighbors[node] do
 		if graph.nodes[v].kind == "room" and v ~= hunterRoom then
@@ -139,7 +140,7 @@ end
 --   hider     heads for closets and hides; crouches when the hunter is close
 --   decoy     like hider, and throws decoy noises away from itself
 --   collector plays the real game: fetch crates; crouch or hide when the hunter is close
-local function actPlayer(graph, rng: Random, p, hunter, now: number, sounds, world)
+local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 	local myNode = graph.nodes[p.node]
 	local hiding = myNode.kind == "hide"
 	local hunterRoom = graph.nodes[hunter.node].room
@@ -252,7 +253,7 @@ end
 -- Baselines for the experiments (simulator only), with the brain interface Sim uses:
 --   random: walks to a uniformly random neighbour of where it stands (the floor)
 --   oracle: walks to the true node of the nearest uncaught player (the ceiling: it cheats)
-local function newBaseline(kind: string, graph, rng: Random, players)
+local function newBaseline(kind: string, graph, rng, players)
 	local brain = { kind = kind, lastMs = 0, planMs = 0 }
 	function brain.reset() end
 	function brain.observe() end
@@ -291,7 +292,7 @@ function Sim.runEpisode(opts)
 	local map = assert(Sim.MAPS[mapId], "Sim: unknown mapId " .. tostring(mapId))
 	local graph = opts.graph or map.build()
 	local SPAWN_ROOM, HUNTER_START = map.spawn, map.lair
-	local rng = Random.new(opts.seed)
+	local rng = Rng.new(opts.seed)
 	local hearing = opts.hearing or 1
 	local patrolSpeed = opts.patrolSpeed or 12
 	local chargeSpeed = opts.chargeSpeed or 18
@@ -326,7 +327,7 @@ function Sim.runEpisode(opts)
 		table.insert(players, p)
 	end
 
-	local brainRng = Random.new(opts.seed + 7919)
+	local brainRng = Rng.new(opts.seed + 7919)
 	local brain = if opts.brain == "random" or opts.brain == "oracle"
 		then newBaseline(opts.brain, graph, brainRng, players)
 		else HunterBrain.new(opts.brain, graph, brainRng, SPAWN_ROOM, { model = opts.model, planner = opts.planner })
