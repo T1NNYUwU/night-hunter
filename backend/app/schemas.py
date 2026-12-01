@@ -108,12 +108,20 @@ class SimRow(BaseModel):
     bot: str = Field(min_length=1, max_length=32)
     mapId: str = Field(min_length=1, max_length=32)
     seed: int
+    players: int = Field(default=2, ge=1, le=8)  # bots in the night (rows from before this field: 2)
     catch: int = Field(ge=0)
     firstCatchT: float | None = None
+    duration: float | None = Field(default=None, ge=0)  # seconds the night lasted (a quota win ends it early)
     meanTruthMass: float | None = None
     meanEntropy: float | None = None
     meanMs: float | None = None
     meanSims: float | None = None
+
+    @model_validator(mode="after")
+    def catch_at_most_players(self):
+        if self.catch > self.players:
+            raise ValueError(f"catch {self.catch} is more than players {self.players}")
+        return self
 
 
 class SimBatch(BaseModel):

@@ -47,8 +47,10 @@ local function sortedKeys(set)
 end
 
 -- Read-only record of the latest decide(): what was heard, what is believed, what was chosen.
--- Trace = { obs = {noises, quiet, checked}, belief = {top = {{node, p}}, entropy}?,
+-- Trace = { obs = {noises, quiet, checked}, belief = {top = {{node, p}}, entropy (nats)}?,
 --           decision = {target, reason, sims?, bestQ?, ms} }
+-- pomcp: reason "plan" (sims / bestQ present) on ticks that planned, "follow" (no sims / bestQ)
+-- on ticks that kept the last plan's target.
 local TOP = 5
 local function attachTrace(brain, planner)
 	function brain.trace()
@@ -83,7 +85,8 @@ local function attachTrace(brain, planner)
 			end
 			trace.belief = { top = top, entropy = math.max(0, entropy) }
 		end
-		local stats = planner and planner.lastStats
+		-- sims / bestQ only on ticks that actually planned; other ticks follow the last plan
+		local stats = planner and brain.lastReason == "plan" and planner.lastStats
 		if stats then
 			trace.decision.sims = stats.simulations
 			trace.decision.bestQ = stats.root.stats[stats.best].q
@@ -209,6 +212,8 @@ function HunterBrain.newPomcp(graph, rng, startNode: number?, opts)
 			brain.plans += 1
 			brain.lastReason = "plan"
 			brain.planMs = (os.clock() - t0) * 1000
+		else
+			brain.lastReason = "follow" -- walking / listening: keeps the last plan's target
 		end
 		brain.lastTarget = target
 		brain.lastMs = (os.clock() - t0) * 1000

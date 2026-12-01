@@ -76,8 +76,8 @@ def test_csv_headers_and_rows(client):
     assert len(rows) == 2 and rows[1][1] == "run-v2-0001"
     s = client.get("/v1/export/sim_results.csv")
     assert next(csv.reader(io.StringIO(s.text))) == [
-        "id", "experiment", "git_commit", "dirty", "brain", "bot", "map_id", "seed", "catch", "first_catch_t",
-        "mean_truth_mass", "mean_entropy", "mean_ms", "mean_sims", "received_at",
+        "id", "experiment", "git_commit", "dirty", "brain", "bot", "map_id", "seed", "players", "catch", "first_catch_t",
+        "duration", "mean_truth_mass", "mean_entropy", "mean_ms", "mean_sims", "received_at",
     ]
     assert client.get("/v1/export/other.csv").status_code == 404
 
@@ -101,3 +101,18 @@ def test_static_pages_served(client, page):
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/app.css").status_code == 200
     assert "/static/runs.html" in client.get("/").text
+
+
+def test_log_fetch_hides_survey_code(client):
+    post_logs(client, make_log(surveyCode="AB23CD"))
+    rid = client.get("/v1/runs").json()[0]["id"]
+    got = client.get(f"/v1/runs/{rid}/log").json()
+    assert "surveyCode" not in got["run"] and got["run"]["runId"] == "run-v2-0001"
+    from sqlalchemy import select
+
+    from app import logs as lg
+    from app.db import Night, NightLog
+
+    with client.app.state.Session() as s:  # the team still has it in the DB
+        assert lg.decompress(s.scalar(select(NightLog.gz)))["run"]["surveyCode"] == "AB23CD"
+        assert s.scalar(select(Night)).payload["run"]["surveyCode"] == "AB23CD"

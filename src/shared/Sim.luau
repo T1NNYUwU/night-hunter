@@ -25,6 +25,9 @@ local BREATH_TICKS = 12 -- a hidden bot holds its breath 6 s when the hunter is 
 
 local Sim = {}
 
+-- Hunter settings when runEpisode's opts leave them out (sim/experiment.luau records the values used).
+Sim.DEFAULTS = { hearing = 1, patrolSpeed = 12, chargeSpeed = 18, wakeTicks = 0 }
+
 -- Maps selectable by opts.mapId. roomSize = typical distance between neighbouring rooms (travel time).
 Sim.MAPS = {
 	["mansion-25"] = { module = HouseGraph }, -- the current 3-level mansion
@@ -251,10 +254,12 @@ local function sortedKeys(set)
 end
 
 -- Baselines for the experiments (simulator only), with the brain interface Sim uses:
---   random: walks to a uniformly random neighbour of where it stands (the floor)
+--   random: the information-free floor. Steps to a uniformly random neighbouring ROOM (never a
+--           hiding spot), and ignores every sound (brain.deaf: no charge or search reflex), so it
+--           never opens a closet; it catches only by walking into a room where a player stands.
 --   oracle: walks to the true node of the nearest uncaught player (the ceiling: it cheats)
 local function newBaseline(kind: string, graph, rng, players)
-	local brain = { kind = kind, lastMs = 0, planMs = 0 }
+	local brain = { kind = kind, lastMs = 0, planMs = 0, deaf = kind == "random" }
 	function brain.reset() end
 	function brain.observe() end
 	function brain.decide(obs)
@@ -262,7 +267,12 @@ local function newBaseline(kind: string, graph, rng, players)
 		local here = obs.hunterNode
 		local target = here
 		if kind == "random" then
-			local options = graph.neighbors[here]
+			local options = {}
+			for _, v in graph.neighbors[here] do
+				if graph.nodes[v].kind == "room" and v ~= here then
+					table.insert(options, v)
+				end
+			end
 			if #options > 0 then
 				target = options[rng:NextInteger(1, #options)]
 			end
@@ -293,10 +303,10 @@ function Sim.runEpisode(opts)
 	local graph = opts.graph or map.build()
 	local SPAWN_ROOM, HUNTER_START = map.spawn, map.lair
 	local rng = Rng.new(opts.seed)
-	local hearing = opts.hearing or 1
-	local patrolSpeed = opts.patrolSpeed or 12
-	local chargeSpeed = opts.chargeSpeed or 18
-	local wakeTicks = opts.wakeTicks or 0
+	local hearing = opts.hearing or Sim.DEFAULTS.hearing
+	local patrolSpeed = opts.patrolSpeed or Sim.DEFAULTS.patrolSpeed
+	local chargeSpeed = opts.chargeSpeed or Sim.DEFAULTS.chargeSpeed
+	local wakeTicks = opts.wakeTicks or Sim.DEFAULTS.wakeTicks
 
 	-- Lair: a fixed room, or "random" = any room at least 2 rooms from the spawn (as in the game).
 	local lair = opts.lair or HUNTER_START
@@ -343,6 +353,7 @@ function Sim.runEpisode(opts)
 			players = #players,
 			bot = opts.policy or "hider",
 			seed = opts.seed,
+			lairNode = lair, -- the room the hunter started in (opts.lair "random" draws it per seed)
 			startedAt = 0, -- no wall clock: a sim log is a pure function of its inputs
 		}
 		for k, v in opts.header or {} do
@@ -477,7 +488,7 @@ function Sim.runEpisode(opts)
 			log:hunter(now, hunter.node, brain.trace())
 		end
 		if awake and hunter.dwell <= 0 then
-			if closest and closestHops <= 1 then
+			if closest and closestHops <= 1 and not brain.deaf then
 				-- Reflex: a sound right here or next door → rush at it.
 				hunter.charging = true
 				hunter.dwell = 0
@@ -485,7 +496,7 @@ function Sim.runEpisode(opts)
 			elseif not hunter.nextNode then
 				hunter.charging = false
 				-- Search reflex (as in the game): open a spot here it is sure enough about.
-				local spot = HunterBrain.suspiciousSpot(brain, graph, hunterRoom)
+				local spot = if brain.deaf then nil else HunterBrain.suspiciousSpot(brain, graph, hunterRoom)
 				moveToward(graph, hunter, spot or target, patrolSpeed)
 			end
 		end
@@ -514,6 +525,7 @@ function Sim.runEpisode(opts)
 		end
 	end
 
+	result.duration = elapsed -- seconds the night lasted (a quota win or everyone caught ends it early)
 	result.beliefTruth = if truthCount > 0 then truthSum / truthCount else nil
 	result.brainMs = if ticks > 0 then msSum / ticks else 0
 	result.planMs = brain.planMs

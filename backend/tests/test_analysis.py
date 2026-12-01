@@ -177,3 +177,43 @@ def test_human_v1_nights_excluded_from_survival(client):
     assert body["survival"]["human"] == {}
     assert body["meta"]["survival_human_excluded_untimed"] == 1
     assert body["meta"]["human_nights"] == 1
+
+
+def test_sim_players_come_from_the_row(client):
+    _post_sim(client, [dict(_row("rule", s, 3, t=10.0), players=3) for s in range(4)])
+    cell = client.get("/v1/report").json()["sim"]["e1@c1"]["m1"]["wander"]["rule"]
+    assert cell["catch_rate"] == 1.0  # 3 of 3, not capped at 2 of 2
+    r = client.post("/v1/sim", json={"rows": [dict(_row("rule", 9, 3), players=2)]}, headers={"X-Api-Key": "a"})
+    assert r.status_code == 422  # catch > players is rejected at the door
+
+
+def test_catch_over_players_rows_are_counted_not_capped(client):
+    from app.db import SimResult
+
+    _post_sim(client, [_row("rule", s, 1, t=10.0) for s in range(4)])
+    with client.app.state.Session() as s:  # a row that slipped in some other way
+        s.add(SimResult(experiment="e1", git_commit="c1", brain="rule", bot="wander", map_id="m1", seed=99,
+                        players=2, catch=5))
+        s.commit()
+    body = client.get("/v1/report").json()
+    assert body["meta"]["sim_rows_catch_gt_players"] == 1
+    assert body["sim"]["e1@c1"]["m1"]["wander"]["rule"]["n"] == 4
+
+
+def test_sim_survival_per_map_censored_at_own_duration(client):
+    # m1: seed 0 no catch, night ended at 20 s (quota win); seed 1 caught at 50 s.
+    # Censored at 20 s, seed 0 is out of the risk set at 50 s, so S(50) = 0 (not 0.5).
+    rows = [dict(_row("rule", 0, 0), duration=20.0), dict(_row("rule", 1, 1, t=50.0), duration=50.0),
+            dict(_row("rule", 0, 1, t=5.0), mapId="m2", duration=5.0)]
+    _post_sim(client, rows)
+    surv = client.get("/v1/report").json()["survival"]
+    assert surv["sim"] == {"m1": {"rule": [[50.0, 0.0]]}, "m2": {"rule": [[5.0, 0.0]]}}
+    assert set(surv["logrank_p_sim"]) == {"m1", "m2"}
+    assert surv["night_length_s"] == 50.0
+
+
+def test_truth_mass_split_per_map(client):
+    _post_sim(client, [dict(_row("pomcp", 0, 0), meanTruthMass=0.2), dict(_row("pomcp", 0, 0), mapId="m2", meanTruthMass=0.4)])
+    body = client.get("/v1/report").json()
+    assert body["truth_mass_by_map"] == {"m1": {"pomcp": 0.2}, "m2": {"pomcp": 0.4}}
+    assert body["truth_mass"]["pomcp"] == pytest.approx(0.3)

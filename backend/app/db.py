@@ -95,8 +95,10 @@ class SimResult(Base):
     bot: Mapped[str] = mapped_column(String(32))
     map_id: Mapped[str] = mapped_column(String(32))
     seed: Mapped[int] = mapped_column(Integer)
+    players: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     catch: Mapped[int] = mapped_column(Integer)
     first_catch_t: Mapped[float | None] = mapped_column(Float, nullable=True)
+    duration: Mapped[float | None] = mapped_column(Float, nullable=True)  # seconds the night lasted
     mean_truth_mass: Mapped[float | None] = mapped_column(Float, nullable=True)
     mean_entropy: Mapped[float | None] = mapped_column(Float, nullable=True)
     mean_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -129,14 +131,22 @@ NEW_NIGHT_COLUMNS = {
 }
 
 
+# Columns added to `sim_results` after its first release (rows from before: 2 players, no duration).
+NEW_SIM_COLUMNS = {
+    "players": "INTEGER NOT NULL DEFAULT 2",
+    "duration": "FLOAT",
+}
+
+
 def migrate(engine) -> None:
-    """Create missing tables and add the new columns to an existing `nights` table."""
+    """Create missing tables and add the new columns to existing `nights` / `sim_results` tables."""
     Base.metadata.create_all(engine)
-    have = {c["name"] for c in inspect(engine).get_columns("nights")}
-    with engine.begin() as conn:
-        for name, ddl in NEW_NIGHT_COLUMNS.items():
-            if name not in have:
-                conn.execute(text(f'ALTER TABLE nights ADD COLUMN "{name}" {ddl}'))
+    for table, columns in (("nights", NEW_NIGHT_COLUMNS), ("sim_results", NEW_SIM_COLUMNS)):
+        have = {c["name"] for c in inspect(engine).get_columns(table)}
+        with engine.begin() as conn:
+            for name, ddl in columns.items():
+                if name not in have:
+                    conn.execute(text(f'ALTER TABLE {table} ADD COLUMN "{name}" {ddl}'))
 
 
 def normalize_url(url: str) -> str:

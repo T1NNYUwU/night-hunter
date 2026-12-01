@@ -1,7 +1,8 @@
 --!nonstrict
 -- Consent screen (closed research playtest only). Shown before the first night; Accept / Decline go to
 -- the server (RemoteEvent "Consent", a boolean), which sets the player attribute NoLog. Declining still
--- lets the player play; nothing is recorded. Sized by screen fraction with a pixel cap, the text scrolls,
+-- lets the player play; that player's positions, actions and outcome are not recorded (the hunter's
+-- decisions still are, with no name or user id). Sized by screen fraction with a pixel cap, the text scrolls,
 -- so it fits a phone in landscape. Removed from the screen as soon as it is answered.
 
 local Consent = {}
@@ -22,7 +23,7 @@ Consent.TEXT = table.concat({
 	"ถ้าไม่ยอมรับ คุณยังเล่นได้ตามปกติ ตำแหน่ง การกระทำ และผลของคุณจะไม่ถูกบันทึก",
 	"แต่การตัดสินใจของผี (สิ่งที่ผีได้ยินและที่ที่ผีคิดว่าผู้เล่นอยู่) ยังถูกบันทึกทุกคืน โดยไม่มีชื่อหรือ user id",
 	"",
-	"ถ้าต้องการให้ลบข้อมูล แจ้งผู้จัดพร้อมรหัสแบบสอบถามของคุณได้",
+	"ถ้าต้องการให้ลบข้อมูลของรอบการเล่นนั้น แจ้งผู้จัดพร้อมรหัสแบบสอบถามของรอบนั้นได้",
 }, "\n")
 
 local function button(parent, text, color, order)

@@ -18,7 +18,7 @@ function build(r) {
   const g = {};
   for (const tree of Object.values(r.sim)) for (const [map, bots] of Object.entries(tree)) for (const [bot, brains] of Object.entries(bots))
     for (const [brain, e] of Object.entries(brains))
-      g[`sim|${map}|${bot}|${brain}`] = { label: `sim · ${map} · ${bot} · ${brain}`, e, surv: r.survival.sim[brain], tm: r.truth_mass[brain] };
+      g[`sim|${map}|${bot}|${brain}`] = { label: `sim · ${map} · ${bot} · ${brain}`, e, surv: (r.survival.sim[map] || {})[brain], tm: ((r.truth_mass_by_map || {})[map] || {})[brain] };
   for (const [c, e] of Object.entries(r.human.conditions))
     g[`human|${c}`] = { label: `จริง · ${c}`, e, surv: r.survival.human[c], tm: null };
   return g;
@@ -41,8 +41,8 @@ function draw() {
     card("Catch rate (CI 95%)", bars("catch_rate", "catch_rate_ci95"), `n: A=${A.e.n ?? A.e.nights}, B=${B.e.n ?? B.e.nights}`) +
     card("Caught-any rate (CI 95%)", bars("caught_any_rate", "caught_any_ci95"), "สัดส่วนคืนที่มีผู้เล่นถูกจับอย่างน้อย 1 คน") +
     card("Survival (Kaplan–Meier)", survivalChart(pair((x, i) => ({ pts: x.surv, color: COLORS[i] })), tMax),
-      "เส้นฟ้า = A, ส้ม = B · sim รวมทุก map/bot ของ brain นั้น" + (A.surv && B.surv ? "" : " · บางกลุ่มไม่มีข้อมูล survival")) +
-    card("Truth mass (เฉลี่ยต่อ brain)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.tm, color: COLORS[i] })), { fmt: (v) => v.toFixed(2) }),
+      "เส้นฟ้า = A, ส้ม = B · sim รวมทุก bot ของ brain นั้นใน map นี้" + (A.surv && B.surv ? "" : " · บางกลุ่มไม่มีข้อมูล survival")) +
+    card("Truth mass (เฉลี่ยต่อ brain ใน map นี้)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.tm, color: COLORS[i] })), { fmt: (v) => v.toFixed(2) }),
       "ความน่าจะเป็นที่ฮันเตอร์ให้ตำแหน่งจริงของผู้เล่น · มีเฉพาะ sim") +
     card("Ladder (gap closed)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e.gap_closed, color: COLORS[i] })), { fmt: (v) => pct(v, 0) }),
       "0% = random, 100% = oracle · มีเฉพาะ sim") +

@@ -34,7 +34,7 @@ from . import analysis as an
 from . import logs as lg
 from . import stats as st
 from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, SimResult, make_sessionmaker
-from .routes_v2 import store_sim, store_v2
+from .routes_v2 import store_many_v2, store_sim
 from .schemas import NightBatch, SimBatch
 from .train import train as run_training
 
@@ -110,7 +110,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         data = read_json(body)
         records = data["nights"] if isinstance(data, dict) and isinstance(data.get("nights"), list) else [data]
         if records and all(lg.is_v2(r) for r in records):
-            stored = sum(store_v2(session, r) for r in records)
+            stored = store_many_v2(session, records)
             return {"stored": stored, "duplicates": len(records) - stored}
         try:
             batch = NightBatch.model_validate(data)
@@ -255,7 +255,10 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         gz = session.scalar(select(NightLog.gz).where(NightLog.night_id == night_id))
         if gz is None:
             raise HTTPException(status_code=404, detail="no detailed log (schema 1)")
-        return lg.decompress(gz)
+        log = lg.decompress(gz)
+        if isinstance(log.get("run"), dict):
+            log["run"].pop("surveyCode", None)  # links a survey answer to the logs: team-only (in the DB)
+        return log
 
     EXPORTS = {"nights": (Night, {"payload"}), "sim_results": (SimResult, set())}
 

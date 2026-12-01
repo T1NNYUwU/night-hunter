@@ -1,8 +1,12 @@
 """Statistics behind the research report: pure functions plus `build_report(session)`.
 
-Catch rate = fraction of players caught in a night. Simulator: catch / players (players = 2 unless
-a simulator night log of that experiment says otherwise). Human nights (source != "sim", not
+Catch rate = fraction of players caught in a night. Simulator: catch / players (both from the
+summary row; rows from before `players` existed default to 2). Human nights (source != "sim", not
 aborted): (players - survivors) / players for schema-2 nights that report survivors, else 1 - won.
+
+Truth mass (one definition, logs.truth_mass, used for human nights here and for the simulator's
+meanTruthMass in sim/experiment.luau): per hunter row with a belief, the probability its top-5
+belief nodes put on nodes where a living player is at that time; mean over those rows.
 """
 
 from __future__ import annotations
@@ -191,26 +195,19 @@ def _first_down(gz: bytes | None) -> float | None:
 
 
 def _sim_rows(session) -> list[dict]:
+    """Every simulator row. A row with catch > players (impossible; /v1/sim rejects it) is kept with
+    bad=True so build_report can leave it out and count it, never silently capped."""
     from sqlalchemy import select
 
-    from .db import Night, SimResult
+    from .db import SimResult
 
-    # Players per experiment, from simulator night logs whose run id starts with the experiment name.
-    sim_nights = session.execute(select(Night.run_id, Night.players).where(Night.source == "sim", Night.players > 0)).all()
-    experiments = {e for (e,) in session.execute(select(SimResult.experiment).distinct())}
-    found = defaultdict(list)
-    for rid, p in sim_nights:
-        for e in experiments:
-            if rid.startswith(e):
-                found[e].append(p)
-    players = {e: max(set(ps), key=ps.count) for e, ps in found.items()}
     out = []
     for r in session.scalars(select(SimResult).order_by(SimResult.id)).all():
-        n = players.get(r.experiment, SIM_PLAYERS)
-        c = min(r.catch, n)
+        n = r.players or SIM_PLAYERS
         out.append({"id": r.id, "experiment": r.experiment, "commit": r.git_commit, "brain": r.brain, "bot": r.bot,
-                    "map_id": r.map_id, "seed": r.seed, "catch_rate": c / n, "catches": c, "players": n,
-                    "caught": r.catch > 0, "first_catch_t": r.first_catch_t, "mean_truth_mass": r.mean_truth_mass})
+                    "map_id": r.map_id, "seed": r.seed, "catch_rate": r.catch / n, "catches": r.catch, "players": n,
+                    "caught": r.catch > 0, "first_catch_t": r.first_catch_t, "duration": r.duration,
+                    "mean_truth_mass": r.mean_truth_mass, "bad": r.catch > n})
     return out
 
 
@@ -242,6 +239,10 @@ NOTES = [
     "(they are not: they face the same hunter), so it is somewhat optimistic.",
     "caught_any_rate = share of nights with at least one catch; caught_any_ci95 is Wilson on nights.",
     "sim is one experiment@commit (see meta.sim_selected); seeds are paired only inside that cell.",
+    "sim survival is per map (bots pooled); a night with no catch is censored at its own duration "
+    "(a collector quota win ends early). logrank_p_sim[map] tests all brains of that map together.",
+    "truth mass = per hunter row with a belief, the probability its top-5 belief nodes put on nodes where "
+    "a living player is; mean over rows, then over nights (truth_mass pools maps; truth_mass_by_map splits them).",
 ]
 
 
@@ -251,6 +252,8 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
     from .db import HUMAN_NIGHTS, Night, NightLog
 
     sim, available = _select_sim(_sim_rows(session), experiment, commit)
+    bad = sum(1 for r in sim if r["bad"])
+    sim = [r for r in sim if not r["bad"]]
     # one row per (map, bot, brain, seed): keep the lowest id, count the rest
     seen, dedup, dropped = set(), [], 0
     for r in sorted(sim, key=lambda r: r["id"]):
@@ -303,29 +306,34 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
                            "catch_rate": catches / pn, "catch_rate_ci95": _wilson_pair(catches, pn),
                            "caught_any_rate": k / len(rs), "caught_any_ci95": _wilson_pair(k, len(rs))}
 
-    # survival: sim censored at night length when nobody was caught
+    # survival: per map (bots pooled); a sim night with no catch is censored at its own duration
+    # (older rows without one: at the longest night seen)
     timed = [r for r in human if r["surv_t"] is not None]
-    night_len = max([r["first_catch_t"] for r in sim if r["first_catch_t"]] + [r["duration_s"] for r in human] + [0]) or DEFAULT_NIGHT_S
-    sg, hs = defaultdict(lambda: ([], [])), defaultdict(lambda: ([], []))
+    night_len = max([r["first_catch_t"] or 0 for r in sim] + [r["duration"] or 0 for r in sim]
+                    + [r["duration_s"] for r in human] + [0]) or DEFAULT_NIGHT_S
+    sg = defaultdict(lambda: defaultdict(lambda: ([], [])))
+    hs = defaultdict(lambda: ([], []))
     for r in sim:
         t = r["first_catch_t"]
-        sg[r["brain"]][0].append(t if t is not None else night_len)
-        sg[r["brain"]][1].append(t is not None)
+        g = sg[r["map_id"]][r["brain"]]
+        g[0].append(t if t is not None else (r["duration"] if r["duration"] is not None else night_len))
+        g[1].append(t is not None)
     for r in timed:
         hs[r["condition"]][0].append(r["surv_t"])
         hs[r["condition"]][1].append(r["surv_e"])
     survival = {
         "night_length_s": night_len,
-        "sim": {b: _curve(*v) for b, v in sorted(sg.items())},
+        "sim": {m: {b: _curve(*v) for b, v in sorted(bs.items())} for m, bs in sorted(sg.items())},
         "human": {c: _curve(*v) for c, v in sorted(hs.items())},
-        "logrank_p_sim": logrank(list(sg.values())),
+        "logrank_p_sim": {m: logrank(list(bs.values())) for m, bs in sorted(sg.items())},
         "logrank_p_human": logrank(list(hs.values())),
     }
 
-    tm = defaultdict(list)
+    tm, tm_map = defaultdict(list), defaultdict(lambda: defaultdict(list))
     for r in sim:
         if r["mean_truth_mass"] is not None:
             tm[r["brain"]].append(r["mean_truth_mass"])
+            tm_map[r["map_id"]][r["brain"]].append(r["mean_truth_mass"])
 
     return {
         "sim": {sim_key: sim_tree} if sim_key else {},
@@ -333,8 +341,10 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
         "sim_to_real": sim_to_real(sim, human),
         "survival": survival,
         "truth_mass": {b: sum(v) / len(v) for b, v in sorted(tm.items())},
+        "truth_mass_by_map": {m: {b: sum(v) / len(v) for b, v in sorted(bs.items())} for m, bs in sorted(tm_map.items())},
         "meta": {"sim_rows": len(sim), "human_nights": len(human), "sim_selected": sim_key,
                  "sim_available": available, "sim_duplicate_seeds_dropped": dropped,
+                 "sim_rows_catch_gt_players": bad,
                  "survival_human_excluded_untimed": excluded, "notes": NOTES,
                  "generated_at": datetime.now(timezone.utc).isoformat()},
     }
@@ -377,20 +387,29 @@ def render_figure(name: str, report: dict) -> bytes:
             ax.legend()
             drawn = True
     elif name == "survival":
-        for label, curves in (("sim", report["survival"]["sim"]), ("human", report["survival"]["human"])):
-            for c, pts in curves.items():
-                if pts:
-                    ax.step([0] + [p[0] for p in pts], [1] + [p[1] for p in pts], where="post", label=f"{label} {c}")
-                    drawn = True
+        styles = ("-", "--", ":", "-.")
+        series = [(f"sim {m} {b}", styles[i % len(styles)], pts)
+                  for i, (m, bs) in enumerate(report["survival"]["sim"].items()) for b, pts in bs.items()]
+        series += [(f"human {c}", "-", pts) for c, pts in report["survival"]["human"].items()]
+        for label, style, pts in series:
+            if pts:
+                ax.step([0] + [p[0] for p in pts], [1] + [p[1] for p in pts], where="post", linestyle=style, label=label)
+                drawn = True
         if drawn:
             ax.set_xlabel("seconds")
             ax.set_ylabel("share not yet caught")
             ax.legend(fontsize=7)
     elif name == "truthmass":
-        tm = report["truth_mass"]
-        if tm:
-            ax.bar(list(tm), list(tm.values()))
-            ax.set_ylabel("mean belief mass on true player node")
+        by_map = report.get("truth_mass_by_map") or {}
+        brains = sorted({b for bs in by_map.values() for b in bs})
+        if brains:
+            width = 0.8 / len(by_map)
+            for i, (m, bs) in enumerate(by_map.items()):
+                xs = [j + (i - (len(by_map) - 1) / 2) * width for j in range(len(brains))]
+                ax.bar(xs, [bs.get(b, 0) for b in brains], width, label=m)
+            ax.set_xticks(list(range(len(brains))), brains)
+            ax.set_ylabel("mean belief mass on living players' nodes")
+            ax.legend(fontsize=8)
             drawn = True
     elif name == "ladder":
         g = defaultdict(list)

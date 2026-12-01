@@ -4,7 +4,11 @@
 --   lune run sim/experiment experiments/<name>.json [--post URL]
 --
 -- Experiment file: { "name", "brains": [...], "bots": [...], "maps": [...], "seeds": [first, last],
---   "sampleLogs": n (default 10), "players": n (default 2), "seconds": n (default 180) }
+--   "sampleLogs": n (default 10), "players": n (default 2), "seconds": n (default 180),
+--   "lair": "random" | node id (default: the map's lair), "wakeTicks": n, "patrolSpeed": studs/s,
+--   "hearing": multiplier (defaults: Sim.DEFAULTS) }
+-- "random" lair = any room at least 2 rooms from the spawn, drawn from the episode's seeded Rng, so
+-- every brain meets the same lair on the same seed. The settings used go into every log header.
 -- Brains: rule | belief | pomcp | random | oracle, and "<kind>+model" = <kind> with the shipped
 -- DefaultModel opponent model. Every brain in a condition gets the same seeds (paired comparison).
 -- POMCP runs its fixed 200 simulations per plan (no time budget), so results do not depend on the machine.
@@ -28,8 +32,8 @@ local Experiment = {}
 local MAX_POST_BYTES = 1500000 -- JSON bytes per request (the server limits the body to 2 MB)
 
 Experiment.FIELDS = {
-	"experiment", "gitCommit", "dirty", "brain", "bot", "mapId", "seed",
-	"catch", "firstCatchT", "meanTruthMass", "meanEntropy", "meanMs", "meanSims",
+	"experiment", "gitCommit", "dirty", "brain", "bot", "mapId", "seed", "players",
+	"catch", "firstCatchT", "duration", "meanTruthMass", "meanEntropy", "meanMs", "meanSims",
 }
 
 -- FNV-1a (32 bit) of the text, as 8 hex digits. Multiply split in two so no double loses bits.
@@ -53,10 +57,66 @@ local function mean(sum: number, n: number): number?
 	return if n > 0 then sum / n else nil
 end
 
--- The summary of one night. catch = number of bots caught (Sim's result.caught); firstCatchT in
--- seconds (nil if nobody was caught); meanTruthMass = Sim's beliefTruth (mean probability the
--- belief puts on each uncaught bot's true node; nil for brains without a belief). meanSims counts
--- only planning turns (decision.reason == "plan"): other turns repeat the last plan's sims.
+-- Truth mass of one log, the SAME estimator as the backend's logs.truth_mass: for each hunter row
+-- with a belief, the sum of p over belief.top nodes where a living player is (per slot, the player
+-- row with the latest t <= hunter t + 0.05, state ~= "down"); the mean over those rows. nil when no
+-- hunter row has a belief (rule, random, oracle). Only the top-5 nodes are logged, so it is a lower
+-- bound of the full belief's mass.
+local function lastAtOrBefore(rows, limit: number)
+	local lo, hi, found = 1, #rows, nil
+	while lo <= hi do
+		local mid = (lo + hi) // 2
+		if rows[mid].t <= limit then
+			found, lo = rows[mid], mid + 1
+		else
+			hi = mid - 1
+		end
+	end
+	return found
+end
+
+function Experiment.truthMass(log): number?
+	local bySlot, slots = {}, {}
+	for _, p in log.players or {} do
+		if not bySlot[p.slot] then
+			bySlot[p.slot] = {}
+			table.insert(slots, p.slot)
+		end
+		table.insert(bySlot[p.slot], p)
+	end
+	for _, slot in slots do
+		table.sort(bySlot[slot], function(a, b)
+			return a.t < b.t
+		end)
+	end
+	local sum, n = 0, 0
+	for _, h in log.hunter or {} do
+		if h.belief then
+			local alive = {}
+			for _, slot in slots do
+				local row = lastAtOrBefore(bySlot[slot], h.t + 0.05)
+				if row and row.state ~= "down" then
+					alive[row.node] = true
+				end
+			end
+			local mass = 0
+			for _, entry in h.belief.top or {} do
+				if alive[entry[1]] then
+					mass += entry[2]
+				end
+			end
+			sum += mass
+			n += 1
+		end
+	end
+	return if n > 0 then sum / n else nil
+end
+
+-- The summary of one night. players = bots in the night; catch = bots caught (Sim's result.caught);
+-- firstCatchT in seconds (nil if nobody was caught); duration = seconds the night lasted (shorter
+-- than the night when a quota win or everyone caught ends it); meanTruthMass = Experiment.truthMass
+-- of the night's log (the backend's estimator); meanEntropy in nats. meanSims counts only planning
+-- turns (decision.reason == "plan"; "follow" turns keep the last plan and have no sims).
 function Experiment.summaryRow(result, log, base)
 	local entropy, nEntropy, ms, nMs, sims, nSims = 0, 0, 0, 0, 0, 0
 	for _, row in log.hunter do
@@ -79,9 +139,11 @@ function Experiment.summaryRow(result, log, base)
 		bot = base.bot,
 		mapId = base.mapId,
 		seed = base.seed,
+		players = result.players,
 		catch = result.caught,
 		firstCatchT = result.firstCatch,
-		meanTruthMass = result.beliefTruth,
+		duration = result.duration,
+		meanTruthMass = Experiment.truthMass(log),
 		meanEntropy = mean(entropy, nEntropy),
 		meanMs = mean(ms, nMs),
 		meanSims = mean(sims, nSims),
@@ -169,12 +231,29 @@ local function parseBrain(label: string)
 	return label, nil
 end
 
+-- Hunter settings of an experiment file (Sim.DEFAULTS where it leaves one out).
+function Experiment.settings(config)
+	local lair = config.lair
+	assert(lair == nil or lair == "random" or (type(lair) == "number" and lair == math.floor(lair)),
+		"experiment: lair must be \"random\" or a node id")
+	for _, k in { "wakeTicks", "patrolSpeed", "hearing" } do
+		assert(config[k] == nil or (type(config[k]) == "number" and config[k] >= 0), "experiment: " .. k .. " must be a number >= 0")
+	end
+	return {
+		lair = lair, -- nil = the map's default lair
+		wakeTicks = config.wakeTicks or Sim.DEFAULTS.wakeTicks,
+		patrolSpeed = config.patrolSpeed or Sim.DEFAULTS.patrolSpeed,
+		hearing = config.hearing or Sim.DEFAULTS.hearing,
+	}
+end
+
 -- Runs every condition of the experiment (JSON text). Returns { name, configHash, gitCommit, dirty,
--- rows, logs, csv }. opts.progress(message) is called once per condition.
+-- settings, rows, logs, csv }. opts.progress(message) is called once per condition.
 function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 	local config = serde.decode("json", text)
 	assert(type(config.name) == "string", "experiment: name")
 	assert(type(config.seeds) == "table" and #config.seeds == 2, "experiment: seeds = [first, last]")
+	local settings = Experiment.settings(config)
 	local gitCommit, dirty = gitInfo()
 	local configHash = Experiment.hash((text:gsub("\r\n", "\n"))) -- same hash on CRLF and LF checkouts
 	local sampleLogs = config.sampleLogs or 10
@@ -200,6 +279,10 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						players = config.players or 2,
 						seconds = config.seconds or 180,
 						quota = if bot == "collector" then 3 else nil, -- as Sim.compare
+						lair = settings.lair,
+						wakeTicks = settings.wakeTicks,
+						patrolSpeed = settings.patrolSpeed,
+						hearing = settings.hearing,
 						keepLog = true,
 						header = {
 							runId = ("sim-%s-%s-%s-%s-%d"):format(gitCommit:sub(1, 7), mapId, label, bot, seed),
@@ -209,6 +292,10 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 							gitCommit = gitCommit,
 							dirty = dirty,
 							configHash = configHash,
+							lair = settings.lair or "default",
+							wakeTicks = settings.wakeTicks,
+							patrolSpeed = settings.patrolSpeed,
+							hearing = settings.hearing,
 						},
 					})
 					table.insert(rows, Experiment.summaryRow(r, r.log, base))
@@ -223,7 +310,10 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 			end
 		end
 	end
-	return { name = config.name, configHash = configHash, gitCommit = gitCommit, dirty = dirty, rows = rows, logs = logs, csv = Experiment.csv(rows) }
+	return {
+		name = config.name, configHash = configHash, gitCommit = gitCommit, dirty = dirty, settings = settings,
+		rows = rows, logs = logs, csv = Experiment.csv(rows),
+	}
 end
 
 local function main(args: { string })
@@ -254,6 +344,9 @@ local function main(args: { string })
 	fs.writeFile(dir .. "/logs.jsonl", table.concat(lines, "\n") .. "\n")
 	print(("wrote %s/summary.csv (%d rows) and %s/logs.jsonl (%d logs); commit %s%s, config %s"):format(
 		dir, #out.rows, dir, #out.logs, out.gitCommit:sub(1, 7), if out.dirty then " (dirty)" else "", out.configHash))
+	local s = out.settings
+	print(("settings: lair=%s wakeTicks=%s patrolSpeed=%s hearing=%s"):format(
+		tostring(s.lair or "default"), tostring(s.wakeTicks), tostring(s.patrolSpeed), tostring(s.hearing)))
 
 	if postUrl then
 		local key = process.env.NIGHTHUNTER_ADMIN_KEY

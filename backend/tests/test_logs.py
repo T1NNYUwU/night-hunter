@@ -66,3 +66,10 @@ def test_decode_gzip_cap():
     with pytest.raises(lg.LogError) as e:
         lg.decode_body(b"nope", "gzip")
     assert e.value.status == 400
+
+
+def test_decode_gzip_without_content_encoding_header():
+    body = gzip.compress(json.dumps({"a": 1}).encode())
+    assert lg.decode_body(body, None) == {"a": 1}
+    assert lg.decode_body(body, "identity") == {"a": 1}
+    assert lg.decode_body(b'{"a": 2}', None) == {"a": 2}  # plain JSON still plain

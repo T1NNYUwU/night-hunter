@@ -40,7 +40,8 @@ async function load() {
   const s2r = r.sim_to_real;
   h += "<h2>Sim → จริง</h2>" + tbl(["condition", "sim", "human"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(c))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
     `<p>Spearman ρ = ${s2r.spearman == null ? "- (ต้องมี ≥ 3 conditions ร่วม)" : num(s2r.spearman)}</p>`;
-  h += `<h2>Survival</h2><p>log-rank p (sim) = ${num(r.survival.logrank_p_sim, 4)}, (human) = ${num(r.survival.logrank_p_human, 4)} · human ที่ไม่มีเวลา (ไม่นับ) = ${r.meta.survival_human_excluded_untimed}</p>`;
+  const lrs = Object.entries(r.survival.logrank_p_sim || {}).map(([m, p]) => `${esc(m)} ${num(p, 4)}`).join(", ") || "-";
+  h += `<h2>Survival</h2><p>log-rank p ทุก brain ในแต่ละ map (sim) = ${lrs}; (human) = ${num(r.survival.logrank_p_human, 4)} · human ที่ไม่มีเวลา (ไม่นับ) = ${r.meta.survival_human_excluded_untimed}</p>`;
   h += "<h2>หมายเหตุ</h2><ul>" + r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join("") + "</ul>";
   h += `<p><small>sim rows ${r.meta.sim_rows} · human nights ${r.meta.human_nights} · seed ซ้ำที่ตัดออก ${r.meta.sim_duplicate_seeds_dropped} · สร้างเมื่อ ${esc(r.meta.generated_at)}</small></p>`;
   const fq = q.toString() ? "?" + q : "";

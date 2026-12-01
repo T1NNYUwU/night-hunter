@@ -38,10 +38,13 @@ local catches = { random = 0, oracle = 0 }
 for _, row in a.rows do
 	assert(row.experiment == "smoke" and row.bot == "hider" and row.mapId == "mansion-25", "row fields")
 	assert(type(row.gitCommit) == "string" and type(row.dirty) == "boolean", "git fields")
+	assert(row.players == 2 and row.catch <= row.players, "players in the row")
+	assert(type(row.duration) == "number" and row.duration > 0 and row.duration <= 180, "duration in the row")
+	assert(row.firstCatchT == nil or row.firstCatchT <= row.duration, "first catch within the night")
 	catches[row.brain] += row.catch
 end
 assert(catches.oracle >= catches.random, `oracle {catches.oracle} < random {catches.random}`)
-assert(a.csv:sub(1, 120):match("^experiment,gitCommit,dirty,brain,bot,mapId,seed,catch,firstCatchT,meanTruthMass,meanEntropy,meanMs,meanSims\n"), "csv header")
+assert(a.csv:sub(1, 160):match("^experiment,gitCommit,dirty,brain,bot,mapId,seed,players,catch,firstCatchT,duration,meanTruthMass,meanEntropy,meanMs,meanSims\n"), "csv header")
 assert(#a.logs == 6, "sampleLogs default keeps every smoke log (3 <= 10 per condition)")
 for _, log in a.logs do
 	assert(log.run.configHash == a.configHash and log.run.gitCommit == a.gitCommit, "log header carries run provenance")
@@ -71,3 +74,82 @@ print(`ok: sim experiment (oracle {catches.oracle} vs random {catches.random} ca
 local json = Experiment.encode({ hunter = { { obs = { noises = {}, quiet = {}, checked = {} } } }, events = {} })
 assert(not json:find(":{}", 1, true), "empty list encoded as object: " .. json)
 print("ok: json lists")
+
+-- The truth-mass estimator matches the backend's (backend/tests/test_logs.py: hand-computed 0.25).
+local function handLog(playerNodes)
+	return {
+		hunter = {
+			{ t = 0.0, node = 1, belief = { top = { { 5, 0.5 }, { 6, 0.5 } }, entropy = 1 }, decision = {} },
+			{ t = 1.0, node = 2, belief = { top = { { 5, 0.5 }, { 6, 0.5 } }, entropy = 1 }, decision = {} },
+		},
+		players = {
+			{ t = 0.0, slot = "p1", node = playerNodes[1], state = "walk" },
+			{ t = 1.0, slot = "p1", node = playerNodes[2], state = "walk" },
+		},
+	}
+end
+assert(math.abs(Experiment.truthMass(handLog({ 5, 7 })) - 0.25) < 1e-12, "truth mass hand value 0.25")
+assert(math.abs(Experiment.truthMass(handLog({ 7, 5 })) - 0.25) < 1e-12, "latest row at or before t")
+local late = handLog({ 7, 5 })
+late.players[2].t = 1.2 -- after hunter t + 0.05: must not count
+assert(Experiment.truthMass(late) == 0, "row after t not used")
+local downed = handLog({ 5, 7 })
+downed.players[1].state = "down"
+assert(Experiment.truthMass(downed) == 0, "downed player not counted")
+local none = handLog({ 5, 7 })
+none.hunter[1].belief, none.hunter[2].belief = nil, nil
+assert(Experiment.truthMass(none) == nil, "no belief -> nil")
+-- and a real pomcp night's summary uses it
+local pr = Sim.runEpisode({ seed = 4, brain = "pomcp", mapId = "mansion-16", players = 2, policy = "hider", seconds = 30, keepLog = true })
+local prow = Experiment.summaryRow(pr, pr.log, {})
+assert(prow.meanTruthMass == Experiment.truthMass(pr.log) and prow.meanTruthMass ~= nil, "summary uses the log estimator")
+print("ok: truth mass estimator")
+
+-- The random baseline is information-free: only room nodes, never a closet opened, deaf to sounds.
+for _, mapId in { "mansion-16", "mansion-25" } do
+	local graph = Sim.MAPS[mapId].build()
+	for seed = 1, 30 do
+		local r = Sim.runEpisode({ graph = graph, seed = seed, brain = "random", mapId = mapId, players = 2, policy = "hider", seconds = 120, keepLog = true })
+		for i, h in r.log.hunter do
+			assert(graph.nodes[h.node].kind == "room", `{mapId} seed {seed} row {i}: random hunter on a hiding spot`)
+			assert(graph.nodes[h.decision.target].kind == "room", `{mapId} seed {seed} row {i}: random targets a hiding spot`)
+			assert(h.decision.reason == "wander", "random reason")
+		end
+		for _, e in r.log.events do
+			if e.kind == "catch" then
+				assert(graph.nodes[e.node].kind == "room", `{mapId} seed {seed}: random caught someone in a closet`)
+			end
+		end
+	end
+end
+print("ok: random baseline floor")
+
+-- Experiment settings: passed to Sim, recorded in the header; a random lair is paired across brains.
+local cfg = '{"name":"lairtest","brains":["rule","random"],"bots":["hider"],"maps":["mansion-16"],"seeds":[1,4],'
+	.. '"lair":"random","wakeTicks":16,"patrolSpeed":13,"hearing":0.9,"seconds":20}'
+local e = Experiment.run(cfg)
+assert(e.settings.lair == "random" and e.settings.wakeTicks == 16 and e.settings.patrolSpeed == 13 and e.settings.hearing == 0.9, "settings")
+local lairs = {}
+for _, log in e.logs do
+	local run = log.run
+	assert(run.lair == "random" and run.wakeTicks == 16 and run.patrolSpeed == 13 and run.hearing == 0.9, "settings in header")
+	local key = run.seed
+	if lairs[key] then
+		assert(lairs[key] == run.lairNode, `seed {key}: lair differs between brains`)
+	else
+		lairs[key] = run.lairNode
+	end
+end
+local distinct, nDistinct = {}, 0
+for _, node in lairs do
+	if not distinct[node] then
+		distinct[node] = true
+		nDistinct += 1
+	end
+end
+assert(nDistinct >= 2, "random lair should vary across seeds")
+local d = Experiment.run('{"name":"deftest","brains":["rule"],"bots":["hider"],"maps":["mansion-16"],"seeds":[1,1],"seconds":10}')
+assert(d.settings.lair == nil and d.settings.wakeTicks == Sim.DEFAULTS.wakeTicks and d.settings.patrolSpeed == Sim.DEFAULTS.patrolSpeed, "defaults")
+assert(d.logs[1].run.lair == "default" and d.logs[1].run.lairNode == Sim.MAPS["mansion-16"].lair, "default lair recorded")
+assert(not pcall(Experiment.run, '{"name":"bad","brains":["rule"],"bots":["hider"],"maps":["mansion-16"],"seeds":[1,1],"lair":"somewhere"}'), "bad lair rejected")
+print("ok: experiment settings")

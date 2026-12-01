@@ -163,7 +163,9 @@ function draw() {
   }
   // players
   const COL = ["#5aa9e6", "#e6a85a", "#6cc18a", "#c58ae6"];
-  const plist = slots.map((s, i) => ({ s, i, r: lastAt(s.rows, T) })).filter((o) => o.r);
+  // a player whose last row is older than 2 sample intervals has left (or stopped being logged): not drawn
+  const maxAge = 2 / ((log.run && log.run.playerHz) || 10);
+  const plist = slots.map((s, i) => ({ s, i, r: lastAt(s.rows, T) })).filter((o) => o.r && T - o.r.t <= maxAge);
   plist.forEach(({ s, i, r }) => {
     if (r.floor !== level) return;
     const x = X(r.x), y = Y(r.z), st = String(r.state || ""), down = /down|dead/i.test(st), hid = /hid/i.test(st);

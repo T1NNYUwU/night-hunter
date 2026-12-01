@@ -151,3 +151,64 @@ def test_sim_logs_from_different_commits_both_stored(client):
     logs = [make_log(f"sim-{c}-m-pomcp-hider-1", source="sim", gitCommit=c) for c in ("aaaaaaa", "bbbbbbb")]
     r = client.post("/v1/sim", json={"rows": [sim_row(1), sim_row(1)], "logs": logs}, headers=ADMIN)
     assert r.json() == {"rows": 1, "duplicateRows": 1, "logs": 2, "duplicateLogs": 0}
+
+
+def test_gzip_body_without_content_encoding_is_accepted(client):
+    r = client.post("/v1/nights", content=gz(make_log()), headers={**GAME, "Content-Type": "application/json"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"stored": 1, "duplicates": 0}
+
+
+def test_malformed_v2_logs_are_422_not_500(tmp_path):
+    client = TestClient(
+        create_app(f"sqlite:///{tmp_path / 'm.db'}", game_key="game-key", admin_key="admin-key"),
+        raise_server_exceptions=False,
+    )
+    no_t = make_log("run-no-t-0001")
+    del no_t["hunter"][0]["t"]
+    r = post_v2(client, no_t)
+    assert r.status_code == 422, r.text
+    assert "malformed log" in r.json()["detail"] and "KeyError" in r.json()["detail"]
+
+    bad_players = make_log("run-players-1", players="two")
+    r = post_v2(client, bad_players)
+    assert r.status_code == 422, r.text
+    assert "ValueError" in r.json()["detail"]
+
+    # a batch with one bad log stores nothing and names the bad one
+    r = post_v2(client, {"nights": [make_log("run-good-0001"), no_t]})
+    assert r.status_code == 422 and r.json()["detail"].startswith("log 1:")
+    assert client.get("/v1/stats").json()["totalNights"] == 0
+
+    # the same through /v1/sim: the rows are not stored either
+    r = client.post("/v1/sim", json={"rows": [sim_row(1)], "logs": [no_t]}, headers=ADMIN)
+    assert r.status_code == 422, r.text
+    with client.app.state.Session() as s:
+        assert s.scalar(select(SimResult)) is None
+
+
+def test_migrate_adds_players_and_duration_to_old_sim_results(tmp_path):
+    import sqlite3
+
+    from app.db import make_sessionmaker
+
+    path = tmp_path / "old_sim.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE sim_results (id INTEGER PRIMARY KEY, experiment VARCHAR(64), git_commit VARCHAR(64), "
+                "dirty BOOLEAN, brain VARCHAR(32), bot VARCHAR(32), map_id VARCHAR(32), seed INTEGER, catch INTEGER, "
+                "first_catch_t FLOAT, mean_truth_mass FLOAT, mean_entropy FLOAT, mean_ms FLOAT, mean_sims FLOAT, received_at DATETIME)")
+    con.execute("INSERT INTO sim_results (experiment, git_commit, brain, bot, map_id, seed, catch) VALUES ('e','c','rule','hider','m',1,1)")
+    con.commit()
+    con.close()
+    make_sessionmaker(f"sqlite:///{path}")
+    make_sessionmaker(f"sqlite:///{path}")  # idempotent
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT players, duration FROM sim_results").fetchall() == [(2, None)]
+
+
+def test_sim_row_players_and_duration_stored(client):
+    r = client.post("/v1/sim", json={"rows": [sim_row(1, players=3, catch=2, duration=61.5)]}, headers=ADMIN)
+    assert r.status_code == 200, r.text
+    with client.app.state.Session() as s:
+        row = s.scalar(select(SimResult))
+        assert (row.players, row.catch, row.duration) == (3, 2, 61.5)

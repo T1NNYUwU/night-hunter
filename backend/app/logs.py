@@ -9,6 +9,7 @@ import zlib
 from bisect import bisect_right
 
 MAX_DECOMPRESSED = 20_000_000
+GZIP_MAGIC = bytes([0x1F, 0x8B])
 
 
 class LogError(Exception):
@@ -19,8 +20,9 @@ class LogError(Exception):
 
 
 def decode_body(raw: bytes, content_encoding: str | None, limit: int = MAX_DECOMPRESSED):
-    """JSON value of a request body; gunzips first when Content-Encoding says gzip."""
-    if content_encoding and content_encoding.strip().lower() == "gzip":
+    """JSON value of a request body; gunzips first when Content-Encoding says gzip or the body
+    starts with the gzip magic bytes (a proxy or client may drop the header)."""
+    if (content_encoding and content_encoding.strip().lower() == "gzip") or raw[:2] == GZIP_MAGIC:
         d = zlib.decompressobj(16 + zlib.MAX_WBITS)
         try:
             raw = d.decompress(raw, limit + 1)

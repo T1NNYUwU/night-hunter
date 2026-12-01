@@ -14,7 +14,7 @@ for _, kind in HunterBrain.KINDS do
 	assert(tr.obs.checked[1] == 4, kind .. " checked")
 	assert(tr.decision.target == target, kind .. " target")
 	assert(tr.decision.ms >= 0, kind .. " ms")
-	local reasons = { chase = 1, search = 1, sweep = 1, plan = 1, wander = 1 }
+	local reasons = { chase = 1, search = 1, sweep = 1, plan = 1, wander = 1, follow = 1 }
 	assert(reasons[tr.decision.reason], kind .. " reason " .. tostring(tr.decision.reason))
 	if kind == "rule" then
 		assert(tr.belief == nil, "rule has no belief")
@@ -32,6 +32,18 @@ for _, kind in HunterBrain.KINDS do
 	if kind == "pomcp" then
 		assert(tr.decision.sims == 200, "pomcp sims " .. tostring(tr.decision.sims))
 		assert(tr.decision.bestQ ~= nil and tr.decision.reason == "plan")
+		-- a non-planning tick (walking / listening) follows the last plan: no sims / bestQ
+		local obs2 = { hunterNode = HouseGraph.DEFAULT_LAIR, players = { "a", "b" }, noises = {}, quiet = {}, checked = {}, idle = false }
+		local target2 = brain.decide(obs2)
+		local tr2 = brain.trace()
+		assert(target2 == target, "pomcp follow keeps the target")
+		assert(tr2.decision.reason == "follow", "pomcp follow reason " .. tostring(tr2.decision.reason))
+		assert(tr2.decision.sims == nil and tr2.decision.bestQ == nil, "pomcp follow has no sims / bestQ")
+		assert(tr2.belief ~= nil, "pomcp follow still has a belief")
+		-- planning again brings sims back
+		brain.decide({ hunterNode = HouseGraph.DEFAULT_LAIR, players = { "a", "b" }, noises = {}, quiet = {}, checked = {}, idle = true })
+		local tr3 = brain.trace()
+		assert(tr3.decision.reason == "plan" and tr3.decision.sims == 200, "pomcp plans again")
 	end
 end
 print("ok: trace")
