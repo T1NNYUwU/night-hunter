@@ -18,10 +18,12 @@
 -- Privacy: no user ids or names leave the server. Players are "p1".."p4" within one run.
 -- Closed mode (ServerStorage DataSource = "closed", a supervised playtest): a player is logged only
 -- after pressing Accept on the consent screen (player attribute NoLog = false). Declined or not yet
--- answered (NoLog true / nil): their player rows and the events they cause are dropped, but their
--- slot still exists so p-numbers stay stable; run.players counts logged players only. Hunter rows and
--- anonymous events (noise with no player) hold no personal data, so a night with nobody logged is still
--- sent. The run gets one survey code (run.surveyCode, also the SurveyCode attribute on the state folder).
+-- answered (NoLog true / nil): their own player rows and the events they cause (events with them as
+-- `who`) are dropped, but their slot still exists so p-numbers stay stable; run.players counts logged
+-- players only. NOT dropped, on purpose: the hunter's own record (hunter rows with brain.trace(), what it
+-- heard and believed, and catch_try nodes), which is partly built from every player's sounds. It holds no
+-- names or user ids and is the AI data the research needs; the consent text says so. A night with nobody
+-- logged is still sent. The run gets one survey code (run.surveyCode, also the SurveyCode attribute on the state folder).
 -- Public mode: everyone is logged anonymously, the title screen shows a notice, there is no code.
 --
 -- With no backend configured (or HttpService disabled) logs stay in a small in-memory queue and

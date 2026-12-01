@@ -19,7 +19,8 @@ Consent.TEXT = table.concat({
 	"ไม่เก็บชื่อ ไม่เก็บ user id",
 	"",
 	"การเข้าร่วมเป็นแบบไม่ระบุตัวตนและสมัครใจ",
-	"ถ้าไม่ยอมรับ คุณยังเล่นได้ตามปกติ แต่จะไม่มีการบันทึกอะไรเลย",
+	"ถ้าไม่ยอมรับ คุณยังเล่นได้ตามปกติ ตำแหน่ง การกระทำ และผลของคุณจะไม่ถูกบันทึก",
+	"แต่การตัดสินใจของผี (สิ่งที่ผีได้ยินและที่ที่ผีคิดว่าผู้เล่นอยู่) ยังถูกบันทึกทุกคืน โดยไม่มีชื่อหรือ user id",
 	"",
 	"ถ้าต้องการให้ลบข้อมูล แจ้งผู้จัดพร้อมรหัสแบบสอบถามของคุณได้",
 }, "\n")
@@ -33,6 +34,11 @@ local function button(parent, text, color, order)
 	b.Position = UDim2.fromScale(if order == 1 then 0 else 0.52, 0)
 	b.Font = Enum.Font.GothamBold
 	b.TextSize = 20
+	b.TextWrapped = true
+	b.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 20
+	limit.Parent = b
 	b.TextColor3 = BONE
 	b.Text = text
 	b.Modal = true
@@ -76,7 +82,12 @@ function Consent.mount(gui: ScreenGui, remotes: Instance)
 
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
-	title.Size = UDim2.new(1, 0, 0, 30)
+	title.Size = UDim2.new(1, 0, 0, 40)
+	title.TextScaled = true
+	title.TextWrapped = true
+	local titleLimit = Instance.new("UITextSizeConstraint")
+	titleLimit.MaxTextSize = 22
+	titleLimit.Parent = title
 	title.Font = Enum.Font.GothamBold
 	title.TextSize = 22
 	title.TextColor3 = BLOOD
@@ -88,8 +99,8 @@ function Consent.mount(gui: ScreenGui, remotes: Instance)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.Position = UDim2.fromOffset(0, 36)
-	scroll.Size = UDim2.new(1, 0, 1, -36 - 58)
+	scroll.Position = UDim2.fromOffset(0, 46)
+	scroll.Size = UDim2.new(1, 0, 1, -46 - 58)
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 4
@@ -118,8 +129,9 @@ function Consent.mount(gui: ScreenGui, remotes: Instance)
 	row.ZIndex = 52
 	row.Parent = panel
 	local accept = button(row, "ยอมรับ", Color3.fromRGB(60, 24, 26), 1)
-	local decline = button(row, "ไม่ยอมรับ (เล่นได้ ไม่บันทึก)", Color3.fromRGB(32, 30, 32), 2)
+	local decline = button(row, "ไม่ยอมรับ (เล่นได้ ไม่บันทึกตัวคุณ)", Color3.fromRGB(32, 30, 32), 2)
 	decline.TextSize = 16
+	decline:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize = 16
 	decline.TextColor3 = ASH
 
 	local consent = {}
