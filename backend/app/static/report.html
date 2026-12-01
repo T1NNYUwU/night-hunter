@@ -1,0 +1,54 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Report - 7 Nights Hunter</title>
+<link rel="stylesheet" href="/static/app.css"></head><body>
+<nav id="nav"></nav>
+<h1>รายงานผลการทดลอง</h1>
+<div class="row"><label>ชุดการทดลอง (experiment@commit) <select id="exp"></select></label>
+  <a href="/v1/export/nights.csv" download>nights.csv</a><a href="/v1/export/sim_results.csv" download>sim_results.csv</a></div>
+<div id="msg"></div><div id="out"></div>
+<script src="/static/app.js"></script>
+<script>
+nav("Report");
+const tbl = (head, rows) => `<div class="wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const td = (v, c = "") => `<td class="${c}">${v}</td>`;
+let first = true;
+async function load() {
+  const v = $("#exp").value, q = new URLSearchParams();
+  if (v) { const i = v.lastIndexOf("@"); q.set("experiment", v.slice(0, i)); q.set("commit", v.slice(i + 1)); }
+  let r;
+  try { r = await getJSON("/v1/report?" + q); } catch (e) { return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+  $("#msg").innerHTML = "";
+  if (first) {
+    first = false;
+    $("#exp").innerHTML = (r.meta.sim_available.length ? "" : "<option value=''>(ไม่มีข้อมูล sim)</option>") +
+      r.meta.sim_available.map((k) => `<option${k === r.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("");
+  }
+  let h = "";
+  const simRows = [];
+  for (const tree of Object.values(r.sim)) for (const [map, bots] of Object.entries(tree)) for (const [bot, brains] of Object.entries(bots))
+    for (const [brain, e] of Object.entries(brains)) {
+      const m = e.mcnemar_vs_rule;
+      simRows.push(`<tr>${td(esc(map))}${td(esc(bot))}${td(esc(brain))}${td(e.n, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}${td(num(e.gap_closed), "num")}${td(m ? `p=${num(m.p, 4)} (${m.test}, n10=${m.n10}, n01=${m.n01}, คู่=${m.pairs})` : "-")}</tr>`);
+    }
+  h += `<h2>Sim (${esc(r.meta.sim_selected || "-")})</h2>` + (simRows.length ? tbl(["map", "bot", "brain", "n", "catch rate (CI95)", "caught-any (CI95)", "gap closed", "McNemar vs rule"], simRows) : '<div class="notice">ยังไม่มีผล sim</div>');
+  const hc = Object.entries(r.human.conditions);
+  h += "<h2>ผู้เล่นจริง (human)</h2>" + (hc.length ? tbl(["condition", "nights", "runs", "catch rate (CI95)", "caught-any (CI95)"],
+    hc.map(([c, e]) => `<tr>${td(esc(c))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`)) : '<div class="notice">ยังไม่มีข้อมูลผู้เล่นจริง</div>');
+  const ml = r.human.mixed_logit;
+  if (ml) h += "<h3>Mixed logit</h3>" + (ml.effects ? tbl(["condition", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
+    `<tr>${td(esc(c))}${td(num(e.odds_ratio), "num")}${td(num(e.log_odds), "num")}${td(num(e.ci95[0], 2) + " … " + num(e.ci95[1], 2), "num")}</tr>`)) + `<small>reference = ${esc(ml.reference)}</small>` : `<p class="muted">${esc(ml.note)}</p>`);
+  const s2r = r.sim_to_real;
+  h += "<h2>Sim → จริง</h2>" + tbl(["condition", "sim", "human"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(c))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
+    `<p>Spearman ρ = ${s2r.spearman == null ? "- (ต้องมี ≥ 3 conditions ร่วม)" : num(s2r.spearman)}</p>`;
+  const lrs = Object.entries(r.survival.logrank_p_sim || {}).map(([m, p]) => `${esc(m)} ${num(p, 4)}`).join(", ") || "-";
+  h += `<h2>Survival</h2><p>log-rank p ทุก brain ในแต่ละ map (sim) = ${lrs}; (human) = ${num(r.survival.logrank_p_human, 4)} · human ที่ไม่มีเวลา (ไม่นับ) = ${r.meta.survival_human_excluded_untimed}</p>`;
+  h += "<h2>หมายเหตุ</h2><ul>" + r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join("") + "</ul>";
+  h += `<p><small>sim rows ${r.meta.sim_rows} · human nights ${r.meta.human_nights} · seed ซ้ำที่ตัดออก ${r.meta.sim_duplicate_seeds_dropped} · สร้างเมื่อ ${esc(r.meta.generated_at)}</small></p>`;
+  const fq = q.toString() ? "?" + q : "";
+  h += "<h2>กราฟ</h2><div class='grid2'>" + ["catch", "survival", "truthmass", "ladder"].map((n) =>
+    `<div class="card"><h3>${n}</h3><img class="fig" alt="${n}" src="/v1/report/figures/${n}.png${fq}"><p><a href="/v1/report/figures/${n}.png${fq}" download="${n}.png">ดาวน์โหลด ${n}.png</a></p></div>`).join("") + "</div>";
+  $("#out").innerHTML = h;
+}
+$("#exp").addEventListener("change", load);
+load();
+</script></body></html>

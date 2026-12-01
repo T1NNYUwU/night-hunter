@@ -5,7 +5,20 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, UniqueConstraint, create_engine
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    create_engine,
+    inspect,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -44,6 +57,53 @@ class Night(Base):
     max_plan_ms: Mapped[float] = mapped_column(Float)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     payload: Mapped[dict] = mapped_column(JSON)
+    # Added with schema-2 logs. Old rows are schema 1 from the public game.
+    schema: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    source: Mapped[str] = mapped_column(String(16), default="public", server_default="public")
+    map_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mean_truth_mass: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+# Nights that count as human play for stats and training: no simulator bots, no aborted nights.
+HUMAN_NIGHTS = (Night.source != "sim", Night.outcome != "aborted")
+
+
+class NightLog(Base):
+    """The full schema-2 log of a night, gzipped JSON."""
+
+    __tablename__ = "night_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    night_id: Mapped[int] = mapped_column(ForeignKey("nights.id"), unique=True, index=True)
+    gz: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class SimResult(Base):
+    """One simulated night's summary (a row of sim/experiment.luau's summary.csv)."""
+
+    __tablename__ = "sim_results"
+    __table_args__ = (
+        UniqueConstraint("experiment", "git_commit", "brain", "bot", "map_id", "seed", name="uq_sim_result"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    experiment: Mapped[str] = mapped_column(String(64), index=True)
+    git_commit: Mapped[str] = mapped_column(String(64))
+    dirty: Mapped[bool] = mapped_column(Boolean, default=False)
+    brain: Mapped[str] = mapped_column(String(32), index=True)
+    bot: Mapped[str] = mapped_column(String(32))
+    map_id: Mapped[str] = mapped_column(String(32))
+    seed: Mapped[int] = mapped_column(Integer)
+    players: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
+    catch: Mapped[int] = mapped_column(Integer)
+    first_catch_t: Mapped[float | None] = mapped_column(Float, nullable=True)
+    duration: Mapped[float | None] = mapped_column(Float, nullable=True)  # seconds the night lasted
+    mean_truth_mass: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mean_entropy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mean_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mean_sims: Mapped[float | None] = mapped_column(Float, nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ModelVersion(Base):
@@ -61,6 +121,34 @@ class ModelVersion(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
 
 
+# Columns added to `nights` after the first release: name -> SQL type and default clause.
+NEW_NIGHT_COLUMNS = {
+    "schema": "INTEGER NOT NULL DEFAULT 1",
+    "source": "VARCHAR(16) NOT NULL DEFAULT 'public'",
+    "map_id": "VARCHAR(32)",
+    "git_commit": "VARCHAR(64)",
+    "mean_truth_mass": "FLOAT",
+}
+
+
+# Columns added to `sim_results` after its first release (rows from before: 2 players, no duration).
+NEW_SIM_COLUMNS = {
+    "players": "INTEGER NOT NULL DEFAULT 2",
+    "duration": "FLOAT",
+}
+
+
+def migrate(engine) -> None:
+    """Create missing tables and add the new columns to existing `nights` / `sim_results` tables."""
+    Base.metadata.create_all(engine)
+    for table, columns in (("nights", NEW_NIGHT_COLUMNS), ("sim_results", NEW_SIM_COLUMNS)):
+        have = {c["name"] for c in inspect(engine).get_columns(table)}
+        with engine.begin() as conn:
+            for name, ddl in columns.items():
+                if name not in have:
+                    conn.execute(text(f'ALTER TABLE {table} ADD COLUMN "{name}" {ddl}'))
+
+
 def normalize_url(url: str) -> str:
     """Neon / Render hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the driver."""
     for prefix in ("postgres://", "postgresql://"):
@@ -74,5 +162,5 @@ def make_sessionmaker(database_url: str):
     connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
     # pool_pre_ping: Neon closes idle connections when it scales to zero.
     engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
-    Base.metadata.create_all(engine)
+    migrate(engine)
     return sessionmaker(bind=engine, expire_on_commit=False)

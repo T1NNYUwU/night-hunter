@@ -96,3 +96,34 @@ class NightRecord(BaseModel):
 
 class NightBatch(BaseModel):
     nights: list[NightRecord] = Field(min_length=1, max_length=50)
+
+
+class SimRow(BaseModel):
+    """One summary row from sim/experiment.luau (camelCase as the simulator writes it)."""
+
+    experiment: str = Field(min_length=1, max_length=64)
+    gitCommit: str = Field(min_length=1, max_length=64)
+    dirty: bool = False
+    brain: str = Field(min_length=1, max_length=32)
+    bot: str = Field(min_length=1, max_length=32)
+    mapId: str = Field(min_length=1, max_length=32)
+    seed: int
+    players: int = Field(default=2, ge=1, le=8)  # bots in the night (rows from before this field: 2)
+    catch: int = Field(ge=0)
+    firstCatchT: float | None = None
+    duration: float | None = Field(default=None, ge=0)  # seconds the night lasted (a quota win ends it early)
+    meanTruthMass: float | None = None
+    meanEntropy: float | None = None
+    meanMs: float | None = None
+    meanSims: float | None = None
+
+    @model_validator(mode="after")
+    def catch_at_most_players(self):
+        if self.catch > self.players:
+            raise ValueError(f"catch {self.catch} is more than players {self.players}")
+        return self
+
+
+class SimBatch(BaseModel):
+    rows: list[SimRow] = Field(default_factory=list, max_length=5000)
+    logs: list[dict] = Field(default_factory=list, max_length=500)

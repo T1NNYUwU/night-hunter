@@ -12,3 +12,6 @@ Thumbs.db
 !backend/uv.lock
 
 .env
+
+# simulator experiment output (lune run sim/experiment)
+out/

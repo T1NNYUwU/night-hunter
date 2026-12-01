@@ -52,3 +52,31 @@ the hunter's room, and a few events (down, revive, objective, item, escape).
 `tests/test_opponent_model.py` compares the Python fit with weights fitted by the Luau code in
 Roblox (`tests/fixtures/golden_fit.json`), and `app/house_graph.json` is exported from
 `HouseGraph.luau`. If the house layout changes, export both again.
+
+## Run the simulator and the report pages (local)
+
+The research simulator (`sim/experiment.luau`, run with [Lune](https://github.com/lune-org/lune))
+plays the hunter conditions against bot players and can upload each night to `POST /v1/sim`.
+Use a local backend with a throw-away database so results never mix with real playtest data.
+
+```bash
+# 1. backend on a scratch database (pick your own random keys)
+cd backend
+DATABASE_URL=sqlite:///$TMPDIR/results.db ADMIN_API_KEY=<admin-key> GAME_API_KEY=<game-key> \
+  uv run uvicorn app.main:create_app --factory --port 8078
+
+# 2. in another shell, from the repo root: run an experiment and upload it (~12 min for main.json)
+NIGHTHUNTER_ADMIN_KEY=<admin-key> lune run sim/experiment experiments/main.json --post http://127.0.0.1:8078
+```
+
+Leave out `--post` to run without uploading. Experiments live in `experiments/*.json` (brains, bots,
+maps, seeds). Commit your changes first: each upload records the git commit and whether the tree was dirty.
+
+Pages and data (open in a browser, no key needed):
+
+| URL | What |
+|---|---|
+| `/static/report.html` | the research report: catch-rate table, gap closed, paired tests, survival, figures |
+| `/static/compare.html` | side-by-side comparison of conditions |
+| `/v1/report?experiment=main&commit=<hash>` | the report as JSON (what the docs quote) |
+| `/v1/report/figures/{catch,survival,truthmass,ladder}.png` | the four figures |

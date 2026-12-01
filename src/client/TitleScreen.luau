@@ -123,6 +123,10 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 	local how = menuLine(content, "HOW TO PLAY", 34, false)
 	local stats = label(content, { frame = UDim2.fromOffset(420, 22), pos = UDim2.new(MARGIN, 2, 0.5, 106), size = 15, color = Color3.fromRGB(116, 110, 106) })
 
+	-- Public build: one line that says the game logs anonymous play for research.
+	local notice = label(content, { frame = UDim2.new(1 - MARGIN * 2, 0, 0, 22), pos = UDim2.new(MARGIN, 2, 1, -34), size = 14, color = Color3.fromRGB(116, 110, 106), text = "เกมนี้เก็บข้อมูลการเล่นแบบไม่ระบุตัวตนเพื่องานวิจัย" })
+	notice.Visible = false
+
 	local help = Instance.new("Frame")
 	help.AnchorPoint = Vector2.new(1, 0.5)
 	help.Position = UDim2.new(1 - MARGIN * 0.6, 0, 0.5, 0)
@@ -193,6 +197,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 		local best = player:GetAttribute("BestNight") or 0
 		local escapes = player:GetAttribute("Escapes") or 0
 		stats.Text = if best > 0 then ("Best night %d   ·   Escapes %d"):format(best, escapes) else ""
+		notice.Visible = state:GetAttribute("DataSource") == "public"
 		frame.Visible = not dismissed
 	end
 

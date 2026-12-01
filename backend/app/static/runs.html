@@ -1,0 +1,39 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Runs - 7 Nights Hunter</title>
+<link rel="stylesheet" href="/static/app.css"></head><body>
+<nav id="nav"></nav>
+<h1>รายการรอบเล่น (runs)</h1>
+<div class="row">
+  <label>แหล่งที่มา <select id="source"><option value="">ทั้งหมด</option></select></label>
+  <label>Condition <select id="condition"><option value="">ทั้งหมด</option></select></label>
+  <label>คืนที่ <input id="night" type="number" min="1" placeholder="ทั้งหมด"></label>
+  <small id="count"></small>
+</div>
+<div id="msg"></div>
+<div class="wrap"><table><thead><tr><th>id</th><th>run</th><th>source</th><th>condition</th><th>คืน</th><th>ผล</th><th>เวลา (s)</th><th>ผู้เล่น</th><th>schema</th><th>truth mass</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<script src="/static/app.js"></script>
+<script>
+nav("Runs");
+const sel = { source: $("#source"), condition: $("#condition"), night: $("#night") };
+async function load() {
+  const q = new URLSearchParams({ limit: 1000 });
+  for (const k in sel) if (sel[k].value !== "") q.set(k, sel[k].value);
+  try {
+    const rows = await getJSON("/v1/runs?" + q);
+    $("#msg").innerHTML = rows.length ? "" : '<div class="notice">ยังไม่มีข้อมูลตามตัวกรองนี้</div>';
+    $("#count").textContent = rows.length + " รายการ";
+    $("#rows").innerHTML = rows.map((r) => `<tr><td class="num">${r.id}</td><td>${esc(r.runId)}</td><td>${esc(r.source)}</td><td>${esc(r.condition)}</td>
+      <td class="num">${r.night}</td><td>${esc(r.result)}</td><td class="num">${num(r.duration, 1)}</td><td class="num">${r.players}</td>
+      <td>${r.schema === 2 ? "2" : '<span class="badge">1</span>'}</td><td class="num">${num(r.meanTruthMass)}</td>
+      <td><a href="/static/replay.html?id=${r.id}">replay</a></td></tr>`).join("");
+    return rows;
+  } catch (e) { showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+}
+(async () => {
+  const all = (await load()) || [];
+  for (const k of ["source", "condition"])
+    [...new Set(all.map((r) => r[k]))].sort().forEach((v) => sel[k].insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`));
+  for (const k in sel) sel[k].addEventListener("change", load);
+  sel.night.addEventListener("input", load);
+})();
+</script></body></html>

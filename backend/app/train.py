@@ -17,7 +17,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from . import opponent_model as om
-from .db import ModelVersion, Night, make_sessionmaker
+from .db import HUMAN_NIGHTS, ModelVersion, Night, make_sessionmaker
 from .graph import load as load_graph
 
 HOLDOUT_SHARE = 0.2
@@ -40,7 +40,7 @@ def train(session: Session, min_steps: int = MIN_STEPS) -> dict:
     graph = load_graph()
     train_set: list[om.Trajectory] = []
     holdout_set: list[om.Trajectory] = []
-    nights = session.scalars(select(Night)).all()
+    nights = session.scalars(select(Night).where(*HUMAN_NIGHTS)).all()
     for night in nights:
         (holdout_set if is_holdout(night.run_id) else train_set).extend(trajectories_of(night.payload))
 

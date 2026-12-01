@@ -1,0 +1,212 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Replay - 7 Nights Hunter</title>
+<link rel="stylesheet" href="/static/app.css"></head><body>
+<nav id="nav"></nav>
+<h1>Replay</h1>
+<div id="meta" class="muted"></div>
+<div id="msg"></div>
+<div id="app" hidden>
+  <div class="row" id="floors"></div>
+  <div class="replay">
+    <div>
+      <canvas id="stage" width="640" height="400"></canvas>
+      <div class="tl">
+        <input id="slider" type="range" min="0" max="1" step="0.05" value="0" aria-label="timeline">
+        <div class="flags" id="flags"></div>
+      </div>
+      <div class="row">
+        <button id="play">เล่น</button>
+        <button id="s1" class="on">1×</button><button id="s4">4×</button>
+        <span id="clock" class="muted"></span>
+      </div>
+      <div id="note" class="muted"></div>
+    </div>
+    <div class="side card" id="side"></div>
+  </div>
+</div>
+<script src="/static/app.js"></script>
+<script>
+nav("Runs");
+const id = new URLSearchParams(location.search).get("id");
+const FLOORS = { "-1": "ใต้ดิน (-1)", "0": "ชั้น 1 (0)", "1": "ชั้น 2 (1)" };
+let log, graph = null, rooms = [], nodeById = {}, roomById = {}, seen = {}, slots = [];
+let T = 0, dur = 1, speed = 1, playing = false, last = 0, manualFloor = null, floors = [0], bounds, scale = 1;
+const cv = $("#stage"), ctx = cv.getContext("2d"), slider = $("#slider");
+
+// last row at or before t (rows sorted by t); null if none
+function lastAt(rows, t) {
+  let lo = 0, hi = rows.length - 1, r = null;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].t <= t) { r = rows[m]; lo = m + 1; } else hi = m - 1; }
+  return r;
+}
+const num_ = (v) => (typeof v === "number" ? v : Array.isArray(v) ? num_(v[0]) : v && typeof v === "object" ? num_(v.node ?? v.room ?? v.id) : null);
+function nodeName(n) {
+  if (n == null) return "-";
+  const g = nodeById[n];
+  if (g) return roomById[g.room].name + (g.kind === "hide" ? " (ที่ซ่อน)" : "");
+  return "node " + n;
+}
+function nodePos(n) {
+  const g = nodeById[n];
+  if (g) return { x: g.x, z: g.z, level: roomById[g.room].level };
+  return seen[n] || null;
+}
+
+async function init() {
+  if (!id) return showError($("#msg"), "ไม่ได้ระบุ id — เลือกรอบจากหน้า Runs");
+  try { log = await getJSON(`/v1/runs/${encodeURIComponent(id)}/log`); }
+  catch (e) {
+    if (e.status === 404 && /schema 1/.test(e.message)) $("#msg").innerHTML = '<div class="notice">ไม่มี log ละเอียด (schema 1)</div>';
+    else showError($("#msg"), e.status === 404 ? "ไม่พบรอบนี้" : "โหลดไม่สำเร็จ: " + e.message);
+    return;
+  }
+  const run = log.run || {};
+  $("#meta").textContent = `${run.runId} · ${run.source} · ${run.condition} · คืน ${run.night} · ${run.mapId} · ${log.outcome ? log.outcome.result : "-"}`;
+  const hunter = (log.hunter = (log.hunter || []).slice().sort((a, b) => a.t - b.t));
+  const players = (log.players || []).slice().sort((a, b) => a.t - b.t);
+  const bySlot = {};
+  players.forEach((p) => { (bySlot[p.slot] ||= []).push(p); seen[p.node] = { x: p.x, z: p.z, level: p.floor }; });
+  slots = Object.keys(bySlot).sort().map((s) => ({ slot: s, rows: bySlot[s] }));
+  log.events = (log.events || []).slice().sort((a, b) => a.t - b.t);
+  const maxT = Math.max(0, ...hunter.map((r) => r.t), ...players.map((r) => r.t), ...log.events.map((e) => e.t));
+  dur = Math.max((log.outcome && log.outcome.duration) || 0, maxT) || 1;
+
+  if (run.mapId === "mansion-25") {
+    try {
+      graph = await getJSON("/v1/graph");
+      rooms = graph.rooms;
+      rooms.forEach((r) => (roomById[r.id] = r));
+      graph.nodes.forEach((n) => (nodeById[n.id] = n));
+    } catch (e) { graph = null; }
+  }
+  if (graph) {
+    floors = [-1, 0, 1];
+    bounds = { x1: Math.min(...rooms.map((r) => r.x1)), x2: Math.max(...rooms.map((r) => r.x2)), z1: Math.min(...rooms.map((r) => r.z1)), z2: Math.max(...rooms.map((r) => r.z2)) };
+  } else {
+    $("#note").textContent = "ไม่มีผังห้องสำหรับแผนที่นี้";
+    floors = [...new Set(players.map((p) => p.floor))].sort((a, b) => a - b);
+    if (!floors.length) floors = [0];
+    const xs = players.map((p) => p.x), zs = players.map((p) => p.z);
+    bounds = { x1: Math.min(0, ...xs), x2: Math.max(1, ...xs), z1: Math.min(0, ...zs), z2: Math.max(1, ...zs) };
+  }
+  const pad = graph ? 2 : Math.max(4, (bounds.x2 - bounds.x1) * 0.05);
+  ["x1", "z1"].forEach((k) => (bounds[k] -= pad)); ["x2", "z2"].forEach((k) => (bounds[k] += pad));
+
+  $("#floors").innerHTML = '<button data-f="auto" class="on">ตามฮันเตอร์</button>' + floors.map((f) => `<button data-f="${f}">${FLOORS[f] ?? "ชั้น " + f}</button>`).join("");
+  $("#floors").addEventListener("click", (e) => {
+    const f = e.target.dataset && e.target.dataset.f; if (f == null) return;
+    manualFloor = f === "auto" ? null : Number(f); draw();
+  });
+  slider.max = dur;
+  $("#flags").innerHTML = log.events.map((ev, i) => `<button class="flag" style="left:${(ev.t / dur) * 100}%" data-i="${i}" title="${esc(ev.kind)} ${esc(ev.who)} @${num(ev.t, 1)}s">⚑</button>`).join("");
+  $("#flags").addEventListener("click", (e) => { const i = e.target.dataset && e.target.dataset.i; if (i != null) seek(log.events[i].t); });
+  slider.addEventListener("input", () => seek(Number(slider.value)));
+  $("#play").addEventListener("click", togglePlay);
+  $("#s1").addEventListener("click", () => setSpeed(1)); $("#s4").addEventListener("click", () => setSpeed(4));
+  window.addEventListener("resize", draw);
+  $("#app").hidden = false;
+  seek(0);
+}
+function setSpeed(s) { speed = s; $("#s1").classList.toggle("on", s === 1); $("#s4").classList.toggle("on", s === 4); }
+function seek(t) { T = Math.max(0, Math.min(dur, t)); slider.value = T; draw(); }
+function togglePlay() {
+  if (playing) { playing = false; $("#play").textContent = "เล่น"; return; }
+  if (T >= dur) T = 0;
+  playing = true; last = performance.now(); $("#play").textContent = "หยุด"; requestAnimationFrame(tick);
+}
+function tick(now) {
+  if (!playing) return;
+  T = Math.min(dur, T + ((now - last) / 1000) * speed); last = now;
+  slider.value = T; draw();
+  if (T >= dur) { playing = false; $("#play").textContent = "เล่น"; return; }
+  requestAnimationFrame(tick);
+}
+
+function draw() {
+  if (!log) return;
+  const h = lastAt(log.hunter, T) || log.hunter[0] || null;
+  const hp = h && nodePos(h.node);
+  const autoLevel = hp ? hp.level : floors[0];
+  const level = manualFloor != null ? manualFloor : autoLevel;
+  document.querySelectorAll("#floors button").forEach((b) => b.classList.toggle("on", manualFloor == null ? b.dataset.f === "auto" : Number(b.dataset.f) === manualFloor));
+
+  const W = Math.max(280, cv.parentElement.clientWidth), bw = bounds.x2 - bounds.x1, bh = bounds.z2 - bounds.z1;
+  scale = W / bw; const H = Math.min(Math.round(bh * scale), 640); scale = Math.min(scale, H / bh);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const X = (x) => (x - bounds.x1) * scale, Y = (z) => (z - bounds.z1) * scale;
+  ctx.clearRect(0, 0, W, H);
+
+  // belief
+  const top = (h && h.belief && h.belief.top) || [];
+  const roomP = {};
+  if (graph) top.forEach(([n, p]) => { const g = nodeById[n]; if (g) roomP[g.room] = (roomP[g.room] || 0) + p; });
+  ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "top";
+  if (graph) rooms.filter((r) => r.level === level).forEach((r) => {
+    const p = roomP[r.id] || 0;
+    ctx.fillStyle = "#17151b"; ctx.fillRect(X(r.x1), Y(r.z1), (r.x2 - r.x1) * scale, (r.z2 - r.z1) * scale);
+    if (p > 0) { ctx.fillStyle = `rgba(200,50,50,${0.08 + 0.8 * Math.sqrt(Math.min(1, p))})`; ctx.fillRect(X(r.x1), Y(r.z1), (r.x2 - r.x1) * scale, (r.z2 - r.z1) * scale); }
+    ctx.strokeStyle = "#4a4650"; ctx.lineWidth = 1; ctx.strokeRect(X(r.x1) + 0.5, Y(r.z1) + 0.5, (r.x2 - r.x1) * scale - 1, (r.z2 - r.z1) * scale - 1);
+    ctx.fillStyle = "#b9b3ab"; ctx.fillText(r.name, X(r.x1) + 4, Y(r.z1) + 3);
+    if (p >= 0.02) { ctx.fillStyle = "#fff"; ctx.fillText((p * 100).toFixed(0) + "%", X(r.x1) + 4, Y(r.z1) + 16); }
+  });
+  // belief circles: hide nodes on a room map, every placeable node otherwise
+  top.forEach(([n, p]) => {
+    const g = nodeById[n]; if (graph && (!g || g.kind !== "hide")) return;
+    const pos = nodePos(n); if (!pos || pos.level !== level) return;
+    ctx.beginPath(); ctx.arc(X(pos.x), Y(pos.z), 4 + 14 * Math.sqrt(p), 0, 7);
+    ctx.fillStyle = "rgba(200,50,50,.35)"; ctx.fill(); ctx.strokeStyle = "#c83232"; ctx.lineWidth = 1.5; ctx.stroke();
+  });
+  // decision target
+  if (h && h.decision && hp && hp.level === level) {
+    const tp = nodePos(h.decision.target);
+    if (tp && tp.level === level) { ctx.setLineDash([5, 4]); ctx.strokeStyle = "#e8a0a0"; ctx.beginPath(); ctx.moveTo(X(hp.x), Y(hp.z)); ctx.lineTo(X(tp.x), Y(tp.z)); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // players
+  const COL = ["#5aa9e6", "#e6a85a", "#6cc18a", "#c58ae6"];
+  // a player whose last row is older than 2 sample intervals has left (or stopped being logged): not drawn
+  const maxAge = 2 / ((log.run && log.run.playerHz) || 10);
+  const plist = slots.map((s, i) => ({ s, i, r: lastAt(s.rows, T) })).filter((o) => o.r && T - o.r.t <= maxAge);
+  plist.forEach(({ s, i, r }) => {
+    if (r.floor !== level) return;
+    const x = X(r.x), y = Y(r.z), st = String(r.state || ""), down = /down|dead/i.test(st), hid = /hid/i.test(st);
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, 7);
+    if (down) { ctx.fillStyle = "#555"; ctx.fill(); ctx.strokeStyle = "#999"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 5, y - 5); ctx.lineTo(x + 5, y + 5); ctx.moveTo(x + 5, y - 5); ctx.lineTo(x - 5, y + 5); ctx.stroke(); }
+    else if (hid) { ctx.setLineDash([3, 3]); ctx.strokeStyle = COL[i % 4]; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
+    else { ctx.fillStyle = COL[i % 4]; ctx.fill(); if (r.light) { ctx.strokeStyle = "#ffe27a"; ctx.lineWidth = 2; ctx.stroke(); } }
+    ctx.fillStyle = "#fff"; ctx.textBaseline = "alphabetic"; ctx.fillText(s.slot, x + 9, y - 6); ctx.textBaseline = "top";
+  });
+  // hunter
+  let hunterNote = "";
+  if (hp) {
+    if (hp.level === level) {
+      const x = X(hp.x), y = Y(hp.z);
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fillStyle = "rgba(200,30,30,.85)"; ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "14px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.fillText("☠", x, y + 1);
+      ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = "11px system-ui, sans-serif";
+    } else hunterNote = `ฮันเตอร์อยู่ชั้น ${FLOORS[hp.level] ?? hp.level}`;
+  } else if (h) hunterNote = "ไม่ทราบตำแหน่งฮันเตอร์บนแผนที่นี้";
+
+  $("#clock").textContent = `${T.toFixed(1)} / ${dur.toFixed(1)} s`;
+  $("#note").textContent = [graph ? "" : "ไม่มีผังห้องสำหรับแผนที่นี้", hunterNote].filter(Boolean).join(" · ");
+  panel(h, plist);
+}
+
+function panel(h, plist) {
+  const heard = h ? (h.obs && h.obs.noises) || [] : [];
+  const names = (arr) => arr.map((x) => esc(nodeName(num_(x)))).join(", ");
+  const dec = h && h.decision;
+  const ev = [...log.events].reverse().find((e) => e.t <= T);
+  let s = `<h3>ได้ยิน</h3><p>${heard.length ? names(heard) : '<span class="muted">ไม่ได้ยินอะไร</span>'}</p>`;
+  if (h && h.obs && (h.obs.quiet || []).length) s += `<p class="muted">เงียบ: ${names(h.obs.quiet)}</p>`;
+  if (h && h.obs && (h.obs.checked || []).length) s += `<p class="muted">ตรวจแล้ว: ${names(h.obs.checked)}</p>`;
+  s += "<h3>คิด</h3>";
+  const top = h && h.belief && h.belief.top;
+  s += top && top.length ? "<ul>" + top.slice(0, 5).map(([n, p]) => `<li>${esc(nodeName(n))} — ${(p * 100).toFixed(1)}%</li>`).join("") + `</ul><small>entropy ${num(h.belief.entropy, 2)}</small>` : '<p class="muted">ไม่มี belief</p>';
+  s += "<h3>ตัดสินใจ</h3>";
+  s += dec ? `<p>ไปที่ ${esc(nodeName(dec.target))}<br><small>${esc(dec.reason)}${dec.sims != null ? ` · sims ${dec.sims}` : ""}${dec.bestQ != null ? ` · bestQ ${num(dec.bestQ, 2)}` : ""} · ${num(dec.ms, 1)} ms</small></p>` : '<p class="muted">-</p>';
+  s += "<h3>ผู้เล่น</h3><ul>" + (plist.length ? plist.map(({ s: sl, r }) => `<li>${esc(sl.slot)}: ${esc(r.state)} · ${esc(nodeName(r.node))} · ชั้น ${r.floor}</li>`).join("") : "<li class='muted'>-</li>") + "</ul>";
+  s += `<h3>เหตุการณ์ล่าสุด</h3><p>${ev ? `${esc(ev.kind)} ${esc(ev.who)} @${num(ev.t, 1)}s` : "-"}</p>`;
+  $("#side").innerHTML = s;
+}
+init();
+</script></body></html>

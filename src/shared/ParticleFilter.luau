@@ -13,7 +13,7 @@ export type Filter = {
 	n: number,
 	particles: { number },
 	weights: { number },
-	rng: Random,
+	rng: any,
 }
 
 local MOVE_PROB_ROOM = 0.35 -- per 0.5 s tick, chance a player standing in a room moves on
@@ -23,7 +23,7 @@ local INJECT_RATIO = 0.03 -- a few random guesses per tick, so a wrong belief ca
 
 local ParticleFilter = {}
 
-function ParticleFilter.new(graph: HouseGraph.Graph, n: number, rng: Random, startNode: number?): Filter
+function ParticleFilter.new(graph: HouseGraph.Graph, n: number, rng, startNode: number?): Filter
 	local filter: Filter = { graph = graph, n = n, particles = table.create(n, 0), weights = table.create(n, 1), rng = rng }
 	for i = 1, n do
 		filter.particles[i] = startNode or rng:NextInteger(1, #graph.nodes)
