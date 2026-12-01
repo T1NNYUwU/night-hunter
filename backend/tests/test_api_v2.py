@@ -212,3 +212,17 @@ def test_sim_row_players_and_duration_stored(client):
     with client.app.state.Session() as s:
         row = s.scalar(select(SimResult))
         assert (row.players, row.catch, row.duration) == (3, 2, 61.5)
+
+
+def test_db_outage_is_retryable_not_422(tmp_path, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", game_key="game-key", admin_key="admin-key")
+    client = TestClient(app, raise_server_exceptions=False)
+
+    def down(self, *a, **k):
+        raise OperationalError("INSERT", {}, Exception("server closed the connection"))
+
+    monkeypatch.setattr(Session, "flush", down)
+    assert post_v2(client, make_log()).status_code == 500

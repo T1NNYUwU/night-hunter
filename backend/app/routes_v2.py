@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 from sqlalchemy import select, tuple_
-from sqlalchemy.exc import DataError, IntegrityError, StatementError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from . import logs as lg
 from .db import Night, NightLog, SimResult
@@ -79,7 +79,7 @@ def store_v2(session, log: dict, row: Night | None = None) -> bool:
     except IntegrityError:
         session.rollback()
         return False
-    except (DataError, StatementError) as e:  # e.g. a number too large for its column
+    except DataError as e:  # e.g. a number too large for its column; a DB outage stays a 500 the game retries
         session.rollback()
         raise HTTPException(status_code=422, detail=f"log not storable ({type(e).__name__})")
 
