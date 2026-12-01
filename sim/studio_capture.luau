@@ -1,7 +1,8 @@
 --[[
 Paste into Roblox Studio's command bar (with THIS branch's code synced, in Edit mode).
 Prints two lines:
-  RNG <5 numbers>   must equal the EXPECT list in tests/rng.luau (else bit32/float differ)
+  RNG <5 numbers>   must equal the EXPECT list in tests/rng.luau (else bit32/float differ):
+                    0.93618790712207556,0.31359082506969571,0.26189022161997855,0.71363626257516444,0.054486064705997705
   FIXTURE <json>    save the JSON (everything after "FIXTURE ") as tests/fixtures/parity_seed1.json
 Then run `lune run tests/parity` -> "ok: parity with Studio fixture".
 Options must match tests/parity.luau (OPTS).

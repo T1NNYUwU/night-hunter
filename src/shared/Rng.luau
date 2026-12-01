@@ -7,17 +7,27 @@
 local Rng = {}
 Rng.__index = Rng
 
+-- exact 32-bit multiply (mod 2^32) from 16-bit halves: no partial product exceeds 2^53
+local function mul32(a: number, b: number): number
+	local ah, al = bit32.rshift(a, 16), bit32.band(a, 0xFFFF)
+	local bh, bl = bit32.rshift(b, 16), bit32.band(b, 0xFFFF)
+	local cross = bit32.band(ah * bl + al * bh, 0xFFFF)
+	return (al * bl + cross * 65536) % 4294967296
+end
+
 function Rng.new(seed: number?)
-	-- fold the seed into 32 bits (a float modulo is exact), then scatter it
-	local s = bit32.bxor(math.floor(seed or 0) % 4294967296, 0x9E3779B9)
-	if s == 0 then
-		s = 1
+	-- fold the seed into 32 bits (a float modulo is exact), then avalanche it (murmur3 fmix32)
+	-- so sequential seeds start in unrelated states
+	local h = bit32.bxor(math.floor(seed or 0) % 4294967296, 0x9E3779B9)
+	h = bit32.bxor(h, bit32.rshift(h, 16))
+	h = mul32(h, 0x85EBCA6B)
+	h = bit32.bxor(h, bit32.rshift(h, 13))
+	h = mul32(h, 0xC2B2AE35)
+	h = bit32.bxor(h, bit32.rshift(h, 16))
+	if h == 0 then
+		h = 1
 	end
-	local self = setmetatable({ s = s }, Rng)
-	for _ = 1, 4 do -- warm-up: nearby seeds start far apart
-		self:_next()
-	end
-	return self
+	return setmetatable({ s = h }, Rng)
 end
 
 function Rng:_next(): number
