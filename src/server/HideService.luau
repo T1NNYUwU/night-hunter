@@ -206,7 +206,7 @@ function HideService.start(ctx)
 		end
 		if not quietly then
 			flap(spot)
-			hunter.emitSound(spot.room, spot.model.PromptPart.Position, "unhide", node)
+			hunter.emitSound(spot.room, spot.model.PromptPart.Position, "unhide", node, player)
 		end
 		if ctx.telemetry then
 			ctx.telemetry.event("unhide", player, { node = node })
@@ -248,7 +248,7 @@ function HideService.start(ctx)
 		setBreath(player, false)
 
 		flap(spot)
-		hunter.emitSound(spot.room, spot.model.PromptPart.Position, sound, node)
+		hunter.emitSound(spot.room, spot.model.PromptPart.Position, sound, node, player)
 		if ctx.telemetry then
 			ctx.telemetry.event("hide", player, { node = node, sound = sound })
 		end
@@ -306,7 +306,7 @@ function HideService.start(ctx)
 				if breath <= 0 then
 					breath = 0
 					setBreath(player, false)
-					hunter.emitSound(spot.room, spot.model.Eye.Position, "gasp", node)
+					hunter.emitSound(spot.room, spot.model.Eye.Position, "gasp", node, player)
 					if ctx.telemetry then
 						ctx.telemetry.event("gasp", player, { node = node })
 					end
@@ -314,7 +314,7 @@ function HideService.start(ctx)
 			else
 				breath = math.min(1, breath + TICK / BREATH_RECOVER_SECONDS)
 				if awake and hunterRoom == spot.room then
-					hunter.emitSound(spot.room, spot.model.Eye.Position, "breath", node)
+					hunter.emitSound(spot.room, spot.model.Eye.Position, "breath", node, player)
 				end
 			end
 			player:SetAttribute("Breath", breath)

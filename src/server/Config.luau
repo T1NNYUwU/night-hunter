@@ -6,6 +6,9 @@
 --   API key:  Roblox secret "nighthunter_api_key" (Game Settings → Security → Secrets),
 --             or, for Studio testing only, ServerStorage attribute TelemetryKey.
 -- With no URL, telemetry stays in memory and the hunter uses the built-in model.
+-- Research log header fields read from ServerStorage attributes:
+--   DataSource  "closed" (a supervised playtest) or "public" (anyone on the live game); default below
+--   GitCommit   the commit this build was made from (set when publishing); "unknown" if missing
 
 return {
 	-- "story":      the hunter grows smarter across the run (BRAIN_BY_NIGHT below).
@@ -33,8 +36,12 @@ return {
 		{ label = "pomcp+model", brain = "pomcp", model = true },
 	},
 
+	-- Where tonight's players come from (run.source in the research log). Overridden by the
+	-- ServerStorage attribute DataSource = "closed" | "public".
+	dataSource = "public",
+
 	telemetry = {
-		maxQueue = 30, -- nights kept in memory while the backend is unreachable
+		maxQueue = 30, -- nights kept in memory (encoded logs) while the backend is unreachable
 		timeoutRetrySeconds = 60,
 	},
 }

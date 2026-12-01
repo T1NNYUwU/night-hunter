@@ -8,11 +8,13 @@
 --
 -- start(house, hooks) returns a handle the NightCycle drives:
 --   setActive(bool)  newNight()  setLair(room)  setSpeeds(patrol, charge)  setHearing(scale)
---   emitSound(room, position?, kind)  playerRevived(player, node)
+--   emitSound(room, position?, kind, node?, player?)  playerRevived(player, node)
 --   setBrain(kind, useModel)  setModel(opponentModel)  stats()
 -- hooks.isDowned(player) -> bool   downed players make no sound and cannot be caught again
 -- hooks.onCaught(player)
--- hooks.onTick(sample)  every 0.5 s: { hunterRoom, nodes = { [Player] = node or 0 } } (telemetry)
+-- hooks.onTick(node, trace)  every brain decision (0.5 s): the hunter's node and brain.trace (telemetry)
+-- hooks.onEvent(kind, player?, data)  "noise" (every sound it could hear: loudness, sound, heard) and
+--                                     "catch_try" (it rushes at a sound) for telemetry
 -- hooks.isHidden(player) -> bool   hidden players cannot be caught by touch, only by searching
 -- hooks.searchSpot(node) -> { Player }   open a hiding spot; returns who was inside (HideService)
 --
@@ -166,7 +168,7 @@ function HunterService.start(house, hooks)
 	local lair = HUNTER_START
 	local showBelief = true
 	local caught = 0
-	local pendingSounds = {} -- { room, pos?, loudness, decoy }
+	local pendingSounds = {} -- { room, pos?, loudness, kind, node? (hiding spot), player?, decoy? }
 	local lastDecoy = {}
 
 	local model = buildHunterModel(house.root)
@@ -261,17 +263,17 @@ function HunterService.start(house, hooks)
 		hunter.checked = {}
 
 		local sounds = {}
-		local sample = { hunterRoom = room, nodes = {} }
+		local logRows = {} -- [Player] = node (Studio HunterLog line)
 		for _, player in Players:GetPlayers() do
 			local root = getRoot(player)
 			local node = root and not isDowned(player) and HouseGraph.nodeAt(graph, root.Position - origin, CLOSET_RADIUS)
-			sample.nodes[player] = node or 0
+			logRows[player] = node or 0
 			if node then
 				table.insert(obs.players, tostring(player.UserId))
 				local v = root.AssemblyLinearVelocity
 				local stance = Acoustics.stanceFromSpeed(Vector3.new(v.X, 0, v.Z).Magnitude)
 				if stance and graph.nodes[node].kind == "room" then
-					table.insert(sounds, { room = graph.nodes[node].room, pos = root.Position, loudness = Acoustics.LOUDNESS[stance] })
+					table.insert(sounds, { room = graph.nodes[node].room, pos = root.Position, loudness = Acoustics.LOUDNESS[stance], kind = stance, at = node, player = player })
 				end
 			end
 		end
@@ -285,9 +287,15 @@ function HunterService.start(house, hooks)
 
 		local best, bestHops = nil, math.huge
 		local heardHere = false
+		local onEvent = hooks and hooks.onEvent
 		for _, s in sounds do
 			local hops = graph.dist[room][s.room]
-			if rng:NextNumber() < Acoustics.hearChance(s.loudness, hops, hearScale) then
+			local heard = rng:NextNumber() < Acoustics.hearChance(s.loudness, hops, hearScale)
+			if onEvent then
+				-- every sound it could have heard, and whether it did (obs.noises in the hunter row = what it heard)
+				onEvent("noise", s.player, { node = s.node or s.at or s.room, loudness = s.loudness, sound = s.kind, heard = heard })
+			end
+			if heard then
 				-- From the same room, a hiding sound gives away the exact spot.
 				table.insert(obs.noises, if hops == 0 and s.node then s.node else s.room)
 				heardHere = heardHere or hops == 0
@@ -315,7 +323,7 @@ function HunterService.start(house, hooks)
 			perf.planMsMax = math.max(perf.planMsMax, brain.planMs)
 		end
 		if hooks and hooks.onTick then
-			hooks.onTick(sample)
+			hooks.onTick(hunter.node, brain.trace)
 		end
 		-- Studio only: ServerStorage attribute HunterLog = true prints one line to the Output whenever the hunter
 		-- hears something or picks a new target: what it heard, where everyone really is, what it believes, its choice.
@@ -329,7 +337,7 @@ function HunterService.start(house, hooks)
 			for _, n in obs.noises do
 				table.insert(heard, where(n))
 			end
-			for player, node in sample.nodes do
+			for player, node in logRows do
 				table.insert(real, player.Name .. ": " .. where(node))
 			end
 			local mass = brain.belief
@@ -355,8 +363,13 @@ function HunterService.start(house, hooks)
 			-- Reflex: rush at a sound in this room or the next one. A sound in this room is
 			-- pinpointed; from next door it only knows the room.
 			local pos = if bestHops == 0 and best.pos then best.pos else origin + HouseGraph.roomCenter(best.room)
-			if (not hunter.charge or hunter.charge.room ~= best.room) and hunter.route and hunter.route.kind == "door" then
+			local newCharge = not hunter.charge or hunter.charge.room ~= best.room
+			if newCharge and hunter.route and hunter.route.kind == "door" then
 				hunter.route = nil -- the old route led toward a different room (a flight of stairs is finished first)
+			end
+			if newCharge and onEvent then
+				-- a catch attempt: it rushes at the sound (the spot itself when heard from this room)
+				onEvent("catch_try", nil, { node = if bestHops == 0 and best.node then best.node else best.room, hops = bestHops })
 			end
 			hunter.charge = {
 				room = best.room,
@@ -560,7 +573,7 @@ function HunterService.start(house, hooks)
 				table.insert(options, v)
 			end
 		end
-		table.insert(pendingSounds, { room = options[rng:NextInteger(1, #options)], loudness = Acoustics.LOUDNESS.decoy, decoy = true })
+		table.insert(pendingSounds, { room = options[rng:NextInteger(1, #options)], loudness = Acoustics.LOUDNESS.decoy, kind = "decoy", player = player, decoy = true })
 	end)
 
 	-- Studio debug (M): rule → belief → pomcp → pomcp+model (if a model is loaded) → rule
@@ -652,9 +665,9 @@ function HunterService.start(house, hooks)
 
 	-- A sound made by the game (crate, revive, flashlight click...). kind = key in Acoustics.LOUDNESS.
 	-- `node` (optional): the hiding spot the sound came from (heard from the same room, the
-	-- hunter knows exactly which spot).
-	function handle.emitSound(room: number, position: Vector3?, kind: string, node: number?)
-		table.insert(pendingSounds, { room = room, pos = position, loudness = Acoustics.LOUDNESS[kind] or 0.5, node = node })
+	-- hunter knows exactly which spot). `player` (optional): who made it (telemetry only).
+	function handle.emitSound(room: number, position: Vector3?, kind: string, node: number?, player: Player?)
+		table.insert(pendingSounds, { room = room, pos = position, loudness = Acoustics.LOUDNESS[kind] or 0.5, kind = kind, node = node, player = player })
 	end
 
 	function handle.hunterRoom(): number

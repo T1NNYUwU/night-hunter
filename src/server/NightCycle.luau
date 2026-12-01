@@ -10,7 +10,8 @@
 -- Lose a night = time runs out or everyone is down → back to night 1.
 -- Which hunter brain hunts each night comes from Config (story: smarter every night;
 -- experiment: one random condition per run, for the playtest). Every night is recorded by
--- Telemetry and sent to the backend, which fits the OpponentModel from real players.
+-- Telemetry as a schema-2 research log (hunter decisions, players at 10 Hz, events) and sent
+-- to the backend.
 -- All state is published as Attributes on Workspace.NightHunterState for the HUD.
 
 local Players = game:GetService("Players")
@@ -105,7 +106,13 @@ function NightCycle.start(house)
 	local stateFolder = Workspace:FindFirstChild("NightHunterState") or Instance.new("Folder")
 	stateFolder.Name = "NightHunterState"
 	stateFolder.Parent = Workspace
-	local telemetry = Telemetry.start(stateFolder)
+	local telemetry = Telemetry.start(stateFolder, {
+		graph = graph,
+		origin = origin,
+		progress = function()
+			return progress
+		end,
+	})
 	local hide = nil -- HideService, started below (the hunter needs it to search spots)
 	local hunter = HunterService.start(house, {
 		isHidden = function(player)
@@ -120,8 +127,11 @@ function NightCycle.start(house)
 		onCaught = function(player)
 			NightCycle._down(player)
 		end,
-		onTick = function(sample)
-			telemetry.onTick(sample)
+		onTick = function(node, trace)
+			telemetry.hunterTick(node, trace)
+		end,
+		onEvent = function(kind, player, data)
+			telemetry.event(kind, player, data)
 		end,
 	})
 	local state = hunter.state
@@ -157,7 +167,7 @@ function NightCycle.start(house)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			local room = root and HouseGraph.roomAt(root.Position - origin)
 			if room then
-				hunter.emitSound(room, root.Position, "click")
+				hunter.emitSound(room, root.Position, "click", nil, player)
 			end
 		end,
 	})
@@ -258,7 +268,7 @@ function NightCycle.start(house)
 		telemetry.event("revive", player, { node = node or 0 })
 		if node then
 			hunter.playerRevived(player, node) -- it knows where its victim fell
-			hunter.emitSound(graph.nodes[node].room, root.Position, "revive")
+			hunter.emitSound(graph.nodes[node].room, root.Position, "revive", nil, player)
 		end
 		pushState()
 	end
@@ -289,8 +299,8 @@ function NightCycle.start(house)
 	local function advance(player: Player, coins: number, room: number, position: Vector3)
 		progress += 1
 		econ.addCoins(player, coins)
-		hunter.emitSound(room, position, "crate") -- every objective is loud work
-		telemetry.event("objective", player, { progress = progress, room = room })
+		hunter.emitSound(room, position, "crate", nil, player) -- every objective is loud work
+		telemetry.event("objective", player, { node = room, progress = progress })
 		pushState()
 		if progress >= goal then
 			endNight("Win")
@@ -694,6 +704,9 @@ function NightCycle.start(house)
 	end
 
 	local function toTitle()
+		if phase == "Night" then
+			telemetry.abortNight() -- everyone left mid-night
+		end
 		setMood("day", 2)
 		phase = "Waiting"
 		phaseEndsAt = 0
@@ -841,10 +854,9 @@ function NightCycle.start(house)
 				hunter.emitSound(graph.nodes[node].room, origin + graph.nodes[node].pos, "hideSlam", node)
 			end
 		end)
-		-- DebugDumpTelemetry: copy the newest queued night record (JSON) to DebugTelemetryJson.
+		-- DebugDumpTelemetry: copy the newest queued night log (JSON, schema 2) to DebugTelemetryJson.
 		state:GetAttributeChangedSignal("DebugDumpTelemetry"):Connect(function()
-			local last = telemetry.queue[#telemetry.queue]
-			state:SetAttribute("DebugTelemetryJson", if last then game:GetService("HttpService"):JSONEncode(last) else "")
+			pcall(state.SetAttribute, state, "DebugTelemetryJson", telemetry.queue[#telemetry.queue] or "") -- (a long night may exceed the attribute size)
 		end)
 		state:GetAttributeChangedSignal("DebugSkipPhase"):Connect(function()
 			if phase == "Day" or phase == "Report" then
