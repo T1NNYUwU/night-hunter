@@ -58,8 +58,9 @@ function Telemetry.start(status: Instance?, ctx)
 	local runId = HttpService:GenerateGUID(false)
 	local slots = {} -- [Player] = "p1".. for this run
 	local slotCount = 0
-	local current = nil -- { log, startClock, goal, players, downed = { [slot] = true }, logMsMax }
+	local current = nil -- { log, startClock, goal, players, downed = { [slot] = true }, cost = TelemetryRows.newCost() }
 	local warned = false
+	local warnedSites = {} -- [site] = true: a logging error is reported once per place, never breaks the game
 
 	local function baseUrl(): string?
 		local url = ServerStorage:GetAttribute("TelemetryUrl")
@@ -140,10 +141,22 @@ function Telemetry.start(status: Instance?, ctx)
 		return math.round((os.clock() - current.startClock) * 100) / 100
 	end
 
+	-- Frame counter for the per-frame logging cost. Bumped in PreSimulation, which runs once per frame
+	-- before every Heartbeat callback (Telemetry's sampler and HunterService's decision are separate
+	-- Heartbeat connections in no fixed order), so all logging work of one frame shares one number.
+	local frame = 0
+	RunService.PreSimulation:Connect(function()
+		frame += 1
+	end)
+
 	local function cost(started: number)
-		local ms = (os.clock() - started) * 1000
-		if ms > current.logMsMax then
-			current.logMsMax = ms
+		TelemetryRows.addCost(current.cost, frame, (os.clock() - started) * 1000)
+	end
+
+	local function reportError(site: string, err)
+		if not warnedSites[site] then
+			warnedSites[site] = true
+			warn(("[NightHunter] Telemetry error in %s (game unaffected, logging continues): %s"):format(site, tostring(err)))
 		end
 	end
 
@@ -154,16 +167,7 @@ function Telemetry.start(status: Instance?, ctx)
 
 	-- Players at 10 Hz, read on the server (the client never reports its own position).
 	local sampleAcc = 0
-	RunService.Heartbeat:Connect(function(dt)
-		if not current then
-			sampleAcc = 0
-			return
-		end
-		sampleAcc += dt
-		if sampleAcc < SAMPLE_SECONDS then
-			return
-		end
-		sampleAcc = math.min(sampleAcc - SAMPLE_SECONDS, SAMPLE_SECONDS) -- after a hitch: one row, not a burst
+	local function samplePlayers()
 		local started = os.clock()
 		local t = elapsed()
 		local log = current.log
@@ -186,6 +190,21 @@ function Telemetry.start(status: Instance?, ctx)
 			end
 		end
 		cost(started)
+	end
+	RunService.Heartbeat:Connect(function(dt)
+		if not current then
+			sampleAcc = 0
+			return
+		end
+		sampleAcc += dt
+		if sampleAcc < SAMPLE_SECONDS then
+			return
+		end
+		sampleAcc %= SAMPLE_SECONDS -- after a hitch: one row, not a catch-up burst on the next frames
+		local ok, err = pcall(samplePlayers)
+		if not ok then
+			reportError("player sampler", err)
+		end
 	end)
 
 	function tel.beginRun()
@@ -203,7 +222,7 @@ function Telemetry.start(status: Instance?, ctx)
 		for k, v in extra or {} do
 			outcome[k] = v
 		end
-		local tbl = TelemetryRows.finish(current.log, outcome, current.logMsMax)
+		local tbl = TelemetryRows.finish(current.log, outcome, current.cost.maxMs)
 		current = nil
 		local ok, body = pcall(TelemetryRows.encodeNight, tbl, encode)
 		if not ok then
@@ -248,29 +267,32 @@ function Telemetry.start(status: Instance?, ctx)
 			goal = info.goal or 0,
 			players = players,
 			downed = {},
-			logMsMax = 0,
+			cost = TelemetryRows.newCost(),
 		}
 		sampleAcc = SAMPLE_SECONDS -- first player rows at t = 0
 	end
 
 	-- Called by HunterService on every brain decision (only while the hunter is awake).
 	-- trace: brain.trace, called here so it costs nothing when no night is open.
+	local function logHunter(node: number, trace: () -> any)
+		local started = os.clock()
+		current.log:hunter(elapsed(), node, trace())
+		cost(started)
+	end
 	function tel.hunterTick(node: number, trace: () -> any)
 		if not current then
 			return
 		end
-		local started = os.clock()
-		current.log:hunter(elapsed(), node, trace())
-		cost(started)
+		local ok, err = pcall(logHunter, node, trace)
+		if not ok then
+			reportError("hunter row", err)
+		end
 	end
 
 	-- kind: "noise" | "catch_try" | "down" | "revive" | "objective" | "item" | "escape" | "hide" | "unhide"
 	--       | "gasp" | "search"; data: small table of numbers/strings; data.node = where (graph node).
 	-- With a player and no node, the event is placed at that player's node.
-	function tel.event(kind: string, player: Player?, data)
-		if not current then
-			return
-		end
+	local function logEvent(kind: string, player: Player?, data)
 		local started = os.clock()
 		local node, extra = TelemetryRows.splitEvent(data)
 		local who = nil
@@ -287,6 +309,24 @@ function Telemetry.start(status: Instance?, ctx)
 		current.log:event(elapsed(), kind, who, node, extra)
 		cost(started)
 	end
+	function tel.event(kind: string, player: Player?, data)
+		if not current then
+			return
+		end
+		local ok, err = pcall(logEvent, kind, player, data)
+		if not ok then
+			reportError("event " .. tostring(kind), err)
+		end
+	end
+
+	-- Removes one queued night by identity: while a POST yields, close() may have added a night
+	-- and trimmed the oldest, so index 1 is not necessarily the night just sent.
+	local function dequeue(body: string)
+		local i = table.find(tel.queue, body)
+		if i then
+			table.remove(tel.queue, i)
+		end
+	end
 
 	-- Sends the queue oldest first, one night per POST (a night can be up to 1.5 MB before gzip).
 	-- Stops at the first failure and tries again later; a night the backend rejects outright is dropped.
@@ -298,13 +338,14 @@ function Telemetry.start(status: Instance?, ctx)
 		flushing = true
 		local ok = true
 		while #tel.queue > 0 do
-			local sent, err = postNight(tel.queue[1])
+			local body = tel.queue[1]
+			local sent, err = postNight(body)
 			if sent then
-				table.remove(tel.queue, 1)
+				dequeue(body)
 				tel.sent += 1
 				tel.lastError = nil
 			elseif TelemetryRows.isPermanentError(err) then
-				table.remove(tel.queue, 1)
+				dequeue(body)
 				warn("[NightHunter] Telemetry: the backend rejected a night (dropped): " .. err)
 				tel.lastError = err
 			else

@@ -113,6 +113,13 @@ function NightCycle.start(house)
 			return progress
 		end,
 	})
+	local telemetryWarned = {}
+	local function telemetryWarn(site: string, err)
+		if not telemetryWarned[site] then
+			telemetryWarned[site] = true
+			warn(("[NightHunter] Telemetry hook %s failed (game unaffected): %s"):format(site, tostring(err)))
+		end
+	end
 	local hide = nil -- HideService, started below (the hunter needs it to search spots)
 	local hunter = HunterService.start(house, {
 		isHidden = function(player)
@@ -127,11 +134,18 @@ function NightCycle.start(house)
 		onCaught = function(player)
 			NightCycle._down(player)
 		end,
+		-- Telemetry hooks are pcall-guarded: a logging error must never stop the hunter.
 		onTick = function(node, trace)
-			telemetry.hunterTick(node, trace)
+			local ok, err = pcall(telemetry.hunterTick, node, trace)
+			if not ok then
+				telemetryWarn("onTick", err)
+			end
 		end,
 		onEvent = function(kind, player, data)
-			telemetry.event(kind, player, data)
+			local ok, err = pcall(telemetry.event, kind, player, data)
+			if not ok then
+				telemetryWarn("onEvent", err)
+			end
 		end,
 	})
 	local state = hunter.state

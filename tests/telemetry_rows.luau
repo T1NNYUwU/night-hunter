@@ -190,4 +190,21 @@ assert(TelemetryRows.isPermanentError("HTTP 503 (Service Unavailable)") == false
 assert(TelemetryRows.isPermanentError("HttpError: Timedout") == false)
 assert(TelemetryRows.isPermanentError("Http requests are not enabled") == false)
 
+---------------------------------------------------------------- logging cost per frame
+
+do -- costs in one frame add up; a new frame starts a new total; the largest frame total is kept
+	local c = TelemetryRows.newCost()
+	assert(c.maxMs == 0)
+	TelemetryRows.addCost(c, 1, 0.1) -- hunter row
+	TelemetryRows.addCost(c, 1, 0.05) -- a noise event
+	TelemetryRows.addCost(c, 1, 0.05) -- another
+	assert(near(c.maxMs, 0.2), "one frame sums its steps, got " .. c.maxMs)
+	TelemetryRows.addCost(c, 2, 0.15) -- sampler alone next frame
+	assert(near(c.maxMs, 0.2) and near(c.frameMs, 0.15), "new frame resets the running total, max kept")
+	TelemetryRows.addCost(c, 2, 0.1)
+	assert(near(c.maxMs, 0.25), "the current frame counts as soon as it passes the max")
+	TelemetryRows.addCost(c, 7, 0.01)
+	assert(near(c.maxMs, 0.25) and near(c.frameMs, 0.01))
+end
+
 print("telemetry_rows: ok")

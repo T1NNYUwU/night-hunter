@@ -101,6 +101,23 @@ function TelemetryRows.finish(log: any, outcome: { [string]: any }, logMsMax: nu
 	return tbl
 end
 
+-- Logging cost per frame (run.logMsMax): every logging step done in the same frame (sampler, hunter
+-- row + trace, noise / catch_try / other events) adds to that frame's total; maxMs = the largest total.
+function TelemetryRows.newCost(): { frame: number, frameMs: number, maxMs: number }
+	return { frame = -1, frameMs = 0, maxMs = 0 }
+end
+
+function TelemetryRows.addCost(cost: { frame: number, frameMs: number, maxMs: number }, frame: number, ms: number)
+	if frame ~= cost.frame then
+		cost.frame = frame
+		cost.frameMs = 0
+	end
+	cost.frameMs += ms
+	if cost.frameMs > cost.maxMs then
+		cost.maxMs = cost.frameMs
+	end
+end
+
 -- JSON body for one night: thinned (player rows halved per slot) until it fits maxBytes.
 function TelemetryRows.encodeNight(tbl: { [string]: any }, encode: (any) -> string, maxBytes: number?): string
 	local limit = maxBytes or TelemetryRows.MAX_BYTES
