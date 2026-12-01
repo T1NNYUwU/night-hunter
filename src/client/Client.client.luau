@@ -22,6 +22,8 @@ local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
 local HideView = require(script.Parent:WaitForChild("HideView"))
+local Consent = require(script.Parent:WaitForChild("Consent"))
+local SurveyCode = require(script.Parent:WaitForChild("SurveyCode"))
 local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
 local remotes = ReplicatedStorage:WaitForChild("NightHunterRemotes")
@@ -105,8 +107,17 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local shop = ShopPanel.mount(gui, state, player, remotes)
 local hideView = HideView.mount(gui, player, remotes)
+local consent = Consent.mount(gui, remotes)
+local surveyCode = SurveyCode.mount(gui, state, player)
 local title = TitleScreen.mount(gui, state, player, function()
-	remotes:WaitForChild("Ready"):FireServer()
+	-- Closed research playtest: ask once before the first night (NoLog is nil until answered).
+	if state:GetAttribute("DataSource") == "closed" and player:GetAttribute("NoLog") == nil then
+		consent.ask(function()
+			remotes:WaitForChild("Ready"):FireServer()
+		end)
+	else
+		remotes:WaitForChild("Ready"):FireServer()
+	end
 end)
 
 ContextActionService:BindAction("NightHunterShop", function(_, inputState)
@@ -481,6 +492,7 @@ while true do
 	local left = (state:GetAttribute("PhaseEndsAt") or 0) - Workspace:GetServerTimeNow()
 
 	title.update()
+	surveyCode.update()
 	shop.update()
 	do -- the title screen stands alone: no HUD behind it
 		local playing = not title.isOpen()

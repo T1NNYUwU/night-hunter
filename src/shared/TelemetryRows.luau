@@ -45,7 +45,8 @@ function TelemetryRows.source(attr: any, default: string): string
 	return if type(attr) == "string" and SOURCES[attr] then attr else default
 end
 
--- info: { runId, source, mode, condition, night, players, gitCommit?, startedAt, objective?, goal?, placeVersion? }
+-- info: { runId, source, mode, condition, night, players, gitCommit?, startedAt, objective?, goal?, placeVersion?, surveyCode? }
+-- (surveyCode: closed runs only, the same for every night of the run; links a survey answer to the logs.)
 -- (truth mass is never part of it: the backend computes that from the log.)
 function TelemetryRows.header(info: { [string]: any }): { [string]: any }
 	local commit = info.gitCommit
@@ -63,6 +64,7 @@ function TelemetryRows.header(info: { [string]: any }): { [string]: any }
 		objective = info.objective,
 		goal = info.goal,
 		placeVersion = info.placeVersion,
+		surveyCode = if type(info.surveyCode) == "string" and info.surveyCode ~= "" then info.surveyCode else nil,
 	}
 end
 

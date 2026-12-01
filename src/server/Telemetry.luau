@@ -16,6 +16,13 @@
 -- The hunter never reads any of this while hunting (it only hears), so it still does not cheat.
 -- Truth mass (how much belief sat on the real positions) is computed by the backend, not here.
 -- Privacy: no user ids or names leave the server. Players are "p1".."p4" within one run.
+-- Closed mode (ServerStorage DataSource = "closed", a supervised playtest): a player is logged only
+-- after pressing Accept on the consent screen (player attribute NoLog = false). Declined or not yet
+-- answered (NoLog true / nil): their player rows and the events they cause are dropped, but their
+-- slot still exists so p-numbers stay stable; run.players counts logged players only. Hunter rows and
+-- anonymous events (noise with no player) hold no personal data, so a night with nobody logged is still
+-- sent. The run gets one survey code (run.surveyCode, also the SurveyCode attribute on the state folder).
+-- Public mode: everyone is logged anonymously, the title screen shows a notice, there is no code.
 --
 -- With no backend configured (or HttpService disabled) logs stay in a small in-memory queue and
 -- one warning is printed; the game is unaffected. A night still open when the server closes is
@@ -30,6 +37,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local RunLog = require(Shared:WaitForChild("RunLog"))
+local Research = require(Shared:WaitForChild("Research"))
 local TelemetryRows = require(Shared:WaitForChild("TelemetryRows"))
 local Config = require(script.Parent.Config)
 
@@ -56,6 +64,25 @@ function Telemetry.start(status: Instance?, ctx)
 		end
 	end
 	local runId = HttpService:GenerateGUID(false)
+	local codeRng = Random.new() -- seeded per server
+	local surveyCode = nil -- closed runs only
+	local runStarted = false -- a night of this run has begun: answers can no longer change
+	local function dataSource(): string
+		return TelemetryRows.source(ServerStorage:GetAttribute("DataSource"), Config.dataSource)
+	end
+	local function isLogged(player: Player): boolean
+		return Research.shouldLog(dataSource(), player:GetAttribute("NoLog"))
+	end
+	if status then
+		status:SetAttribute("DataSource", dataSource())
+	end
+
+	local remotes = ReplicatedStorage:FindFirstChild("NightHunterRemotes") or Instance.new("Folder")
+	remotes.Name = "NightHunterRemotes"
+	remotes.Parent = ReplicatedStorage
+	local consentRemote = Instance.new("RemoteEvent")
+	consentRemote.Name = "Consent"
+	consentRemote.Parent = remotes
 	local slots = {} -- [Player] = "p1".. for this run
 	local slotCount = 0
 	local current = nil -- { log, startClock, goal, players, downed = { [slot] = true }, cost = TelemetryRows.newCost() }
@@ -172,7 +199,8 @@ function Telemetry.start(status: Instance?, ctx)
 		local t = elapsed()
 		local log = current.log
 		for _, player in Players:GetPlayers() do
-			local root = rootOf(player)
+			local slot = slotOf(player) -- every player keeps a slot, logged or not
+			local root = if isLogged(player) then rootOf(player) else nil
 			if root then
 				local cf = root.CFrame
 				local look = cf.LookVector
@@ -186,7 +214,7 @@ function Telemetry.start(status: Instance?, ctx)
 					player:GetAttribute("Stance"),
 					player:GetAttribute("Flashlight") == true
 				)
-				log:player(t, slotOf(player), x, z, floor, yaw, node, state, light)
+				log:player(t, slot, x, z, floor, yaw, node, state, light)
 			end
 		end
 		cost(started)
@@ -210,7 +238,25 @@ function Telemetry.start(status: Instance?, ctx)
 	function tel.beginRun()
 		runId = HttpService:GenerateGUID(false)
 		slots, slotCount = {}, 0
+		runStarted = false
+		surveyCode = if dataSource() == "closed" then Research.surveyCode(codeRng) else nil
+		if status then
+			status:SetAttribute("SurveyCode", surveyCode or "")
+		end
 	end
+
+	-- Consent answers from the client (closed mode only; boolean true = accept).
+	consentRemote.OnServerEvent:Connect(function(player, accepted)
+		local choice = Research.parseConsent(accepted)
+		if choice == nil or dataSource() ~= "closed" then
+			return
+		end
+		local previous = player:GetAttribute("NoLog")
+		if not Research.mayAnswer(if type(previous) == "boolean" then previous else nil, runStarted) then
+			return
+		end
+		player:SetAttribute("NoLog", not choice)
+	end)
 
 	-- Queues the encoded log of the open night and closes it.
 	local function close(result: string, progress: number, extra)
@@ -248,11 +294,19 @@ function Telemetry.start(status: Instance?, ctx)
 	-- info: { night, objective, goal, condition, hunterMode }
 	function tel.beginNight(info)
 		tel.abortNight() -- a night left open (debug jump, everyone left) is recorded, not lost
-		local players = #Players:GetPlayers()
+		runStarted = true
+		local players = 0 -- logged players only
+		for _, player in Players:GetPlayers() do
+			slotOf(player)
+			if isLogged(player) then
+				players += 1
+			end
+		end
 		current = {
 			log = RunLog.new(TelemetryRows.header({
 				runId = runId,
-				source = TelemetryRows.source(ServerStorage:GetAttribute("DataSource"), Config.dataSource),
+				source = dataSource(),
+				surveyCode = surveyCode,
 				mode = info.hunterMode,
 				condition = info.condition,
 				night = info.night,
@@ -297,6 +351,9 @@ function Telemetry.start(status: Instance?, ctx)
 		local node, extra = TelemetryRows.splitEvent(data)
 		local who = nil
 		if player then
+			if not isLogged(player) then
+				return -- declined / not asked yet: nothing about this player is recorded
+			end
 			who = slotOf(player)
 			if not node then
 				local root = rootOf(player)
