@@ -59,7 +59,14 @@ function Consent.mount(gui: ScreenGui, remotes: Instance)
 	frame.Active = true -- eats clicks while open
 	frame.Visible = false
 	frame.ZIndex = 50
-	frame.Parent = gui
+	-- Its own ScreenGui above the touch buttons (ContextActionGui, TouchGui), which would otherwise cover Decline on phones.
+	local layer = Instance.new("ScreenGui")
+	layer.Name = "NightHunterConsent"
+	layer.DisplayOrder = 20
+	layer.IgnoreGuiInset = true
+	layer.ResetOnSpawn = false
+	layer.Parent = gui.Parent
+	frame.Parent = layer
 
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)

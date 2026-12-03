@@ -1,7 +1,7 @@
 -- Studio <-> Lune parity: the same seeded episode must give the same hunter log in both.
 -- Fixture: tests/fixtures/parity_seed1.json, captured in Studio with sim/studio_capture.luau.
 local fs = require("@lune/fs")
-local net = require("@lune/net")
+local serde = require("@lune/serde")
 local shim = require("../sim/shim")
 local Sim = shim.load("Sim")
 
@@ -22,7 +22,7 @@ if not fs.isFile(FIXTURE) then
 	return
 end
 
-local fixture = net.jsonDecode(fs.readFile(FIXTURE))
+local fixture = serde.decode("json", fs.readFile(FIXTURE))
 assert(#fixture == #rows, `row count: fixture {#fixture} vs lune {#rows}`)
 for i, want in fixture do
 	local got = rows[i]
