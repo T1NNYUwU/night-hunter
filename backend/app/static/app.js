@@ -5,13 +5,16 @@ const pct = (v, d = 1) => (v == null ? "-" : (v * 100).toFixed(d) + "%");
 const num = (v, d = 3) => (v == null ? "-" : Number(v).toFixed(d));
 const withCi = (v, ci) => (v == null ? "-" : pct(v) + (ci ? ` <small>${pct(ci[0], 0)}–${pct(ci[1], 0)}</small>` : ""));
 
+let pending = 0;  // the loading stage stays until every request started with it has answered
 async function getJSON(url) {
-  const r = await fetch(url);
-  let body = null;
-  try { body = await r.json(); } catch (e) { /* not json */ }
-  if (!r.ok) { const e = new Error((body && body.detail) || r.statusText); e.status = r.status; throw e; }
-  bootDone();
-  return body;
+  pending++;
+  try {
+    const r = await fetch(url);
+    let body = null;
+    try { body = await r.json(); } catch (e) { /* not json */ }
+    if (!r.ok) { const e = new Error((body && body.detail) || r.statusText); e.status = r.status; throw e; }
+    return body;
+  } finally { if (--pending === 0) bootDone(); }
 }
 // the loading stage: covers the page until the first data arrives, then fades away
 function bootDone() {

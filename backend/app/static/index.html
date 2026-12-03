@@ -152,8 +152,7 @@ async function loadNight(human, graphP) {
   const still = () => {
     document.querySelectorAll(".snap").forEach((f, i) => {
       if (f.dataset.photo) return;  // a real game screenshot sits in this polaroid
-      const t = dur * [0.12, 0.38, 0.64, 0.9][i], lv = render(f.querySelector("canvas"), t);
-      f.querySelector("figcaption").textContent = `วินาทีที่ ${t.toFixed(0)}, ${FL[lv] ?? "ชั้น " + lv}`;
+      render(f.querySelector("canvas"), dur * [0.12, 0.38, 0.64, 0.9][i]);
     });
     // one frame each time the hunter moves to another room, so no two frames say the same thing
     if (!$("#film figure")) {

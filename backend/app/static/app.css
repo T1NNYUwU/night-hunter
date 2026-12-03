@@ -18,7 +18,7 @@
   --type:"Courier Prime","Sarabun","Courier New",monospace;
   --display:"Anton","Sarabun",Impact,sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);
-  --gutter:max(40px,calc((100vw - 1280px) / 2));
+  --gutter:max(72px,calc((100vw - 1120px) / 2));
   /* the menu cursor: four bone corner brackets */
   --brackets:
     linear-gradient(var(--bone),var(--bone)) left top/14px 2px,linear-gradient(var(--bone),var(--bone)) left top/2px 14px,
@@ -207,12 +207,12 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .polaroid::before{content:"";position:absolute;z-index:2;top:-11px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;
   background:radial-gradient(circle at 35% 30%,#f2d68a,var(--brass) 45%,#7a5a1c);box-shadow:0 4px 6px rgba(0,0,0,.5)}
 .polaroid canvas{display:block;width:100%;aspect-ratio:1;background:var(--sunk)}
-.polaroid figcaption{font:15px/1.3 var(--type);color:var(--ink);padding:10px 2px 14px;min-height:44px}
-.hero .snap{position:absolute;z-index:2;width:clamp(150px,12.5vw,220px)}
-.snap.p1{left:4%;top:7%;transform:rotate(-9deg)}
-.snap.p2{right:4%;top:5%;transform:rotate(7deg)}
-.snap.p3{left:2%;bottom:8%;transform:rotate(6deg)}
-.snap.p4{right:3%;bottom:6%;transform:rotate(-5deg)}
+.polaroid figcaption{min-height:48px}
+.hero .snap{position:absolute;z-index:2;width:clamp(190px,16vw,290px)}
+.snap.p1{left:3%;top:5%;transform:rotate(-9deg)}
+.snap.p2{right:3%;top:4%;transform:rotate(7deg)}
+.snap.p3{left:6%;bottom:5%;transform:rotate(6deg)}
+.snap.p4{right:6%;bottom:4%;transform:rotate(-5deg)}
 .polaroid .shot{position:absolute;top:12px;left:12px;width:calc(100% - 24px);aspect-ratio:1;object-fit:cover;display:block}
 
 /* the live night: drawn straight on the page, not framed */
@@ -238,7 +238,7 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
   .snap.p3,.snap.p4{display:none}
   .hero .snap{width:130px}.snap.p1{top:auto;bottom:3%;left:3%}.snap.p2{top:auto;bottom:2%;right:3%}
   .hero{min-height:auto;padding:56px var(--gutter) 240px}
-  :root{--gutter:18px}
+  :root{--gutter:20px}
   nav{height:auto;flex-wrap:wrap;gap:4px;padding:10px var(--gutter)}
   nav .brand{margin-right:auto;font-size:14px;letter-spacing:.06em;gap:8px}
   nav .play{order:2;height:34px;padding:0 12px;font-size:14px;margin-left:8px}
