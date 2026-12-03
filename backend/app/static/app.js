@@ -6,13 +6,21 @@ const num = (v, d = 3) => (v == null ? "-" : Number(v).toFixed(d));
 const withCi = (v, ci) => (v == null ? "-" : pct(v) + (ci ? ` <small>${pct(ci[0], 0)}–${pct(ci[1], 0)}</small>` : ""));
 
 let pending = 0;  // the loading stage stays until every request started with it has answered
+// answers are kept per tab for a few minutes, so moving between pages does not load everything again
+// (ponytail: data changes only when nights arrive; a new tab or CACHE_MS later always asks the server)
+const CACHE_MS = 5 * 60 * 1000;
 async function getJSON(url) {
+  try {
+    const hit = JSON.parse(sessionStorage.getItem("nh:" + url) || "null");
+    if (hit && Date.now() - hit.at < CACHE_MS) { setTimeout(() => pending === 0 && bootDone()); return hit.body; }
+  } catch (e) { /* storage off or full: just fetch */ }
   pending++;
   try {
     const r = await fetch(url);
     let body = null;
     try { body = await r.json(); } catch (e) { /* not json */ }
     if (!r.ok) { const e = new Error((body && body.detail) || r.statusText); e.status = r.status; throw e; }
+    try { sessionStorage.setItem("nh:" + url, JSON.stringify({ at: Date.now(), body })); } catch (e) { /* full: skip */ }
     return body;
   } finally { if (--pending === 0) bootDone(); }
 }

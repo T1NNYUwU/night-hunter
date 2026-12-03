@@ -86,7 +86,8 @@ input[type=number]{width:104px}
 .notice{background:var(--surface);border:1px solid var(--line);padding:14px 18px;margin:0 0 20px;max-width:72ch;color:var(--text-2)}
 .notice.err{color:var(--text);border-color:var(--hunter-soft)}
 /* loading stage: the hunter listening, rings spreading from the dot until the data answers */
-#loading{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:var(--bg);transition:opacity .45s var(--ease)}
+#loading{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:var(--bg);transition:opacity .45s var(--ease);animation:appear .2s .2s both}
+@keyframes appear{from{opacity:0}}
 #loading.done{opacity:0;pointer-events:none}
 .boot{display:grid;justify-items:center;gap:12px;text-align:center;transform:rotate(-6deg)}
 .boot b{font:400 clamp(56px,9vw,120px)/.9 var(--display);text-transform:uppercase;color:var(--paper);font-weight:400}
