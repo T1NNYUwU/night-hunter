@@ -153,3 +153,14 @@ assert(d.settings.lair == nil and d.settings.wakeTicks == Sim.DEFAULTS.wakeTicks
 assert(d.logs[1].run.lair == "default" and d.logs[1].run.lairNode == Sim.MAPS["mansion-16"].lair, "default lair recorded")
 assert(not pcall(Experiment.run, '{"name":"bad","brains":["rule"],"bots":["hider"],"maps":["mansion-16"],"seeds":[1,1],"lair":"somewhere"}'), "bad lair rejected")
 print("ok: experiment settings")
+
+-- Held-out opponent model: fitted without the bot under test; "+fit" uses all four bots.
+do
+	local cfg = '{"name":"ho","brains":["pomcp+fit","pomcp+heldout"],"bots":["hider","decoy"],"maps":["mansion-25"],"seeds":[1,2],"sampleLogs":0,"seconds":30}'
+	local t0 = os.clock()
+	local r = Experiment.run(cfg)
+	assert(#r.rows == 8 and #r.logs == 0, `heldout grid: {#r.rows} rows`)
+	local okSeeds = pcall(Experiment.run, '{"name":"x","brains":["rule"],"bots":["hider"],"maps":["mansion-25"],"seeds":[5000,5001]}')
+	assert(not okSeeds, "test seeds overlapping the fitting seeds must be refused")
+	print(("heldout grid ok in %.1f s"):format(os.clock() - t0))
+end

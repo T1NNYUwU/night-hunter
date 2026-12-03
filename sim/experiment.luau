@@ -9,8 +9,8 @@
 --   "hearing": multiplier (defaults: Sim.DEFAULTS) }
 -- "random" lair = any room at least 2 rooms from the spawn, drawn from the episode's seeded Rng, so
 -- every brain meets the same lair on the same seed. The settings used go into every log header.
--- Brains: rule | belief | pomcp | random | oracle, and "<kind>+model" = <kind> with the shipped
--- DefaultModel opponent model. Every brain in a condition gets the same seeds (paired comparison).
+-- Brains: rule | belief | pomcp | random | oracle, and "<kind>+model" / "+fit" / "+heldout" = <kind> with
+-- an opponent model (see parseBrain). Every brain in a condition gets the same seeds (paired comparison).
 -- POMCP runs its fixed 200 simulations per plan (no time budget), so results do not depend on the machine.
 --
 -- Writes out/<name>/summary.csv and out/<name>/logs.jsonl (sampleLogs nights per brain x bot x map).
@@ -222,10 +222,46 @@ function Experiment.batches(rows, logs, maxBytes: number)
 	return out
 end
 
-local function parseBrain(label: string)
+-- Opponent models fitted inside the experiment, the same way as DefaultModel: trajectories of bot
+-- players against the rule hunter, seeds FIT_SEEDS (disjoint from any test seeds below 5001).
+local FIT_SEEDS = { 5001, 5040 }
+local ALL_BOTS = { "hider", "collector", "decoy", "wanderer" }
+
+local function fitModel(graph, mapId: string, bots: { string }, settings, config)
+	local trajectories = {}
+	for _, bot in bots do
+		for seed = FIT_SEEDS[1], FIT_SEEDS[2] do
+			local r = Sim.runEpisode({
+				graph = graph, mapId = mapId, seed = seed, brain = "rule", policy = bot, record = true,
+				players = config.players or 2, seconds = config.seconds or 180,
+				quota = if bot == "collector" then 3 else nil,
+				lair = settings.lair, wakeTicks = settings.wakeTicks, patrolSpeed = settings.patrolSpeed, hearing = settings.hearing,
+			})
+			for _, traj in r.trajectories do
+				table.insert(trajectories, traj)
+			end
+		end
+	end
+	return OpponentModel.fit(graph, trajectories, mapId .. ":" .. table.concat(bots, ","))
+end
+
+-- "<kind>+model"   = the shipped DefaultModel (fitted on all four bots, mansion-16, 2026-10-08)
+-- "<kind>+fit"     = fitted here on this map from all four bots (in-distribution reference)
+-- "<kind>+heldout" = fitted here on this map from the OTHER three bots: the bot under test is unseen
+local function parseBrain(label: string, bot: string, ctx)
 	local kind, suffix = label:match("^(%w+)%+(%w+)$")
 	if suffix == "model" then
 		return kind, OpponentModel.fromParams(DefaultModel)
+	elseif suffix == "fit" or suffix == "heldout" then
+		local bots = {}
+		for _, b in ALL_BOTS do
+			if suffix == "fit" or b ~= bot then
+				table.insert(bots, b)
+			end
+		end
+		local key = ctx.mapId .. "|" .. table.concat(bots, ",")
+		ctx.cache[key] = ctx.cache[key] or fitModel(ctx.graph, ctx.mapId, bots, ctx.settings, ctx.config)
+		return kind, ctx.cache[key]
 	end
 	assert(not label:find("+", 1, true), "experiment: unknown brain " .. label)
 	return label, nil
@@ -257,14 +293,16 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 	local gitCommit, dirty = gitInfo()
 	local configHash = Experiment.hash((text:gsub("\r\n", "\n"))) -- same hash on CRLF and LF checkouts
 	local sampleLogs = config.sampleLogs or 10
-	local rows, logs = {}, {}
+	local rows, logs, cache = {}, {}, {}
+	assert(config.seeds[2] < FIT_SEEDS[1], "experiment: test seeds must stay below the model-fitting seeds (5001)")
 
 	for _, mapId in config.maps do
 		local map = assert(Sim.MAPS[mapId], "experiment: unknown map " .. tostring(mapId))
 		local graph = map.build()
+		local ctx = { graph = graph, mapId = mapId, settings = settings, config = config, cache = cache }
 		for _, bot in config.bots do
 			for _, label in config.brains do
-				local kind, model = parseBrain(label)
+				local kind, model = parseBrain(label, bot, ctx)
 				local t0 = os.clock()
 				local kept = 0
 				for seed = config.seeds[1], config.seeds[2] do
