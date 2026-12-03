@@ -61,6 +61,17 @@ function nodePos(n) {
   return seen[n] || null;
 }
 
+// where the hunter stands at time t: its logged x/z (game nights), slid towards the next row so it walks
+// instead of jumping every 0.5 s; rows without x/z (older nights, the simulator) fall back to the node
+function hunterPos(h, t) {
+  const at = nodePos(h.node);
+  if (!at || typeof h.x !== "number") return at;
+  const rows = log.hunter, n = rows[rows.indexOf(h) + 1];
+  let x = h.x, z = h.z;
+  if (n && typeof n.x === "number" && n.t - h.t <= 1) { const k = (t - h.t) / (n.t - h.t); x += (n.x - h.x) * k; z += (n.z - h.z) * k; }
+  return { x, z, level: at.level };
+}
+
 async function init() {
   if (!id) { $("#msg").innerHTML = '<div class="notice">เลือกคืนที่จะดูจาก <a href="/static/runs.html">รอบที่เล่น</a></div>'; return; }
   try { log = await getJSON(`/v1/runs/${encodeURIComponent(id)}/log`); }
@@ -162,7 +173,7 @@ function tick(now) {
 function draw() {
   if (!log) return;
   const h = lastAt(log.hunter, T) || log.hunter[0] || null;
-  const hp = h && nodePos(h.node);
+  const hp = h && hunterPos(h, T);
   const autoLevel = hp ? hp.level : floors[0];
   const level = manualFloor != null ? manualFloor : autoLevel;
   document.querySelectorAll("#floors button").forEach((b) => b.classList.toggle("on", manualFloor == null ? b.dataset.f === "auto" : Number(b.dataset.f) === manualFloor));

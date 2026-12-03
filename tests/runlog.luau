@@ -17,7 +17,7 @@ local function build()
 		decision = { target = 5, reason = "plan", sims = 200, bestQ = 1.5, ms = 2 },
 	}
 	log:hunter(0, 1, trace)
-	log:hunter(0.5, 5, trace)
+	log:hunter(0.5, 5, trace, 12.34, -3.06)
 	for i = 0, 19 do
 		log:player(i * 0.1, if i % 2 == 0 then "p1" else "p2", 12.34 + i, -5.678, 1, 90.6 + i, 3, "alive", i % 2 == 0)
 	end
@@ -33,6 +33,7 @@ assert(t.run.schema == 2 and t.run.playerHz == 10 and t.run.runId == "r1" and t.
 assert(#t.hunter == 2 and #t.players == 20 and #t.events == 1)
 assert(t.hunter[1].node == 1 and t.hunter[1].obs.noises[1] == 3 and t.hunter[1].belief.entropy == 0.9)
 assert(t.hunter[1].decision.reason == "plan")
+assert(t.hunter[1].x == nil and t.hunter[2].x == 12.3 and t.hunter[2].z == -3.1)
 local p = t.players[1]
 assert(p.x == 12.3 and p.z == -5.7 and p.yaw == 91 and p.floor == 1 and p.node == 3 and p.slot == "p1" and p.light == true)
 assert(p.yaw == math.floor(p.yaw))

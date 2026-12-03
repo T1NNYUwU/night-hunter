@@ -135,8 +135,8 @@ function NightCycle.start(house)
 			NightCycle._down(player)
 		end,
 		-- Telemetry hooks are pcall-guarded: a logging error must never stop the hunter.
-		onTick = function(node, trace)
-			local ok, err = pcall(telemetry.hunterTick, node, trace)
+		onTick = function(node, trace, localPos)
+			local ok, err = pcall(telemetry.hunterTick, node, trace, localPos)
 			if not ok then
 				telemetryWarn("onTick", err)
 			end

@@ -20,8 +20,11 @@ function RunLog.new(header: { [string]: any })
 	return setmetatable({ run = run, hunterRows = {}, playerRows = {}, eventRows = {}, done = false }, RunLog)
 end
 
-function RunLog:hunter(t: number, node: number, trace: any)
-	table.insert(self.hunterRows, { t = t, node = node, obs = trace.obs, belief = trace.belief, decision = trace.decision })
+-- x, z: house-local position (the game only; the simulator's hunter lives on the graph and has none).
+function RunLog:hunter(t: number, node: number, trace: any, x: number?, z: number?)
+	table.insert(self.hunterRows, {
+		t = t, node = node, x = x and r1(x), z = z and r1(z), obs = trace.obs, belief = trace.belief, decision = trace.decision,
+	})
 end
 
 function RunLog:player(t: number, slot: string, x: number, z: number, floor: number, yaw: number, node: number, state: string, light: boolean)

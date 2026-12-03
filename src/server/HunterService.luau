@@ -12,7 +12,7 @@
 --   setBrain(kind, useModel)  setModel(opponentModel)  stats()
 -- hooks.isDowned(player) -> bool   downed players make no sound and cannot be caught again
 -- hooks.onCaught(player)
--- hooks.onTick(node, trace)  every brain decision (0.5 s): the hunter's node and brain.trace (telemetry)
+-- hooks.onTick(node, trace, localPos)  every brain decision (0.5 s): the hunter's node, brain.trace and house-local position (telemetry)
 -- hooks.onEvent(kind, player?, data)  "noise" (every sound it could hear: loudness, sound, heard) and
 --                                     "catch_try" (it rushes at a sound) for telemetry
 -- hooks.isHidden(player) -> bool   hidden players cannot be caught by touch, only by searching
@@ -323,7 +323,7 @@ function HunterService.start(house, hooks)
 			perf.planMsMax = math.max(perf.planMsMax, brain.planMs)
 		end
 		if hooks and hooks.onTick then
-			hooks.onTick(hunter.node, brain.trace)
+			hooks.onTick(hunter.node, brain.trace, hunter.pos - origin)
 		end
 		-- Studio only: ServerStorage attribute HunterLog = true prints one line to the Output whenever the hunter
 		-- hears something or picks a new target: what it heard, where everyone really is, what it believes, its choice.

@@ -7,7 +7,7 @@
 -- A night log holds:
 --   run       header: run id, source (closed / public, ServerStorage attribute DataSource), hunter
 --             mode, condition, night, map, players, git commit (attribute GitCommit), logMsMax
---   hunter    every brain decision (0.5 s while awake): the hunter's node + brain.trace() (what it
+--   hunter    every brain decision (0.5 s while awake): the hunter's node, house-local x/z + brain.trace() (what it
 --             heard, what it believes, what it chose and why)
 --   players   every 0.1 s, read on the SERVER from each HumanoidRootPart: house-local x/z, floor,
 --             yaw, graph node, state (walk / sprint / crouch / hidden / down), flashlight
@@ -330,16 +330,16 @@ function Telemetry.start(status: Instance?, ctx)
 
 	-- Called by HunterService on every brain decision (only while the hunter is awake).
 	-- trace: brain.trace, called here so it costs nothing when no night is open.
-	local function logHunter(node: number, trace: () -> any)
+	local function logHunter(node: number, trace: () -> any, localPos: Vector3?)
 		local started = os.clock()
-		current.log:hunter(elapsed(), node, trace())
+		current.log:hunter(elapsed(), node, trace(), localPos and localPos.X, localPos and localPos.Z)
 		cost(started)
 	end
-	function tel.hunterTick(node: number, trace: () -> any)
+	function tel.hunterTick(node: number, trace: () -> any, localPos: Vector3?)
 		if not current then
 			return
 		end
-		local ok, err = pcall(logHunter, node, trace)
+		local ok, err = pcall(logHunter, node, trace, localPos)
 		if not ok then
 			reportError("hunter row", err)
 		end
