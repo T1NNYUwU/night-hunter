@@ -230,3 +230,12 @@ def test_report_is_cached_until_new_data(client):
     assert post([_sim("rule", 2, 1, 10.0)]).status_code == 200
     again = client.get("/v1/report").json()
     assert again["meta"]["sim_rows"] == 2 and again["meta"]["generated_at"] != first["meta"]["generated_at"]
+
+
+def test_main_experiment_is_the_default(client):
+    side = dict(_sim("rule", 1, 0, None), experiment="heldout", gitCommit="c2")
+    main = dict(_sim("rule", 1, 1, 5.0), experiment="main", gitCommit="c1")
+    assert client.post("/v1/sim", json={"rows": [main, side]}, headers={"X-Api-Key": "a"}).status_code == 200
+    meta = client.get("/v1/report").json()["meta"]
+    assert meta["sim_selected"] == "main@c1"  # the newer heldout rows do not replace it
+    assert client.get("/v1/report?experiment=heldout").json()["meta"]["sim_selected"] == "heldout@c2"

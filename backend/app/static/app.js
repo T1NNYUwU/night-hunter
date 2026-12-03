@@ -30,9 +30,13 @@ function showError(el, msg) { el.innerHTML = `<div class="notice err">${esc(msg)
 
 // ---- words people read instead of internal ids ----------------------------------
 const BRAIN = { rule: "Rule", belief: "Belief", pomcp: "POMCP", "pomcp+model": "POMCP + player model",
+  "pomcp+fit": "POMCP + model fit on all bots", "pomcp+heldout": "POMCP + model, bot unseen",
   random: "Random (floor)", oracle: "Oracle (ceiling)" };
 // colour follows the brain everywhere; baselines stay neutral
-const BRAIN_COLOR = { rule: "var(--c1)", belief: "var(--c2)", pomcp: "var(--c3)", "pomcp+model": "var(--c4)", random: "var(--text-3)", oracle: "var(--text-2)" };
+const BRAIN_COLOR = { rule: "var(--c1)", belief: "var(--c2)", pomcp: "var(--c3)", "pomcp+model": "var(--c4)",
+  "pomcp+fit": "var(--c5)", "pomcp+heldout": "var(--c6)", random: "var(--text-3)", oracle: "var(--text-2)" };
+// canvas cannot read CSS variables: resolve them once (replay)
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const BOT = { hider: "บอทซ่อนตู้", collector: "บอทเก็บของ", decoy: "บอทปาของล่อ", wanderer: "บอทเดินสุ่ม" };
 const MAP = { "mansion-25": "คฤหาสน์ 25 ห้อง", "mansion-16": "บ้าน 16 ห้อง (เดิม)" };
 const SOURCE = { closed: "เพลย์เทสต์ (ยินยอม)", public: "ผู้เล่นทั่วไป", sim: "ตัวจำลอง" };

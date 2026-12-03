@@ -222,6 +222,8 @@ def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) ->
         k = (r["experiment"], r["commit"])
         keys[k] = max(keys.get(k, 0), r["id"])
     available = [f"{e}@{c[:7]}" for (e, c), _ in sorted(keys.items(), key=lambda kv: kv[1])]
+    if experiment is None and commit is None and any(e == MAIN_EXPERIMENT for e, _ in keys):
+        experiment = MAIN_EXPERIMENT  # side experiments (heldout, ...) never replace the headline results
     cands = [k for k in keys if (experiment is None or k[0] == experiment) and (commit is None or k[1].startswith(commit))]
     if not cands:
         return [], available
@@ -229,6 +231,7 @@ def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) ->
     return [r for r in rows if (r["experiment"], r["commit"]) == pick], available
 
 
+MAIN_EXPERIMENT = "main"
 TM_BIN_S = 15
 TM_MAX_LOGS = 400  # ponytail: decompresses up to this many logs per report; cache per commit if it gets slow
 
