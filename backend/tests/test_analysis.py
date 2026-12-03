@@ -94,6 +94,9 @@ def test_report_endpoint_and_figures(client):
     body = r.json()
     assert {"sim", "human", "sim_to_real", "survival", "meta"} <= set(body)
     assert body["meta"]["sim_rows"] == 24
+    # make_log: masses 0.5 at t=0 and 0 at t=1, both in bin 0 -> 0.25 per condition (3 nights each)
+    tot = body["truth_mass_over_time"]
+    assert tot["bin_s"] == 15 and tot["human"]["pomcp"] == [[0, pytest.approx(0.25), 6]]
     for name in ("catch", "survival", "truthmass", "ladder"):
         f = client.get(f"/v1/report/figures/{name}.png")
         assert f.status_code == 200 and f.headers["content-type"] == "image/png"

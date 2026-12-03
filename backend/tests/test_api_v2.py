@@ -226,3 +226,20 @@ def test_db_outage_is_retryable_not_422(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Session, "flush", down)
     assert post_v2(client, make_log()).status_code == 500
+
+
+def test_v2_log_becomes_training_trajectories():
+    from app.graph import load
+    from app.train import trajectories_v2
+
+    g = load()
+    a = next(n for n in g.nodes[1:] if n.kind == "room")
+    b = next(g.nodes[w] for w in g.neighbors[a.id] if g.nodes[w].kind == "room")
+    log = make_log(hunter_top=((a.id, 1.0),), player_nodes=(a.id, b.id))
+    log["hunter"][0]["node"] = log["hunter"][1]["node"] = a.id
+    log["outcome"]["duration"] = 1.0
+    log["players"][1]["state"] = "walk"
+    (traj,) = trajectories_v2(log, g)
+    assert traj == [(a.id, a.room), (a.id, a.room), (b.id, a.room)]
+    log["players"][1]["state"] = "down"
+    assert trajectories_v2(log, g)[0][-1] == (0, a.room)

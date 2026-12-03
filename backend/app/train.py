@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import hashlib
 import os
+from bisect import bisect_right
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from . import logs as lg
 from . import opponent_model as om
-from .db import HUMAN_NIGHTS, ModelVersion, Night, make_sessionmaker
+from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, make_sessionmaker
 from .graph import load as load_graph
 
 HOLDOUT_SHARE = 0.2
@@ -32,6 +34,40 @@ def trajectories_of(payload: dict) -> list[om.Trajectory]:
     return [list(zip(nodes, rooms)) for nodes in trajectories.values()]
 
 
+TICK_S = 0.5
+GRAPH_MAPS = (None, "mansion-25")  # the backend's house graph; other maps' node ids mean other rooms
+
+
+def trajectories_v2(log: dict, graph) -> list[om.Trajectory]:
+    """Schema-2 log to the same 0.5 s (node, hunter_room) ticks as v1: per player slot, its node at
+    each tick (0 when down or not logged in the last tick), the hunter's room from its newest row."""
+    def known(n) -> bool:
+        return isinstance(n, int) and 0 < n < len(graph.nodes)
+
+    hunter = sorted((h for h in log.get("hunter") or [] if known(h.get("node"))), key=lambda h: h["t"])
+    if not hunter:
+        return []
+    ht = [h["t"] for h in hunter]
+    slots: dict[str, list[dict]] = {}
+    for p in log.get("players") or []:
+        slots.setdefault(p.get("slot"), []).append(p)
+    end = max([(log.get("outcome") or {}).get("duration") or 0] + [p["t"] for rows in slots.values() for p in rows])
+    out = []
+    for rows in slots.values():
+        rows.sort(key=lambda r: r["t"])
+        ts = [r["t"] for r in rows]
+        traj, t = [], hunter[0]["t"]
+        while t <= end:
+            room = graph.nodes[hunter[bisect_right(ht, t) - 1]["node"]].room
+            i = bisect_right(ts, t) - 1
+            r = rows[i] if i >= 0 and t - rows[i]["t"] <= TICK_S else None
+            node = r["node"] if r and r.get("state") != "down" and known(r.get("node")) else 0
+            traj.append((node, room))
+            t += TICK_S
+        out.append(traj)
+    return out
+
+
 def is_holdout(run_id: str) -> bool:
     return hashlib.sha256(run_id.encode()).digest()[0] < 256 * HOLDOUT_SHARE
 
@@ -40,9 +76,14 @@ def train(session: Session, min_steps: int = MIN_STEPS) -> dict:
     graph = load_graph()
     train_set: list[om.Trajectory] = []
     holdout_set: list[om.Trajectory] = []
-    nights = session.scalars(select(Night).where(*HUMAN_NIGHTS)).all()
-    for night in nights:
-        (holdout_set if is_holdout(night.run_id) else train_set).extend(trajectories_of(night.payload))
+    rows = session.execute(select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*HUMAN_NIGHTS)).all()
+    nights = [n for n, _ in rows]
+    for night, gz in rows:
+        if night.schema == 2:
+            trajs = trajectories_v2(lg.decompress(gz), graph) if gz is not None and night.map_id in GRAPH_MAPS else []
+        else:
+            trajs = trajectories_of(night.payload)
+        (holdout_set if is_holdout(night.run_id) else train_set).extend(trajs)
 
     count = session.scalar(select(func.count()).select_from(ModelVersion)) or 0
     version = f"v{count + 1}-{datetime.now(timezone.utc):%Y%m%d-%H%M}"

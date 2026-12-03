@@ -61,8 +61,8 @@ def validate_v2(log) -> dict:
     return log
 
 
-def truth_mass(log: dict) -> float | None:
-    """Mean over hunter rows with a belief of the probability mass the belief's top nodes put on
+def truth_mass_rows(log: dict) -> list[tuple[float, float]]:
+    """(t, mass) per hunter row with a belief: the probability mass the belief's top nodes put on
     nodes where a living player is (player row with the nearest t <= hunter t + 0.05 per slot)."""
     by_slot: dict[str, list[dict]] = {}
     for p in log.get("players") or []:
@@ -71,7 +71,7 @@ def truth_mass(log: dict) -> float | None:
     for rows in by_slot.values():
         rows.sort(key=lambda r: r["t"])
         series.append((rows, [r["t"] for r in rows]))
-    masses = []
+    out = []
     for h in log.get("hunter") or []:
         belief = h.get("belief")
         if not belief:
@@ -82,7 +82,13 @@ def truth_mass(log: dict) -> float | None:
             i = bisect_right(ts, limit) - 1
             if i >= 0 and rows[i].get("state") != "down":
                 alive.add(rows[i]["node"])
-        masses.append(sum(p for node, p in belief.get("top") or [] if node in alive))
+        out.append((h["t"], sum(p for node, p in belief.get("top") or [] if node in alive)))
+    return out
+
+
+def truth_mass(log: dict) -> float | None:
+    """Mean of truth_mass_rows over the night."""
+    masses = [m for _, m in truth_mass_rows(log)]
     return sum(masses) / len(masses) if masses else None
 
 

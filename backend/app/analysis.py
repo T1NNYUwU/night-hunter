@@ -229,6 +229,37 @@ def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) ->
     return [r for r in rows if (r["experiment"], r["commit"]) == pick], available
 
 
+TM_BIN_S = 15
+TM_MAX_LOGS = 400  # ponytail: decompresses up to this many logs per report; cache per commit if it gets slow
+
+
+def _truth_mass_over_time(session, sim_commit: str | None) -> dict:
+    """Mean truth mass per TM_BIN_S-second bin of the night: sim logs of the selected commit by map and
+    brain (condition), human nights by condition. [[bin start s, mean, rows], ...]."""
+    from sqlalchemy import select
+
+    from . import logs as lg
+    from .db import Night, NightLog
+
+    acc = {"sim": defaultdict(lambda: defaultdict(lambda: defaultdict(list))), "human": defaultdict(lambda: defaultdict(list))}
+    q = (select(Night.source, Night.map_id, Night.condition, Night.git_commit, NightLog.gz)
+         .join(NightLog, NightLog.night_id == Night.id).where(Night.schema == 2, Night.outcome != "aborted")
+         .order_by(Night.id.desc()).limit(TM_MAX_LOGS))
+    for source, map_id, cond, commit, gz in session.execute(q).all():
+        if source == "sim" and (sim_commit is None or commit != sim_commit):
+            continue
+        bins = acc["sim"][map_id or "?"][cond] if source == "sim" else acc["human"][cond]
+        for t, m in lg.truth_mass_rows(lg.decompress(gz)):
+            bins[int(t // TM_BIN_S) * TM_BIN_S].append(m)
+
+    def series(bins):
+        return [[b, sum(v) / len(v), len(v)] for b, v in sorted(bins.items())]
+
+    return {"bin_s": TM_BIN_S,
+            "sim": {m: {c: series(b) for c, b in sorted(cs.items())} for m, cs in sorted(acc["sim"].items())},
+            "human": {c: series(b) for c, b in sorted(acc["human"].items())}}
+
+
 def _wilson_pair(k: int, n: int) -> list[float]:
     lo, hi = st.wilson(k, n)
     return [lo, hi]
@@ -330,6 +361,7 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
     }
 
     tm, tm_map = defaultdict(list), defaultdict(lambda: defaultdict(list))
+    over_time = _truth_mass_over_time(session, sim[0]["commit"] if sim else None)
     for r in sim:
         if r["mean_truth_mass"] is not None:
             tm[r["brain"]].append(r["mean_truth_mass"])
@@ -341,6 +373,7 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
         "sim_to_real": sim_to_real(sim, human),
         "survival": survival,
         "truth_mass": {b: sum(v) / len(v) for b, v in sorted(tm.items())},
+        "truth_mass_over_time": over_time,
         "truth_mass_by_map": {m: {b: sum(v) / len(v) for b, v in sorted(bs.items())} for m, bs in sorted(tm_map.items())},
         "meta": {"sim_rows": len(sim), "human_nights": len(human), "sim_selected": sim_key,
                  "sim_available": available, "sim_duplicate_seeds_dropped": dropped,
