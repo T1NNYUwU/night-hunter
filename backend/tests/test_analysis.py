@@ -220,3 +220,13 @@ def test_truth_mass_split_per_map(client):
     body = client.get("/v1/report").json()
     assert body["truth_mass_by_map"] == {"m1": {"pomcp": 0.2}, "m2": {"pomcp": 0.4}}
     assert body["truth_mass"]["pomcp"] == pytest.approx(0.3)
+
+
+def test_report_is_cached_until_new_data(client):
+    post = lambda rows: client.post("/v1/sim", json={"rows": rows}, headers={"X-Api-Key": "a"})
+    assert post([_sim("rule", 1, 0, None)]).status_code == 200
+    first = client.get("/v1/report").json()
+    assert client.get("/v1/report").json()["meta"]["generated_at"] == first["meta"]["generated_at"]  # cached
+    assert post([_sim("rule", 2, 1, 10.0)]).status_code == 200
+    again = client.get("/v1/report").json()
+    assert again["meta"]["sim_rows"] == 2 and again["meta"]["generated_at"] != first["meta"]["generated_at"]

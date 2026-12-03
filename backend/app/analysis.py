@@ -244,6 +244,8 @@ def _truth_mass_over_time(session, sim_commit: str | None) -> dict:
     acc = {"sim": defaultdict(lambda: defaultdict(lambda: defaultdict(list))), "human": defaultdict(lambda: defaultdict(list))}
     q = (select(Night.source, Night.map_id, Night.condition, Night.git_commit, NightLog.gz)
          .join(NightLog, NightLog.night_id == Night.id).where(Night.schema == 2, Night.outcome != "aborted")
+         # only the logs used below: human nights and the selected sim commit (skip other commits in SQL)
+         .where((Night.source != "sim") | (Night.git_commit == sim_commit))
          .order_by(Night.id.desc()).limit(TM_MAX_LOGS))
     for source, map_id, cond, commit, gz in session.execute(q).all():
         if source == "sim" and (sim_commit is None or commit != sim_commit):

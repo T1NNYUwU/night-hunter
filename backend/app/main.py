@@ -18,7 +18,9 @@ import hmac
 import json
 import io
 import os
+import threading
 from collections import defaultdict
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,7 +28,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import analysis as an
@@ -68,7 +70,36 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     max_body = int(os.environ.get("MAX_BODY_BYTES", 2_000_000))
     Session = make_sessionmaker(database_url)
 
-    app = FastAPI(title="Night Hunter backend", version="1.0")
+    # The report reads every sim row and up to 400 compressed logs (~12 s on Render + Neon), but the data
+    # only changes when nights arrive: cache it per data version (row counts and newest ids, one cheap query).
+    reports: dict = {}
+    report_lock = threading.Lock()  # ponytail: one build at a time; pages ask for the same report together
+
+    def cached_report(session, experiment: str | None, commit: str | None) -> dict:
+        version = (*session.execute(select(func.count(SimResult.id), func.max(SimResult.id))).one(),
+                   *session.execute(select(func.count(Night.id), func.max(Night.id))).one())
+        key = (experiment, commit, version)
+        with report_lock:
+            if key not in reports:
+                if len(reports) > 16:
+                    reports.clear()
+                reports[key] = an.build_report(session, experiment, commit)
+            return reports[key]
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        # A free Render server sleeps when idle: start building the overview's report as soon as it wakes.
+        def warm():
+            try:
+                with Session() as session:
+                    cached_report(session, None, None)
+            except Exception:  # a cold cache is only slower, never wrong
+                pass
+
+        threading.Thread(target=warm, daemon=True).start()
+        yield
+
+    app = FastAPI(title="Night Hunter backend", version="1.0", lifespan=lifespan)
     app.state.Session = Session
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -222,13 +253,13 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
     @app.get("/v1/report")
     def get_report(experiment: str | None = None, commit: str | None = None, session=Depends(get_session)):
-        return an.build_report(session, experiment, commit)
+        return cached_report(session, experiment, commit)
 
     @app.get("/v1/report/figures/{name}.png")
     def report_figure(name: str, experiment: str | None = None, commit: str | None = None, session=Depends(get_session)):
         if name not in an.FIGURES:
             raise HTTPException(status_code=404, detail="not found")
-        return Response(an.render_figure(name, an.build_report(session, experiment, commit)), media_type="image/png")
+        return Response(an.render_figure(name, cached_report(session, experiment, commit)), media_type="image/png")
 
     @app.get("/v1/runs")
     def list_runs(
