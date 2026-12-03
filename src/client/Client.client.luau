@@ -23,6 +23,7 @@ local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
 local HideView = require(script.Parent:WaitForChild("HideView"))
 local Consent = require(script.Parent:WaitForChild("Consent"))
+local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
 local SurveyCode = require(script.Parent:WaitForChild("SurveyCode"))
 local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
@@ -66,15 +67,11 @@ end, true, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
 
 ContextActionService:SetTitle("NightHunterSprint", "RUN")
 ContextActionService:SetTitle("NightHunterCrouch", "SNEAK")
-ContextActionService:SetPosition("NightHunterSprint", UDim2.new(1, -170, 1, -170))
-ContextActionService:SetPosition("NightHunterCrouch", UDim2.new(1, -95, 1, -230))
+TouchLayout.place("NightHunterSprint", 2, 0)
+TouchLayout.place("NightHunterCrouch", 3, 0)
 
 -- Items: one key each, used at night. The server checks the phase, the count and a cooldown.
-local ITEM_BUTTON_POS = {
-	decoy = UDim2.new(1, -95, 1, -305),
-	battery = UDim2.new(1, -170, 1, -305),
-	adrenaline = UDim2.new(1, -245, 1, -305),
-}
+local ITEM_BUTTON_SLOT = { decoy = { 0, 2 }, battery = { 1, 2 }, adrenaline = { 2, 2 } }
 for _, id in Items.order do
 	local actionName = "NightHunterItem_" .. id
 	ContextActionService:BindAction(actionName, function(_, inputState)
@@ -83,7 +80,7 @@ for _, id in Items.order do
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.KeyCode[Items.list[id].key])
-	ContextActionService:SetPosition(actionName, ITEM_BUTTON_POS[id])
+	TouchLayout.place(actionName, ITEM_BUTTON_SLOT[id][1], ITEM_BUTTON_SLOT[id][2])
 end
 
 if RunService:IsStudio() then
@@ -127,7 +124,7 @@ ContextActionService:BindAction("NightHunterShop", function(_, inputState)
 	return Enum.ContextActionResult.Sink
 end, true, Enum.KeyCode.V, Enum.KeyCode.ButtonSelect)
 ContextActionService:SetTitle("NightHunterShop", "SHOP")
-ContextActionService:SetPosition("NightHunterShop", UDim2.new(1, -95, 1, -380))
+TouchLayout.place("NightHunterShop", 0, 3)
 
 local function label(props)
 	local l = Instance.new("TextLabel")

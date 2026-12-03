@@ -13,6 +13,8 @@ local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
+
 local HideView = {}
 
 local LOOK = { -- yaw / pitch limits (radians) per kind
@@ -161,8 +163,8 @@ function HideView.mount(gui: ScreenGui, player: Player, remotes: Folder)
 			end, true, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
 			ContextActionService:SetTitle("NightHunterUnhide", "LEAVE")
 			ContextActionService:SetTitle("NightHunterBreath", "BREATH")
-			ContextActionService:SetPosition("NightHunterUnhide", UDim2.new(1, -95, 1, -170))
-			ContextActionService:SetPosition("NightHunterBreath", UDim2.new(1, -170, 1, -95))
+			TouchLayout.place("NightHunterUnhide", 2, 1)
+			TouchLayout.place("NightHunterBreath", 3, 1)
 		else
 			ContextActionService:UnbindAction("NightHunterUnhide")
 			ContextActionService:UnbindAction("NightHunterBreath")
