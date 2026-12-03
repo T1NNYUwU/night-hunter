@@ -1,18 +1,35 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>ภาพรวม - 7 Nights Hunter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Taviraj:wght@500;600&family=Sarabun:wght@400;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Taviraj:wght@500;600&family=Sarabun:wght@400;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
-<h1>ปีศาจตาบอดที่ล่าด้วยเสียง</h1>
-<p class="lede">ปีศาจในเกมมองไม่เห็น มันได้ยินแค่เสียงแล้วเดาว่าผู้เล่นอยู่ห้องไหน เราลองสมองให้มัน 4 แบบ แล้ววัดว่าแต่ละแบบเดาเก่งแค่ไหน</p>
-<div id="msg"></div>
+
+<header class="hero">
+  <figure class="polaroid snap p1"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p2"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p3"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p4"><canvas></canvas><figcaption></figcaption></figure>
+  <div class="tilt">
+    <p class="kicker">7 Nights Hunter<br>เกม co-op สยองขวัญบน Roblox</p>
+    <h1 aria-label="It cannot see you. It can hear you."><span>It cannot see you</span><span>It can hear you</span></h1>
+    <p class="lede">ปีศาจในเกมมองไม่เห็น มันได้ยินแค่เสียงแล้วเดาว่าผู้เล่นอยู่ห้องไหน เราลองสมองให้มัน 4 แบบ แล้ววัดว่าแต่ละแบบเดาเก่งแค่ไหน</p>
+    <a class="cta" href="#results">ดูผลการทดลอง</a>
+  </div>
+</header>
+
+<a class="film" id="film" href="/static/runs.html" aria-label="คืนจริงหนึ่งคืน ตัดเป็นภาพทีละช่วง กดเพื่อดูย้อนหลังแบบเต็ม"></a>
+
+<div id="msg" style="margin-top:56px"></div>
 <div class="stats" id="stats"></div>
 
+<h2 id="results">ผลการทดลอง</h2>
 <div class="grid-main">
   <section class="opening">
-    <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas>
-      <div class="hud"><span id="hud-l"></span><span id="hud-r"></span></div></div>
+    <figure class="polaroid big">
+      <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
+      <figcaption><span id="hud-l">ผังบ้านจากคืนจริง</span><span id="hud-r"></span></figcaption>
+    </figure>
     <div class="legend"><span><i style="background:var(--hunter)"></i>ปีศาจ และห้องที่มันคิดว่ามีคน (ยิ่งแดงยิ่งมั่นใจ)</span><span><i style="background:var(--c1)"></i>ผู้เล่น</span><a id="open-replay" href="/static/runs.html">ดูคืนนี้แบบเต็ม</a></div>
   </section>
   <section class="opening">
@@ -60,7 +77,7 @@ function slotBox() {
     return `<button class="slot${b === pick ? " on" : ""}" data-b="${esc(b)}" aria-pressed="${b === pick}">
       <span class="name"><i style="background:${c}"></i>${esc(label(BRAIN, b))}</span>
       <span class="gap">${g == null ? "-" : pct(g, 0)}</span>
-      <span class="bar"><i style="width:${Math.max(0, Math.min(100, (g || 0) * 100))}%;background:${c}"></i></span></button>`;
+      <span class="bar"><i style="width:${Math.max(0, Math.min(100, (g || 0) * 100))}%"></i></span></button>`;
   }).join("");
   const rows = Object.keys(cells).map((mp) => {
     const e = cells[mp][pick];
@@ -71,11 +88,42 @@ function slotBox() {
   document.querySelectorAll("#maps button").forEach((b) => b.classList.toggle("on", b.dataset.m === map));
 }
 
-// ---- map screen: one real night, replayed on loop ----------------------------------
-const C = { room: "#140d0c", wall: "#3a2a27", hunter: cssVar("--hunter"), text: cssVar("--text"), text2: cssVar("--text-2"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
+// ---- one real night: live map, pinned snapshots, film strip -----------------------
+const C = { room: "#1f1110", wall: "#44302c", hunter: cssVar("--hunter"), text: cssVar("--text"), text2: cssVar("--text-2"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
+const FL = { "-1": "ใต้ดิน", "0": "ชั้นล่าง", "1": "ชั้นบน" };
 let log, graph, rooms = [], nodeById = {}, roomById = {}, slotRows = [], bounds, dur = 1, T = 0;
-const cv = $("#map"), ctx = cv.getContext("2d");
 function lastAt(rows, t) { let lo = 0, hi = rows.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].t <= t) { r = rows[m]; lo = m + 1; } else hi = m - 1; } return r; }
+
+// draws the hunter's floor at time t into cv (sized to its box); returns that floor
+function render(cv, t) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1, ctx = cv.getContext("2d");
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const h = lastAt(log.hunter, t) || log.hunter[0], hn = h && nodeById[h.node], level = hn ? roomById[hn.room].level : 0;
+  const bw = bounds.x2 - bounds.x1, bh = bounds.z2 - bounds.z1, s = Math.min(W / bw, H / bh);
+  const ox = (W - bw * s) / 2, oz = (H - bh * s) / 2, X = (x) => ox + (x - bounds.x1) * s, Y = (z) => oz + (z - bounds.z1) * s;
+  const roomP = {}; ((h && h.belief && h.belief.top) || []).forEach(([n, p]) => { const g = nodeById[n]; if (g) roomP[g.room] = (roomP[g.room] || 0) + p; });
+  ctx.font = `${W > 600 ? 13 : 11}px Sarabun, sans-serif`; ctx.textBaseline = "top";
+  rooms.filter((r) => r.level === level).forEach((r) => {
+    const x = X(r.x1), y = Y(r.z1), w = (r.x2 - r.x1) * s, hh = (r.z2 - r.z1) * s, p = roomP[r.id] || 0;
+    ctx.fillStyle = C.room; ctx.fillRect(x, y, w, hh);
+    if (p > 0) { ctx.fillStyle = `rgba(145,71,58,${0.18 + 0.62 * Math.sqrt(Math.min(1, p))})`; ctx.fillRect(x, y, w, hh); }
+    ctx.strokeStyle = C.wall; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, hh - 1);
+    if (W > 400 && w > 54 && hh > 22) { ctx.fillStyle = p > 0.3 ? C.text : C.text2; ctx.fillText(r.name, x + 5, y + 4); }
+  });
+  slotRows.forEach((rows, i) => {
+    const r = lastAt(rows, t); if (!r || t - r.t > 0.5 || r.floor !== level) return;
+    ctx.beginPath(); ctx.arc(X(r.x), Y(r.z), W > 400 ? 6 : 4, 0, 7);
+    if (/hid/i.test(String(r.state))) { ctx.setLineDash([3, 3]); ctx.strokeStyle = C.players[i % 4]; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
+    else { ctx.fillStyle = C.players[i % 4]; ctx.fill(); }
+  });
+  if (hn) {
+    const x = X(hn.x), y = Y(hn.z), k = W > 400 ? 1 : 0.6;
+    [[17, 0.25], [11, 0.55]].forEach(([r, a]) => { ctx.beginPath(); ctx.arc(x, y, r * k, 0, 7); ctx.strokeStyle = `rgba(208,73,59,${a})`; ctx.lineWidth = 2; ctx.stroke(); });
+    ctx.beginPath(); ctx.arc(x, y, 6 * k, 0, 7); ctx.fillStyle = C.hunter; ctx.fill();
+  }
+  return level;
+}
 
 async function loadNight(human) {
   const nights = human.filter((r) => r.schema === 2).sort((a, b) => b.duration - a.duration);
@@ -87,51 +135,37 @@ async function loadNight(human) {
       log = l; log.id = r.id; break;
     } catch (e) { /* try the next night */ }
   }
-  if (!log) { $("#screen").insertAdjacentHTML("beforeend", '<div class="hud" style="top:16px;bottom:auto">ยังไม่มีคืนที่คนเล่นจริงบนคฤหาสน์ 25 ห้องที่มีบันทึกละเอียด</div>'); return; }
+  if (!log) {
+    document.querySelectorAll(".snap,#film").forEach((e) => (e.hidden = true));
+    $("#screen").insertAdjacentHTML("beforeend", '<div class="hud" style="top:16px;bottom:auto">ยังไม่มีคืนที่คนเล่นจริงบนคฤหาสน์ 25 ห้องที่มีบันทึกละเอียด</div>');
+    return;
+  }
   rooms = graph.rooms; rooms.forEach((r) => (roomById[r.id] = r)); graph.nodes.forEach((n) => (nodeById[n.id] = n));
   bounds = { x1: Math.min(...rooms.map((r) => r.x1)) - 2, x2: Math.max(...rooms.map((r) => r.x2)) + 2, z1: Math.min(...rooms.map((r) => r.z1)) - 2, z2: Math.max(...rooms.map((r) => r.z2)) + 2 };
   log.hunter.sort((a, b) => a.t - b.t);
   const by = {}; (log.players || []).forEach((p) => (by[p.slot] ||= []).push(p));
   slotRows = Object.keys(by).sort().map((k) => by[k].sort((a, b) => a.t - b.t));
   dur = Math.max((log.outcome && log.outcome.duration) || 0, ...log.hunter.map((h) => h.t)) || 1;
-  $("#open-replay").href = `/static/replay.html?id=${log.id}`;
-  $("#hud-l").innerHTML = `คืนที่ <b>${esc(log.run.night)}</b> ของผู้เล่นจริง, สมอง <b>${esc(label(BRAIN, log.run.condition))}</b>`;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { T = dur / 2; draw(); return; }
-  let last = performance.now();
-  const tick = (now) => { T = (T + ((now - last) / 1000) * 6) % dur; last = now; draw(); requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
-  window.addEventListener("resize", draw);
-}
+  const href = `/static/replay.html?id=${log.id}`;
+  $("#open-replay").href = href; $("#film").href = href;
+  $("#hud-l").textContent = `คืนที่ ${log.run.night} ของผู้เล่นจริง, สมอง ${label(BRAIN, log.run.condition)}`;
 
-function draw() {
-  const box = $("#screen"), W = box.clientWidth, H = box.clientHeight, dpr = window.devicePixelRatio || 1;
-  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-  const h = lastAt(log.hunter, T) || log.hunter[0], hn = h && nodeById[h.node], level = hn ? roomById[hn.room].level : 0;
-  const bw = bounds.x2 - bounds.x1, bh = bounds.z2 - bounds.z1, s = Math.min(W / bw, (H - 40) / bh);
-  const ox = (W - bw * s) / 2, oz = (H - 40 - bh * s) / 2 + 4, X = (x) => ox + (x - bounds.x1) * s, Y = (z) => oz + (z - bounds.z1) * s;
-  const roomP = {}; ((h && h.belief && h.belief.top) || []).forEach(([n, p]) => { const g = nodeById[n]; if (g) roomP[g.room] = (roomP[g.room] || 0) + p; });
-  ctx.font = `${W > 600 ? 13 : 11}px Sarabun, sans-serif`; ctx.textBaseline = "top";
-  rooms.filter((r) => r.level === level).forEach((r) => {
-    const x = X(r.x1), y = Y(r.z1), w = (r.x2 - r.x1) * s, hh = (r.z2 - r.z1) * s, p = roomP[r.id] || 0;
-    ctx.fillStyle = C.room; ctx.fillRect(x, y, w, hh);
-    if (p > 0) { ctx.fillStyle = `rgba(208,73,59,${0.12 + 0.78 * Math.sqrt(Math.min(1, p))})`; ctx.fillRect(x, y, w, hh); }
-    ctx.strokeStyle = C.wall; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, hh - 1);
-    if (w > 54 && hh > 22) { ctx.fillStyle = p > 0.3 ? C.text : C.text2; ctx.fillText(r.name, x + 5, y + 4); }
-  });
-  slotRows.forEach((rows, i) => {
-    const r = lastAt(rows, T); if (!r || T - r.t > 0.5 || r.floor !== level) return;
-    ctx.beginPath(); ctx.arc(X(r.x), Y(r.z), 6, 0, 7);
-    if (/hid/i.test(String(r.state))) { ctx.setLineDash([3, 3]); ctx.strokeStyle = C.players[i % 4]; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
-    else { ctx.fillStyle = C.players[i % 4]; ctx.fill(); }
-  });
-  if (hn) {
-    const x = X(hn.x), y = Y(hn.z);
-    [[17, 0.25], [11, 0.55]].forEach(([r, a]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = `rgba(208,73,59,${a})`; ctx.lineWidth = 2; ctx.stroke(); });
-    ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fillStyle = C.hunter; ctx.fill();
-  }
-  const FL = { "-1": "ใต้ดิน", "0": "ชั้นล่าง", "1": "ชั้นบน" };
-  $("#hud-r").innerHTML = `${FL[level] ?? "ชั้น " + level} <b>${T.toFixed(0)}</b> / ${dur.toFixed(0)} วิ`;
+  // still frames: pinned polaroids and the film strip, both cut from this night
+  const still = () => {
+    document.querySelectorAll(".snap").forEach((f, i) => {
+      const t = dur * [0.12, 0.38, 0.64, 0.9][i], lv = render(f.querySelector("canvas"), t);
+      f.querySelector("figcaption").textContent = `วินาทีที่ ${t.toFixed(0)}, ${FL[lv] ?? "ชั้น " + lv}`;
+    });
+    if (!$("#film canvas")) $("#film").innerHTML = Array.from({ length: 14 }, () => "<canvas></canvas>").join("");
+    document.querySelectorAll("#film canvas").forEach((c, i, all) => render(c, (dur * (i + 0.5)) / all.length));
+  };
+  still();
+  const live = () => { const lv = render($("#map"), T); $("#hud-r").textContent = `${FL[lv] ?? "ชั้น " + lv}, ${T.toFixed(0)} / ${dur.toFixed(0)} วิ`; };
+  window.addEventListener("resize", () => { still(); live(); });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { T = dur / 2; live(); return; }
+  let last = performance.now();
+  const tick = (now) => { T = (T + ((now - last) / 1000) * 6) % dur; last = now; live(); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
 }
 
 (async () => {
