@@ -10,6 +10,7 @@ async function getJSON(url) {
   let body = null;
   try { body = await r.json(); } catch (e) { /* not json */ }
   if (!r.ok) { const e = new Error((body && body.detail) || r.statusText); e.status = r.status; throw e; }
+  $("#loading")?.remove();
   return body;
 }
 
@@ -17,6 +18,7 @@ function nav(active) {
   const links = [["/", "ภาพรวม"], ["/static/runs.html", "รอบที่เล่น"], ["/static/compare.html", "เปรียบเทียบ"], ["/static/report.html", "รายงาน"]];
   $("#nav").innerHTML = '<a class="brand" href="/">7 Nights <span>Hunter</span></a>' +
     links.map(([h, t]) => `<a class="tab${t === active ? " on" : ""}" href="${h}"${t === active ? ' aria-current="page"' : ""}>${t}</a>`).join("");
+  $("#msg")?.insertAdjacentHTML("beforeend", '<div class="notice" id="loading" role="status">กำลังโหลดข้อมูล ถ้าเซิร์ฟเวอร์เพิ่งตื่นอาจใช้เวลาราว 30 วินาที</div>');
 }
 
 function showError(el, msg) { el.innerHTML = `<div class="notice err">${esc(msg)}</div>`; }

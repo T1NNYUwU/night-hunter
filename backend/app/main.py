@@ -89,7 +89,11 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > max_body:
             return JSONResponse({"detail": "body too large"}, status_code=413)
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            # pages and their css/js change together on deploy; revalidate (ETag) instead of using a stale cached copy
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     @app.get("/healthz")
     def healthz():

@@ -145,3 +145,5 @@ def test_stats_and_dashboard(client):
     assert "pomcp vs rule" in s["winRateTests"]
     page = client.get("/")
     assert page.status_code == 200 and "7 Nights Hunter" in page.text
+    assert page.headers["cache-control"] == "no-cache"
+    assert client.get("/static/app.css").headers["cache-control"] == "no-cache"
