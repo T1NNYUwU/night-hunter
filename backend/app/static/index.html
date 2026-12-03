@@ -1,45 +1,39 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>ภาพรวม - 7 Nights Hunter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Taviraj:wght@500;600&family=Sarabun:wght@400;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Sarabun:wght@400;500;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 
 <header class="hero">
-  <figure class="polaroid snap p1"><canvas></canvas><figcaption></figcaption></figure>
-  <figure class="polaroid snap p2"><canvas></canvas><figcaption></figcaption></figure>
-  <figure class="polaroid snap p3"><canvas></canvas><figcaption></figcaption></figure>
-  <figure class="polaroid snap p4"><canvas></canvas><figcaption></figcaption></figure>
-  <div class="tilt">
-    <p class="kicker">7 Nights Hunter<br>เกม co-op สยองขวัญบน Roblox</p>
+  <div class="intro">
+    <p class="kicker">7 Nights Hunter, เกมสยองขวัญเล่นด้วยกัน 1 ถึง 4 คนบน Roblox</p>
     <h1 aria-label="It cannot see you. It can hear you."><span>It cannot see you</span><span>It can hear you</span></h1>
     <p class="lede">ปีศาจในเกมมองไม่เห็น มันได้ยินแค่เสียงแล้วเดาว่าผู้เล่นอยู่ห้องไหน เราลองสมองให้มัน 4 แบบ แล้ววัดว่าแต่ละแบบเดาเก่งแค่ไหน</p>
-    <a class="cta" href="#results">ดูผลการทดลอง</a>
+    <p class="actions"><a class="cta" href="#results">ดูผลการทดลอง</a><a id="open-replay" href="/static/runs.html">ดูคืนนี้แบบเต็ม</a></p>
   </div>
+  <figure class="stage">
+    <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
+    <figcaption><span id="hud-l">ผังบ้านจากคืนที่คนเล่นจริง</span><span id="hud-r"></span></figcaption>
+    <div class="legend"><span><i style="background:var(--hunter)"></i>ปีศาจ</span><span><i style="background:#91473a"></i>ห้องที่มันคิดว่ามีคน</span><span><i style="background:var(--c1)"></i>ผู้เล่น</span></div>
+  </figure>
 </header>
 
-<a class="film" id="film" href="/static/runs.html" aria-label="คืนจริงหนึ่งคืน ตัดเป็นภาพทีละช่วง กดเพื่อดูย้อนหลังแบบเต็ม"></a>
+<a class="film" id="film" href="/static/runs.html" aria-label="คืนเดียวกัน ตัดภาพทุกครั้งที่ปีศาจย้ายห้อง กดเพื่อดูย้อนหลังแบบเต็ม"></a>
 
 <div id="msg" style="margin-top:56px"></div>
 <div class="stats" id="stats"></div>
 
 <h2 id="results">ผลการทดลอง</h2>
 <div class="grid-main">
-  <section class="opening">
-    <figure class="polaroid big">
-      <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
-      <figcaption><span id="hud-l">ผังบ้านจากคืนจริง</span><span id="hud-r"></span></figcaption>
-    </figure>
-    <div class="legend"><span><i style="background:var(--hunter)"></i>ปีศาจ และห้องที่มันคิดว่ามีคน (ยิ่งแดงยิ่งมั่นใจ)</span><span><i style="background:var(--c1)"></i>ผู้เล่น</span><a id="open-replay" href="/static/runs.html">ดูคืนนี้แบบเต็ม</a></div>
-  </section>
-  <section class="opening">
+  <section>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
       <h2 class="sub" style="margin:0">ระยะที่ปิดได้ จากสุ่มถึงรู้ตำแหน่ง</h2>
       <div class="seg" id="maps" role="group" aria-label="แผนที่"></div>
     </div>
     <div class="slots" id="slots"></div>
-    <div class="file" id="file" aria-live="polite"></div>
   </section>
+  <div class="file" id="file" aria-live="polite" style="margin-top:0"></div>
 </div>
 
 <div class="grid2" style="margin-top:56px">
@@ -72,12 +66,13 @@ let cells = {}, map = null, pick = "pomcp+model";
 
 function slotBox() {
   const m = cells[map] || {};
-  $("#slots").innerHTML = SLOTS.map((b) => {
+  const order = [...SLOTS].sort((a, b) => ((m[b] && m[b].gap) ?? -1) - ((m[a] && m[a].gap) ?? -1));
+  $("#slots").innerHTML = order.map((b) => {
     const g = m[b] && m[b].gap, c = BRAIN_COLOR[b];
     return `<button class="slot${b === pick ? " on" : ""}" data-b="${esc(b)}" aria-pressed="${b === pick}">
       <span class="name"><i style="background:${c}"></i>${esc(label(BRAIN, b))}</span>
-      <span class="gap">${g == null ? "-" : pct(g, 0)}</span>
-      <span class="bar"><i style="width:${Math.max(0, Math.min(100, (g || 0) * 100))}%"></i></span></button>`;
+      <span class="bar"><i style="width:${Math.max(0, Math.min(100, (g || 0) * 100))}%"></i></span>
+      <span class="gap">${g == null ? "-" : pct(g, 0)}</span></button>`;
   }).join("");
   const rows = Object.keys(cells).map((mp) => {
     const e = cells[mp][pick];
@@ -88,7 +83,7 @@ function slotBox() {
   document.querySelectorAll("#maps button").forEach((b) => b.classList.toggle("on", b.dataset.m === map));
 }
 
-// ---- one real night: live map, pinned snapshots, film strip -----------------------
+// ---- one real night: live map in the hero, film strip below -----------------------
 const C = { room: "#1f1110", wall: "#44302c", hunter: cssVar("--hunter"), text: cssVar("--text"), text2: cssVar("--text-2"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
 const FL = { "-1": "ใต้ดิน", "0": "ชั้นล่าง", "1": "ชั้นบน" };
 let log, graph, rooms = [], nodeById = {}, roomById = {}, slotRows = [], bounds, dur = 1, T = 0;
@@ -136,7 +131,7 @@ async function loadNight(human) {
     } catch (e) { /* try the next night */ }
   }
   if (!log) {
-    document.querySelectorAll(".snap,#film").forEach((e) => (e.hidden = true));
+    $("#film").hidden = true;
     $("#screen").insertAdjacentHTML("beforeend", '<div class="hud" style="top:16px;bottom:auto">ยังไม่มีคืนที่คนเล่นจริงบนคฤหาสน์ 25 ห้องที่มีบันทึกละเอียด</div>');
     return;
   }
@@ -150,14 +145,16 @@ async function loadNight(human) {
   $("#open-replay").href = href; $("#film").href = href;
   $("#hud-l").textContent = `คืนที่ ${log.run.night} ของผู้เล่นจริง, สมอง ${label(BRAIN, log.run.condition)}`;
 
-  // still frames: pinned polaroids and the film strip, both cut from this night
+  // film strip: still frames cut from this night
   const still = () => {
-    document.querySelectorAll(".snap").forEach((f, i) => {
-      const t = dur * [0.12, 0.38, 0.64, 0.9][i], lv = render(f.querySelector("canvas"), t);
-      f.querySelector("figcaption").textContent = `วินาทีที่ ${t.toFixed(0)}, ${FL[lv] ?? "ชั้น " + lv}`;
-    });
-    if (!$("#film canvas")) $("#film").innerHTML = Array.from({ length: 14 }, () => "<canvas></canvas>").join("");
-    document.querySelectorAll("#film canvas").forEach((c, i, all) => render(c, (dur * (i + 0.5)) / all.length));
+    // one frame each time the hunter moves to another room, so no two frames say the same thing
+    if (!$("#film figure")) {
+      const cuts = []; let prev = null;
+      log.hunter.forEach((h) => { const n = nodeById[h.node], room = n && n.room; if (room != null && room !== prev) { cuts.push(h.t); prev = room; } });
+      const step = Math.max(1, Math.ceil(cuts.length / 12));
+      $("#film").innerHTML = cuts.filter((_, i) => i % step === 0).map((t) => `<figure data-t="${t}"><canvas></canvas><figcaption>${t.toFixed(0)} วิ</figcaption></figure>`).join("");
+    }
+    document.querySelectorAll("#film figure").forEach((f) => render(f.querySelector("canvas"), Number(f.dataset.t)));
   };
   still();
   const live = () => { const lv = render($("#map"), T); $("#hud-r").textContent = `${FL[lv] ?? "ชั้น " + lv}, ${T.toFixed(0)} / ${dur.toFixed(0)} วิ`; };

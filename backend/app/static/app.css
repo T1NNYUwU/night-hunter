@@ -1,8 +1,8 @@
 /* 7 Nights Hunter research pages: a survival-horror collage over a pause menu.
-   Maroon-black ground, bone paper, salmon film, brass pins; huge tilted Anton for the one hero line.
-   Polaroids and film frames hold real map snapshots from a logged night, never stock or invented imagery.
+   Maroon-black ground, bone type, salmon film; huge Anton for the one hero line.
+   The hero map and the film frames are real snapshots from a logged night, never stock or invented imagery.
    Blood red is the hunter. Selection is a set of bone corner brackets.
-   Taviraj for Thai headings, Sarabun for reading, Courier Prime for typed text, Anton for big Latin and figures.
+   Three families: Sarabun for all Thai, Courier Prime for typed captions, Anton for big Latin and figures.
    --c1..--c6 = brains in fixed order, validated on --surface for colour-blind separation. */
 :root{
   color-scheme:dark;
@@ -13,10 +13,10 @@
   --c1:#4f86c6;--c2:#c8642f;--c3:#2f9c80;--c4:#b88a2c;--c5:#b5679f;--c6:#7f8f2a;
   --good:#7fae6a;--salmon:#d08a78;
   --a:var(--c1);--b:var(--c2);
-  --menu:"Taviraj","Sarabun",Georgia,serif;
+  --menu:"Sarabun",system-ui,sans-serif;
   --body:"Sarabun",system-ui,sans-serif;
   --type:"Courier Prime","Sarabun","Courier New",monospace;
-  --display:"Anton","Taviraj",Impact,sans-serif;
+  --display:"Anton","Sarabun",Impact,sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);
   --gutter:max(40px,calc((100vw - 1280px) / 2));
   /* the menu cursor: four bone corner brackets */
@@ -134,15 +134,16 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .stats b{font:400 30px/1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--bone)}
 
 /* the slot box */
-.slots{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.slot{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:136px;padding:16px 16px 14px;text-align:left;height:auto;
+/* a ranked list, best first: name, a thin bar, the figure */
+.slots{display:grid;gap:8px}
+.slot{position:relative;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 72px;align-items:center;gap:20px;min-height:64px;padding:8px 16px;text-align:left;height:auto;
   background:var(--slot);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer;transition:background-color .2s var(--ease),border-color .2s var(--ease)}
 .slot:hover{border-color:var(--line-2);background:var(--raised)}
 .slot.on{background:var(--raised);border-color:transparent}
-.slot.on::before{content:"";position:absolute;inset:-6px;background:var(--brackets);background-repeat:no-repeat}
+.slot.on::before{content:"";position:absolute;inset:-4px;background:var(--brackets);background-repeat:no-repeat}
 .slot .name{display:flex;align-items:center;gap:10px;font:600 17px/1.3 var(--menu)}
 .slot .name i{flex:none;width:10px;height:10px}
-.slot .gap{font:400 48px/1 var(--display);letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--bone)}
+.slot .gap{text-align:right;font:400 32px/1 var(--display);letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--bone)}
 .slot .gap small{font:400 14px var(--body);color:var(--text-2);margin-left:8px}
 .slot .bar{height:4px;background:var(--sunk)}
 .slot .bar i{display:block;height:100%;background:var(--text-3)}
@@ -182,40 +183,27 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .bel .bar i{display:block;height:100%;background:var(--hunter)}
 .dot{display:inline-block;width:9px;height:9px;margin-right:8px;vertical-align:1px}
 
-/* hero: one huge tilted line over pinned polaroids */
-.hero{position:relative;margin:0 calc(-1 * var(--gutter));min-height:min(88vh,860px);display:grid;place-items:center;padding:72px var(--gutter) 88px;overflow:hidden}
-.hero .tilt{position:relative;z-index:1;transform:rotate(-7deg);text-align:center;max-width:1180px}
-.hero .kicker{font:700 15px/1.5 var(--type);letter-spacing:.04em;text-transform:uppercase;color:var(--bone);margin:0 auto}
-.hero h1{font:400 clamp(44px,9vw,150px)/.88 var(--display);text-transform:uppercase;color:var(--paper);margin:18px 0 26px;letter-spacing:0}
-.hero h1 span{display:block}
-.hero .lede{font:17px/1.6 var(--type);color:var(--bone);max-width:44ch;margin:0 auto 26px}
-.cta{display:inline-flex;align-items:center;height:46px;padding:0 26px;background:var(--bone);color:var(--bg);font:600 16px/1 var(--menu);text-decoration:none;
-  clip-path:polygon(2% 8%,100% 0,98% 92%,0 100%);transition:background-color .2s var(--ease)}
+/* hero: the headline on the left, the real night playing on the right */
+.hero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:56px;align-items:center;min-height:calc(100vh - 68px - 96px);padding:48px 0 56px}
+.hero .kicker{font:15px/1.5 var(--type);color:var(--text-2);margin:0 0 20px}
+.hero h1{font:400 clamp(44px,5.4vw,88px)/.92 var(--display);text-transform:uppercase;color:var(--paper);margin:0 0 28px;transform:rotate(-3deg);transform-origin:left bottom}
+.hero h1 span{display:block;white-space:nowrap}
+.hero .lede{font-size:19px;color:var(--text);max-width:40ch;margin:0 0 32px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin:0}
+.cta{display:inline-flex;align-items:center;height:48px;padding:0 24px;background:var(--bone);color:var(--bg);font:600 16px/1 var(--menu);text-decoration:none;transition:background-color .2s var(--ease)}
 .cta:hover{background:var(--paper)}
-
-/* bone paper polaroids, held by a brass pin */
-.polaroid{margin:0;background:var(--paper);padding:12px 12px 0;box-shadow:0 22px 44px rgba(0,0,0,.55);position:relative}
-.polaroid::before{content:"";position:absolute;z-index:2;top:-11px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#f2d68a,var(--brass) 45%,#7a5a1c);box-shadow:0 4px 6px rgba(0,0,0,.5)}
-.polaroid canvas{display:block;width:100%;aspect-ratio:1;background:var(--sunk)}
-.polaroid figcaption{font:15px/1.3 var(--type);color:var(--ink);padding:10px 2px 14px;min-height:44px}
-.hero .snap{position:absolute;z-index:2;width:clamp(170px,16vw,250px)}
-.snap.p1{left:3%;top:10%;transform:rotate(-9deg)}
-.snap.p2{right:4%;top:7%;transform:rotate(7deg)}
-.snap.p3{left:9%;bottom:5%;transform:rotate(6deg)}
-.snap.p4{right:8%;bottom:4%;transform:rotate(-5deg)}
+.stage{margin:0;min-width:0}
+.stage .mapscreen{aspect-ratio:1;max-height:72vh;margin:0 auto;background:none;border:0}
+.stage figcaption{display:flex;justify-content:space-between;gap:16px;padding:14px 0 0;border-top:1px solid var(--line);font:14px var(--type);color:var(--text-2)}
 
 /* salmon film strip: the same night, frame by frame */
 .film{display:flex;gap:12px;width:calc(100% + 2 * var(--gutter) + 160px);margin:8px 0 0 calc(-1 * var(--gutter) - 80px);padding:30px 16px;background:var(--salmon);
   transform:rotate(-3deg);position:relative;text-decoration:none}
 .film::before,.film::after{content:"";position:absolute;left:0;right:0;height:9px;background:repeating-linear-gradient(90deg,var(--bg) 0 12px,transparent 12px 24px)}
 .film::before{top:10px}.film::after{bottom:10px}
-.film canvas{flex:none;width:clamp(150px,14vw,220px);aspect-ratio:4/3;background:var(--sunk);border-radius:3px}
-
-/* the live map, on paper */
-.polaroid.big{transform:rotate(-1deg);padding:16px 16px 0}
-.polaroid.big .mapscreen{border:0}
-.polaroid.big figcaption{display:flex;justify-content:space-between;gap:16px;font-size:15px}
+.film figure{flex:none;margin:0;position:relative;width:clamp(150px,14vw,220px)}
+.film canvas{display:block;width:100%;aspect-ratio:4/3;background:var(--sunk);border-radius:3px}
+.film figcaption{position:absolute;left:8px;bottom:6px;font:12px/1 var(--type);color:var(--text-2)}
 
 /* the one moment: the menu opens, each window unrolls once from the top */
 @keyframes open{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
@@ -223,10 +211,7 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .opening + .opening{animation-delay:.12s}
 
 @media (max-width:1000px){
-  .snap.p3,.snap.p4{display:none}
-  .hero .snap{width:130px}.snap.p1{top:auto;bottom:3%;left:2%}.snap.p2{top:auto;bottom:2%;right:2%}
-  .hero{min-height:auto;padding:56px var(--gutter) 230px}
-  .polaroid.big{transform:none}
+  .hero{grid-template-columns:minmax(0,1fr);gap:32px;min-height:auto;padding:32px 0 40px}
   :root{--gutter:18px}
   nav{height:auto;flex-wrap:wrap;gap:4px;padding:10px var(--gutter)}
   nav .brand{margin-right:auto;font-size:14px;letter-spacing:.06em;gap:8px}
@@ -234,8 +219,8 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
   nav a.tab{order:3;padding:8px 10px;font-size:15px}
   h1{margin-top:28px}
   .replay,.grid2,.grid-main{grid-template-columns:minmax(0,1fr)}
-  .slot{min-height:112px}
-  .slot .gap{font-size:30px}
+  .slot{grid-template-columns:minmax(0,1fr) 64px}
+  .slot .bar{grid-column:1/-1;grid-row:2}
   .side{position:static}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
