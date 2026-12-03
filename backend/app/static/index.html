@@ -43,10 +43,9 @@ function ladder(brains) {
   return s + "</svg>";
 }
 (async () => {
-  let rep, runs;
-  try { [rep, runs] = await Promise.all([getJSON("/v1/report"), getJSON("/v1/runs?limit=200")]); }
+  let rep, human;
+  try { [rep, human] = await Promise.all([getJSON("/v1/report"), getJSON("/v1/runs?source=human&limit=1000")]); }
   catch (e) { return showError($("#msg"), "โหลดข้อมูลไม่สำเร็จ: " + e.message); }
-  const human = runs.filter((r) => r.source !== "sim");
   $("#stats").innerHTML = [
     ["คืนที่คนเล่นจริง", rep.meta.human_nights],
     ["รอบการเล่นของคนจริง", new Set(human.map((r) => r.runId)).size],
