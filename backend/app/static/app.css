@@ -1,6 +1,6 @@
 /* 7 Nights Hunter research pages: a survival-horror collage over a pause menu.
    Maroon-black ground, bone type, salmon film; huge Anton for the one hero line.
-   The hero map and the film frames are real snapshots from a logged night, never stock or invented imagery.
+   Polaroids, film frames and the live map are real snapshots from a logged night, never stock or invented imagery.
    Blood red is the hunter. Selection is a set of bone corner brackets.
    Three families: Sarabun for all Thai, Courier Prime for typed captions, Anton for big Latin and figures.
    --c1..--c6 = brains in fixed order, validated on --surface for colour-blind separation. */
@@ -183,19 +183,31 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .bel .bar i{display:block;height:100%;background:var(--hunter)}
 .dot{display:inline-block;width:9px;height:9px;margin-right:8px;vertical-align:1px}
 
-/* hero: the headline on the left, the real night playing on the right */
-.hero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:56px;align-items:center;min-height:calc(100vh - 68px - 96px);padding:48px 0 56px}
-/* the whole slogan block tilts as one, like a poster pinned at an angle */
-.hero .intro{transform:rotate(-6deg);text-align:center}
-.hero .kicker{font:15px/1.5 var(--type);color:var(--text-2);margin:0 0 20px}
-.hero h1{font:400 clamp(38px,5vw,80px)/.92 var(--display);text-transform:uppercase;color:var(--paper);margin:0 0 28px}
+/* hero: one tilted slogan block among four pinned polaroids */
+.hero{position:relative;margin:0 calc(-1 * var(--gutter));min-height:min(88vh,860px);display:grid;place-items:center;padding:72px var(--gutter) 88px;overflow:hidden}
+.hero .intro{position:relative;z-index:1;transform:rotate(-7deg);text-align:center}
+.hero .kicker{font:16px/1.5 var(--type);color:var(--text-2);margin:0}
+.hero h1{font:400 clamp(40px,7.4vw,124px)/.9 var(--display);text-transform:uppercase;color:var(--paper);margin:16px 0 32px}
 .hero h1 span{display:block;white-space:nowrap}
-.hero .lede{font-size:19px;color:var(--text);max-width:40ch;margin:0 auto 32px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px 28px;margin:0}
 .cta{display:inline-flex;align-items:center;height:48px;padding:0 24px;background:var(--bone);color:var(--bg);font:600 16px/1 var(--menu);text-decoration:none;transition:background-color .2s var(--ease)}
 .cta:hover{background:var(--paper)}
+
+/* bone paper polaroids, held by a brass pin; each holds a real snapshot of the night */
+.polaroid{margin:0;background:var(--paper);padding:12px 12px 0;box-shadow:0 22px 44px rgba(0,0,0,.55);position:relative}
+.polaroid::before{content:"";position:absolute;z-index:2;top:-11px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f2d68a,var(--brass) 45%,#7a5a1c);box-shadow:0 4px 6px rgba(0,0,0,.5)}
+.polaroid canvas{display:block;width:100%;aspect-ratio:1;background:var(--sunk)}
+.polaroid figcaption{font:15px/1.3 var(--type);color:var(--ink);padding:10px 2px 14px;min-height:44px}
+.hero .snap{position:absolute;z-index:2;width:clamp(170px,15vw,240px)}
+.snap.p1{left:3%;top:9%;transform:rotate(-9deg)}
+.snap.p2{right:4%;top:6%;transform:rotate(7deg)}
+.snap.p3{left:8%;bottom:6%;transform:rotate(6deg)}
+.snap.p4{right:7%;bottom:5%;transform:rotate(-5deg)}
+
+/* the live night: drawn straight on the page, not framed */
 .stage{margin:0;min-width:0}
-.stage .mapscreen{aspect-ratio:1;max-height:72vh;margin:0 auto;background:none;border:0}
+.stage .mapscreen{aspect-ratio:1;max-height:76vh;margin:0 auto;background:none;border:0}
 .stage figcaption{display:flex;justify-content:space-between;gap:16px;padding:14px 0 0;border-top:1px solid var(--line);font:14px var(--type);color:var(--text-2)}
 
 /* salmon film strip: the same night, frame by frame */
@@ -213,7 +225,9 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .opening + .opening{animation-delay:.12s}
 
 @media (max-width:1000px){
-  .hero{grid-template-columns:minmax(0,1fr);gap:32px;min-height:auto;padding:32px 0 40px}
+  .snap.p3,.snap.p4{display:none}
+  .hero .snap{width:130px}.snap.p1{top:auto;bottom:3%;left:3%}.snap.p2{top:auto;bottom:2%;right:3%}
+  .hero{min-height:auto;padding:56px var(--gutter) 240px}
   :root{--gutter:18px}
   nav{height:auto;flex-wrap:wrap;gap:4px;padding:10px var(--gutter)}
   nav .brand{margin-right:auto;font-size:14px;letter-spacing:.06em;gap:8px}

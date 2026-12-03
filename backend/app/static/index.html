@@ -6,17 +6,15 @@
 <nav id="nav"></nav>
 
 <header class="hero">
+  <figure class="polaroid snap p1"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p2"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p3"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p4"><canvas></canvas><figcaption></figcaption></figure>
   <div class="intro">
-    <p class="kicker">7 Nights Hunter, เกมสยองขวัญเล่นด้วยกัน 1 ถึง 4 คนบน Roblox</p>
+    <p class="kicker">7 Nights Hunter, เกมสยองขวัญ co-op บน Roblox</p>
     <h1 aria-label="It cannot see you, but it can hear you."><span>It cannot see you</span><span>but it can hear you</span></h1>
-    <p class="lede">ปีศาจในเกมมองไม่เห็น มันได้ยินแค่เสียงแล้วเดาว่าผู้เล่นอยู่ห้องไหน เราลองสมองให้มัน 4 แบบ แล้ววัดว่าแต่ละแบบเดาเก่งแค่ไหน</p>
-    <p class="actions"><a class="cta" href="#results">ดูผลการทดลอง</a><a id="open-replay" href="/static/runs.html">ดูคืนนี้แบบเต็ม</a></p>
+    <p class="actions"><a class="cta" href="#results">ดูผลการทดลอง</a><a id="open-replay" href="/static/runs.html">ดูคืนจริงย้อนหลัง</a></p>
   </div>
-  <figure class="stage">
-    <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
-    <figcaption><span id="hud-l">ผังบ้านจากคืนที่คนเล่นจริง</span><span id="hud-r"></span></figcaption>
-    <div class="legend"><span><i style="background:var(--hunter)"></i>ปีศาจ</span><span><i style="background:#91473a"></i>ห้องที่มันคิดว่ามีคน</span><span><i style="background:var(--c1)"></i>ผู้เล่น</span></div>
-  </figure>
 </header>
 
 <a class="film" id="film" href="/static/runs.html" aria-label="คืนเดียวกัน ตัดภาพทุกครั้งที่ปีศาจย้ายห้อง กดเพื่อดูย้อนหลังแบบเต็ม"></a>
@@ -26,14 +24,19 @@
 
 <h2 id="results">ผลการทดลอง</h2>
 <div class="grid-main">
+  <figure class="stage">
+    <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
+    <figcaption><span id="hud-l">ผังบ้านจากคืนที่คนเล่นจริง</span><span id="hud-r"></span></figcaption>
+    <div class="legend"><span><i style="background:var(--hunter)"></i>ปีศาจ</span><span><i style="background:#91473a"></i>ห้องที่มันคิดว่ามีคน</span><span><i style="background:var(--c1)"></i>ผู้เล่น</span></div>
+  </figure>
   <section>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
       <h2 class="sub" style="margin:0">ระยะที่ปิดได้ จากสุ่มถึงรู้ตำแหน่ง</h2>
       <div class="seg" id="maps" role="group" aria-label="แผนที่"></div>
     </div>
     <div class="slots" id="slots"></div>
+    <div class="file" id="file" aria-live="polite"></div>
   </section>
-  <div class="file" id="file" aria-live="polite" style="margin-top:0"></div>
 </div>
 
 <div class="grid2" style="margin-top:56px">
@@ -83,7 +86,7 @@ function slotBox() {
   document.querySelectorAll("#maps button").forEach((b) => b.classList.toggle("on", b.dataset.m === map));
 }
 
-// ---- one real night: live map in the hero, film strip below -----------------------
+// ---- one real night: polaroids, film strip, live map -----------------------
 const C = { room: "#1f1110", wall: "#44302c", hunter: cssVar("--hunter"), text: cssVar("--text"), text2: cssVar("--text-2"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
 const FL = { "-1": "ใต้ดิน", "0": "ชั้นล่าง", "1": "ชั้นบน" };
 let log, graph, rooms = [], nodeById = {}, roomById = {}, slotRows = [], bounds, dur = 1, T = 0;
@@ -131,7 +134,7 @@ async function loadNight(human) {
     } catch (e) { /* try the next night */ }
   }
   if (!log) {
-    $("#film").hidden = true;
+    document.querySelectorAll(".snap,#film").forEach((e) => (e.hidden = true));
     $("#screen").insertAdjacentHTML("beforeend", '<div class="hud" style="top:16px;bottom:auto">ยังไม่มีคืนที่คนเล่นจริงบนคฤหาสน์ 25 ห้องที่มีบันทึกละเอียด</div>');
     return;
   }
@@ -145,8 +148,12 @@ async function loadNight(human) {
   $("#open-replay").href = href; $("#film").href = href;
   $("#hud-l").textContent = `คืนที่ ${log.run.night} ของผู้เล่นจริง, สมอง ${label(BRAIN, log.run.condition)}`;
 
-  // film strip: still frames cut from this night
+  // still frames: pinned polaroids and the film strip, both cut from this night
   const still = () => {
+    document.querySelectorAll(".snap").forEach((f, i) => {
+      const t = dur * [0.12, 0.38, 0.64, 0.9][i], lv = render(f.querySelector("canvas"), t);
+      f.querySelector("figcaption").textContent = `วินาทีที่ ${t.toFixed(0)}, ${FL[lv] ?? "ชั้น " + lv}`;
+    });
     // one frame each time the hunter moves to another room, so no two frames say the same thing
     if (!$("#film figure")) {
       const cuts = []; let prev = null;
