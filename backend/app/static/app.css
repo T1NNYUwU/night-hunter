@@ -185,11 +185,13 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 
 /* hero: the headline on the left, the real night playing on the right */
 .hero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:56px;align-items:center;min-height:calc(100vh - 68px - 96px);padding:48px 0 56px}
+/* the whole slogan block tilts as one, like a poster pinned at an angle */
+.hero .intro{transform:rotate(-6deg);text-align:center}
 .hero .kicker{font:15px/1.5 var(--type);color:var(--text-2);margin:0 0 20px}
-.hero h1{font:400 clamp(44px,5.4vw,88px)/.92 var(--display);text-transform:uppercase;color:var(--paper);margin:0 0 28px;transform:rotate(-3deg);transform-origin:left bottom}
+.hero h1{font:400 clamp(38px,5vw,80px)/.92 var(--display);text-transform:uppercase;color:var(--paper);margin:0 0 28px}
 .hero h1 span{display:block;white-space:nowrap}
-.hero .lede{font-size:19px;color:var(--text);max-width:40ch;margin:0 0 32px}
-.actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin:0}
+.hero .lede{font-size:19px;color:var(--text);max-width:40ch;margin:0 auto 32px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px 28px;margin:0}
 .cta{display:inline-flex;align-items:center;height:48px;padding:0 24px;background:var(--bone);color:var(--bg);font:600 16px/1 var(--menu);text-decoration:none;transition:background-color .2s var(--ease)}
 .cta:hover{background:var(--paper)}
 .stage{margin:0;min-width:0}
