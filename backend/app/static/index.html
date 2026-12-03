@@ -6,10 +6,10 @@
 <nav id="nav"></nav>
 
 <header class="hero">
-  <figure class="polaroid snap p1"><canvas></canvas><figcaption></figcaption></figure>
-  <figure class="polaroid snap p2"><canvas></canvas><figcaption></figcaption></figure>
-  <figure class="polaroid snap p3"><canvas></canvas><figcaption></figcaption></figure>
-  <figure class="polaroid snap p4"><canvas></canvas><figcaption></figcaption></figure>
+  <figure class="polaroid snap p1"><canvas></canvas><img class="shot" src="/static/shots/1.jpg" alt="" onload="this.parentNode.dataset.photo=1" onerror="this.remove()"><figcaption></figcaption></figure>
+  <figure class="polaroid snap p2"><canvas></canvas><img class="shot" src="/static/shots/2.jpg" alt="" onload="this.parentNode.dataset.photo=1" onerror="this.remove()"><figcaption></figcaption></figure>
+  <figure class="polaroid snap p3"><canvas></canvas><img class="shot" src="/static/shots/3.jpg" alt="" onload="this.parentNode.dataset.photo=1" onerror="this.remove()"><figcaption></figcaption></figure>
+  <figure class="polaroid snap p4"><canvas></canvas><img class="shot" src="/static/shots/4.jpg" alt="" onload="this.parentNode.dataset.photo=1" onerror="this.remove()"><figcaption></figcaption></figure>
   <div class="intro">
     <p class="kicker">7 Nights Hunter, เกมสยองขวัญ co-op บน Roblox</p>
     <h1 aria-label="It cannot see you, but it can hear you."><span>It cannot see you</span><span>but it can hear you</span></h1>
@@ -19,10 +19,10 @@
 
 <a class="film" id="film" href="/static/runs.html" aria-label="คืนเดียวกัน ตัดภาพทุกครั้งที่ปีศาจย้ายห้อง กดเพื่อดูย้อนหลังแบบเต็ม"></a>
 
-<div id="msg" style="margin-top:56px"></div>
+<div id="msg" style="margin-top:112px"></div>
 <div class="stats" id="stats"></div>
 
-<h2 id="results">ผลการทดลอง</h2>
+<h2 id="results" style="margin-top:96px">ผลการทดลอง</h2>
 <div class="grid-main">
   <figure class="stage">
     <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
@@ -39,7 +39,7 @@
   </section>
 </div>
 
-<div class="grid2" style="margin-top:56px">
+<div class="grid2" style="margin-top:112px">
   <div class="file" style="margin-top:0">
     <h4>เรื่องของเกม</h4><span class="stamp">7 Nights Hunter, เกม co-op บน Roblox</span>
     <p>ผู้เล่น 1 ถึง 4 คนต้องอยู่รอดในคฤหาสน์ให้ครบ 7 คืน ในบ้านมีปีศาจที่มองไม่เห็น มันได้ยินเสียงที่ผู้เล่นทำ แล้วเดาว่าผู้เล่นอยู่ห้องไหน</p>
@@ -123,13 +123,13 @@ function render(cv, t) {
   return level;
 }
 
-async function loadNight(human) {
+async function loadNight(human, graphP) {
   const nights = human.filter((r) => r.schema === 2).sort((a, b) => b.duration - a.duration);
   for (const r of nights.slice(0, 4)) {
     try {
       const l = await getJSON(`/v1/runs/${encodeURIComponent(r.id)}/log`);
       if (!(l.run && l.run.mapId === "mansion-25") || !(l.hunter || []).length) continue;
-      graph = await getJSON("/v1/graph");
+      graph = await graphP;
       log = l; log.id = r.id; break;
     } catch (e) { /* try the next night */ }
   }
@@ -151,6 +151,7 @@ async function loadNight(human) {
   // still frames: pinned polaroids and the film strip, both cut from this night
   const still = () => {
     document.querySelectorAll(".snap").forEach((f, i) => {
+      if (f.dataset.photo) return;  // a real game screenshot sits in this polaroid
       const t = dur * [0.12, 0.38, 0.64, 0.9][i], lv = render(f.querySelector("canvas"), t);
       f.querySelector("figcaption").textContent = `วินาทีที่ ${t.toFixed(0)}, ${FL[lv] ?? "ชั้น " + lv}`;
     });
@@ -174,6 +175,8 @@ async function loadNight(human) {
 
 (async () => {
   let rep, human;
+  const graphP = fetch("/v1/graph").then((r) => r.json());  // in parallel; plain fetch so it does not end the loading stage
+  graphP.catch(() => {});
   try { [rep, human] = await Promise.all([getJSON("/v1/report"), getJSON("/v1/runs?source=human&limit=1000")]); }
   catch (e) { return showError($("#msg"), "โหลดข้อมูลไม่สำเร็จ: " + e.message); }
   $("#stats").innerHTML = [
@@ -205,6 +208,6 @@ async function loadNight(human) {
     <td>${result(r.result)}</td>
     <td class="num">${r.schema === 2 ? `<a href="/static/replay.html?id=${r.id}">ดูย้อนหลัง</a>` : ""}</td></tr>`).join("")
     || '<tr><td class="muted">ยังไม่มีใครเล่น เปิดเกมใน Roblox แล้วเล่นสักคืน ข้อมูลจะขึ้นที่นี่</td></tr>';
-  loadNight(human);
+  loadNight(human, graphP);
 })();
 </script></body></html>

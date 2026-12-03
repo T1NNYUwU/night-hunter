@@ -239,3 +239,9 @@ def test_main_experiment_is_the_default(client):
     meta = client.get("/v1/report").json()["meta"]
     assert meta["sim_selected"] == "main@c1"  # the newer heldout rows do not replace it
     assert client.get("/v1/report?experiment=heldout").json()["meta"]["sim_selected"] == "heldout@c2"
+
+
+def test_report_is_gzipped(client):
+    assert client.post("/v1/sim", json={"rows": [_sim("rule", s, s % 2, None) for s in range(1, 40)]}, headers={"X-Api-Key": "a"}).status_code == 200
+    r = client.get("/v1/report", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"

@@ -19,12 +19,14 @@ import json
 import io
 import os
 import threading
+import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
@@ -74,11 +76,23 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     # only changes when nights arrive: cache it per data version (row counts and newest ids, one cheap query).
     reports: dict = {}
     report_lock = threading.Lock()  # ponytail: one build at a time; pages ask for the same report together
+    # Each Neon round trip costs ~0.2 s from Render, so the data version itself is reused for a short while;
+    # writes through this server drop it at once (ponytail: rows written elsewhere show up within VERSION_TTL).
+    VERSION_TTL = 30.0
+    seen: dict = {}
+
+    def data_version(session) -> tuple:
+        if seen and time.monotonic() - seen["at"] < VERSION_TTL:
+            return seen["v"]
+        sims, nights = select(func.count(SimResult.id), func.max(SimResult.id)).subquery(),             select(func.count(Night.id), func.max(Night.id)).subquery()
+        v = tuple(session.execute(select(sims, nights)).one())
+        seen.update(at=time.monotonic(), v=v)
+        return v
+
+    logs: dict = {}  # a stored night's log never changes: keep the decoded ones (ponytail: bounded by clear at 64)
 
     def cached_report(session, experiment: str | None, commit: str | None) -> dict:
-        version = (*session.execute(select(func.count(SimResult.id), func.max(SimResult.id))).one(),
-                   *session.execute(select(func.count(Night.id), func.max(Night.id))).one())
-        key = (experiment, commit, version)
+        key = (experiment, commit, data_version(session))
         with report_lock:
             if key not in reports:
                 if len(reports) > 16:
@@ -101,6 +115,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
     app = FastAPI(title="Night Hunter backend", version="1.0", lifespan=lifespan)
     app.state.Session = Session
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     def get_session():
@@ -145,11 +160,13 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         records = data["nights"] if isinstance(data, dict) and isinstance(data.get("nights"), list) else [data]
         if records and all(lg.is_v2(r) for r in records):
             stored = store_many_v2(session, records)
+            seen.clear()
             return {"stored": stored, "duplicates": len(records) - stored}
         try:
             batch = NightBatch.model_validate(data)
         except ValidationError as e:
             raise HTTPException(status_code=422, detail=json.loads(e.json()))
+        seen.clear()
         return store_v1(session, batch)
 
     @app.post("/v1/sim", dependencies=[Depends(require(admin_key))])
@@ -158,6 +175,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
             batch = SimBatch.model_validate(read_json(body))
         except ValidationError as e:
             raise HTTPException(status_code=422, detail=json.loads(e.json()))
+        seen.clear()
         return store_sim(session, batch)
 
     def store_v1(session, batch: NightBatch):
@@ -286,14 +304,20 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
     @app.get("/v1/runs/{night_id}/log")
     def get_run_log(night_id: int, session=Depends(get_session)):
-        if session.get(Night, night_id) is None:
+        if night_id in logs:
+            return logs[night_id]
+        row = session.execute(select(Night.id, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id)
+                              .where(Night.id == night_id)).first()
+        if row is None:
             raise HTTPException(status_code=404, detail="not found")
-        gz = session.scalar(select(NightLog.gz).where(NightLog.night_id == night_id))
-        if gz is None:
+        if row.gz is None:
             raise HTTPException(status_code=404, detail="no detailed log (schema 1)")
-        log = lg.decompress(gz)
+        log = lg.decompress(row.gz)
         if isinstance(log.get("run"), dict):
             log["run"].pop("surveyCode", None)  # links a survey answer to the logs: team-only (in the DB)
+        if len(logs) >= 64:
+            logs.clear()
+        logs[night_id] = log
         return log
 
     EXPORTS = {"nights": (Night, {"payload"}), "sim_results": (SimResult, set())}

@@ -10,8 +10,13 @@ async function getJSON(url) {
   let body = null;
   try { body = await r.json(); } catch (e) { /* not json */ }
   if (!r.ok) { const e = new Error((body && body.detail) || r.statusText); e.status = r.status; throw e; }
-  $("#loading")?.remove();
+  bootDone();
   return body;
+}
+// the loading stage: covers the page until the first data arrives, then fades away
+function bootDone() {
+  const b = $("#loading"); if (!b || b.classList.contains("done")) return;
+  b.classList.add("done"); setTimeout(() => b.remove(), 500);
 }
 
 // the sound ring: the hunter hears, it does not see
@@ -24,10 +29,13 @@ function nav(active) {
   $("#nav").innerHTML = `<a class="brand" href="/">${RING}7 Nights Hunter</a>` +
     links.map(([h, t]) => `<a class="tab${t === active ? " on" : ""}" href="${h}"${t === active ? ' aria-current="page"' : ""}>${t}</a>`).join("") +
     `<a class="play" href="${PLAY_URL}" target="_blank" rel="noopener"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>เล่นใน Roblox</a>`;
-  $("#msg")?.insertAdjacentHTML("beforeend", '<div class="notice" id="loading" role="status">กำลังโหลดข้อมูล ถ้าเซิร์ฟเวอร์เพิ่งตื่นอาจใช้เวลาราว 30 วินาที</div>');
+  document.body.insertAdjacentHTML("beforeend", `<div id="loading" role="status"><div class="boot">
+    <span class="ear" aria-hidden="true"><i></i><i></i><i></i></span><b>Loading</b>
+    <span>กำลังโหลดข้อมูลจากเซิร์ฟเวอร์</span><small hidden>เซิร์ฟเวอร์ฟรีเพิ่งตื่นจากหลับ ครั้งแรกอาจใช้เวลาราว 30 วินาที</small></div></div>`);
+  setTimeout(() => { const s = $("#loading small"); if (s) s.hidden = false; }, 4000);
 }
 
-function showError(el, msg) { el.innerHTML = `<div class="notice err">${esc(msg)}</div>`; }
+function showError(el, msg) { bootDone(); el.innerHTML = `<div class="notice err">${esc(msg)}</div>`; }
 
 // ---- words people read instead of internal ids ----------------------------------
 const BRAIN = { rule: "Rule", belief: "Belief", pomcp: "POMCP", "pomcp+model": "POMCP + player model",

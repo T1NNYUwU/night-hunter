@@ -85,9 +85,18 @@ input[type=number]{width:104px}
 /* messages */
 .notice{background:var(--surface);border:1px solid var(--line);padding:14px 18px;margin:0 0 20px;max-width:72ch;color:var(--text-2)}
 .notice.err{color:var(--text);border-color:var(--hunter-soft)}
-#loading{display:flex;gap:14px;align-items:center;font-family:var(--type);font-size:15px}
-#loading::before{content:"";flex:none;width:9px;height:9px;background:var(--hunter);animation:blink 1.2s steps(2,start) infinite}
-@keyframes blink{to{visibility:hidden}}
+/* loading stage: the hunter listening, rings spreading from the dot until the data answers */
+#loading{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:var(--bg);transition:opacity .45s var(--ease)}
+#loading.done{opacity:0;pointer-events:none}
+.boot{display:grid;justify-items:center;gap:12px;text-align:center;transform:rotate(-6deg)}
+.boot b{font:400 clamp(56px,9vw,120px)/.9 var(--display);text-transform:uppercase;color:var(--paper);font-weight:400}
+.boot span{font:16px/1.5 var(--type);color:var(--text-2)}
+.boot small{font:14px/1.5 var(--body);color:var(--text-3);max-width:32ch}
+.ear{position:relative;width:72px;height:72px}
+.ear::after{content:"";position:absolute;inset:30px;border-radius:50%;background:var(--hunter)}
+.ear i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--hunter);opacity:0;animation:listen 2.4s var(--ease) infinite}
+.ear i:nth-child(2){animation-delay:.8s}.ear i:nth-child(3){animation-delay:1.6s}
+@keyframes listen{from{transform:scale(.3);opacity:.9}to{transform:scale(1);opacity:0}}
 
 /* tables: a file index */
 .wrap{overflow-x:auto;max-width:100%}
@@ -184,8 +193,8 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .dot{display:inline-block;width:9px;height:9px;margin-right:8px;vertical-align:1px}
 
 /* hero: one tilted slogan block among four pinned polaroids */
-.hero{position:relative;margin:0 calc(-1 * var(--gutter));min-height:min(88vh,860px);display:grid;place-items:center;padding:72px var(--gutter) 88px;overflow:hidden}
-.hero .intro{position:relative;z-index:1;transform:rotate(-7deg);text-align:center}
+.hero{position:relative;margin:0 calc(-1 * var(--gutter));min-height:max(720px,min(100vh - 68px,980px));display:grid;place-items:center;padding:96px var(--gutter) 120px;overflow:hidden}
+.hero .intro{position:relative;z-index:3;transform:rotate(-7deg);text-align:center}
 .hero .kicker{font:16px/1.5 var(--type);color:var(--text-2);margin:0}
 .hero h1{font:400 clamp(40px,7.4vw,124px)/.9 var(--display);text-transform:uppercase;color:var(--paper);margin:16px 0 32px}
 .hero h1 span{display:block;white-space:nowrap}
@@ -199,11 +208,12 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
   background:radial-gradient(circle at 35% 30%,#f2d68a,var(--brass) 45%,#7a5a1c);box-shadow:0 4px 6px rgba(0,0,0,.5)}
 .polaroid canvas{display:block;width:100%;aspect-ratio:1;background:var(--sunk)}
 .polaroid figcaption{font:15px/1.3 var(--type);color:var(--ink);padding:10px 2px 14px;min-height:44px}
-.hero .snap{position:absolute;z-index:2;width:clamp(170px,15vw,240px)}
-.snap.p1{left:3%;top:9%;transform:rotate(-9deg)}
-.snap.p2{right:4%;top:6%;transform:rotate(7deg)}
-.snap.p3{left:8%;bottom:6%;transform:rotate(6deg)}
-.snap.p4{right:7%;bottom:5%;transform:rotate(-5deg)}
+.hero .snap{position:absolute;z-index:2;width:clamp(150px,12.5vw,220px)}
+.snap.p1{left:4%;top:7%;transform:rotate(-9deg)}
+.snap.p2{right:4%;top:5%;transform:rotate(7deg)}
+.snap.p3{left:2%;bottom:8%;transform:rotate(6deg)}
+.snap.p4{right:3%;bottom:6%;transform:rotate(-5deg)}
+.polaroid .shot{position:absolute;top:12px;left:12px;width:calc(100% - 24px);aspect-ratio:1;object-fit:cover;display:block}
 
 /* the live night: drawn straight on the page, not framed */
 .stage{margin:0;min-width:0}
@@ -211,7 +221,7 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 .stage figcaption{display:flex;justify-content:space-between;gap:16px;padding:14px 0 0;border-top:1px solid var(--line);font:14px var(--type);color:var(--text-2)}
 
 /* salmon film strip: the same night, frame by frame */
-.film{display:flex;gap:12px;width:calc(100% + 2 * var(--gutter) + 160px);margin:8px 0 0 calc(-1 * var(--gutter) - 80px);padding:30px 16px;background:var(--salmon);
+.film{display:flex;gap:12px;width:calc(100% + 2 * var(--gutter) + 160px);margin:0 0 0 calc(-1 * var(--gutter) - 80px);padding:30px 16px;background:var(--salmon);
   transform:rotate(-3deg);position:relative;text-decoration:none}
 .film::before,.film::after{content:"";position:absolute;left:0;right:0;height:9px;background:repeating-linear-gradient(90deg,var(--bg) 0 12px,transparent 12px 24px)}
 .film::before{top:10px}.film::after{bottom:10px}
