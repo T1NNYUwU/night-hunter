@@ -1,7 +1,7 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>ดูย้อนหลัง - 7 Nights Hunter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Kanit:wght@600&family=Sarabun:wght@400;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Taviraj:wght@500;600&family=Sarabun:wght@400;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1 id="title">ดูย้อนหลัง</h1>
@@ -33,7 +33,7 @@
 </div>
 <script src="/static/app.js"></script>
 <script>
-const C = { sunk: cssVar("--sunk"), line: "#2a1d1a", room: "#1c1311", wall: "#3a2a25", hunter: cssVar("--hunter"), torch: "#e9d9a6",
+const C = { sunk: cssVar("--sunk"), line: "#241917", room: "#140d0c", wall: "#3a2a27", hunter: cssVar("--hunter"), torch: "#e9d9a6",
   text: cssVar("--text"), text2: cssVar("--text-2"), text3: cssVar("--text-3"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
 nav("รอบที่เล่น");
 const id = new URLSearchParams(location.search).get("id");
@@ -177,11 +177,11 @@ function draw() {
   const top = (h && h.belief && h.belief.top) || [];
   const roomP = {};
   if (graph) top.forEach(([n, p]) => { const g = nodeById[n]; if (g) roomP[g.room] = (roomP[g.room] || 0) + p; });
-  ctx.font = "12px 'IBM Plex Sans Thai', system-ui, sans-serif"; ctx.textBaseline = "top";
+  ctx.font = "12px Sarabun, system-ui, sans-serif"; ctx.textBaseline = "top";
   if (graph) rooms.filter((r) => r.level === level).forEach((r) => {
     const p = roomP[r.id] || 0;
     ctx.fillStyle = C.room; ctx.fillRect(X(r.x1), Y(r.z1), (r.x2 - r.x1) * scale, (r.z2 - r.z1) * scale);
-    if (p > 0) { ctx.fillStyle = `rgba(196,80,79,${0.1 + 0.8 * Math.sqrt(Math.min(1, p))})`; ctx.fillRect(X(r.x1), Y(r.z1), (r.x2 - r.x1) * scale, (r.z2 - r.z1) * scale); }
+    if (p > 0) { ctx.fillStyle = `rgba(208,73,59,${0.1 + 0.8 * Math.sqrt(Math.min(1, p))})`; ctx.fillRect(X(r.x1), Y(r.z1), (r.x2 - r.x1) * scale, (r.z2 - r.z1) * scale); }
     ctx.strokeStyle = C.wall; ctx.lineWidth = 1; ctx.strokeRect(X(r.x1) + 0.5, Y(r.z1) + 0.5, (r.x2 - r.x1) * scale - 1, (r.z2 - r.z1) * scale - 1);
     ctx.fillStyle = C.text2; ctx.fillText(r.name, X(r.x1) + 4, Y(r.z1) + 3);
     if (p >= 0.02) { ctx.fillStyle = C.text; ctx.fillText((p * 100).toFixed(0) + "%", X(r.x1) + 4, Y(r.z1) + 16); }
@@ -191,7 +191,7 @@ function draw() {
     const g = nodeById[n]; if (graph && (!g || g.kind !== "hide")) return;
     const pos = nodePos(n); if (!pos || pos.level !== level) return;
     ctx.beginPath(); ctx.arc(X(pos.x), Y(pos.z), 4 + 14 * Math.sqrt(p), 0, 7);
-    ctx.fillStyle = "rgba(196,80,79,.35)"; ctx.fill(); ctx.strokeStyle = C.hunter; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "rgba(208,73,59,.35)"; ctx.fill(); ctx.strokeStyle = C.hunter; ctx.lineWidth = 1.5; ctx.stroke();
   });
   // decision target
   if (h && h.decision && hp && hp.level === level) {
@@ -218,7 +218,7 @@ function draw() {
     if (hp.level === level) {
       const x = X(hp.x), y = Y(hp.z);
       // the sound ring, same mark as the logo
-      [[16, 0.25], [11, 0.55]].forEach(([r, a]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = `rgba(196,80,79,${a})`; ctx.lineWidth = 2; ctx.stroke(); });
+      [[16, 0.25], [11, 0.55]].forEach(([r, a]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = `rgba(208,73,59,${a})`; ctx.lineWidth = 2; ctx.stroke(); });
       ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fillStyle = C.hunter; ctx.fill();
     } else hunterNote = `ปีศาจอยู่${FLOORS[hp.level] ?? "ชั้น " + hp.level}`;
   } else if (h) hunterNote = "ไม่รู้ตำแหน่งปีศาจบนแผนที่นี้";

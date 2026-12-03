@@ -18,11 +18,12 @@ async function getJSON(url) {
 const RING = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="var(--hunter)"/>
   <circle cx="10" cy="10" r="6" fill="none" stroke="var(--hunter)" stroke-opacity=".55" stroke-width="1.5"/><circle cx="10" cy="10" r="9" fill="none" stroke="var(--hunter)" stroke-opacity=".25" stroke-width="1.5"/></svg>`;
 
+const PLAY_URL = "https://www.roblox.com/games/137354108090781";
 function nav(active) {
   const links = [["/", "ภาพรวม"], ["/static/runs.html", "รอบที่เล่น"], ["/static/compare.html", "เปรียบเทียบ"], ["/static/report.html", "รายงาน"]];
   $("#nav").innerHTML = `<a class="brand" href="/">${RING}7 Nights Hunter</a>` +
     links.map(([h, t]) => `<a class="tab${t === active ? " on" : ""}" href="${h}"${t === active ? ' aria-current="page"' : ""}>${t}</a>`).join("") +
-    '<div class="foot">ผลการทดลองปีศาจที่ล่าด้วยเสียง<br>โครงงานวิทยาการคอมพิวเตอร์</div>';
+    `<a class="play" href="${PLAY_URL}" target="_blank" rel="noopener"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>เล่นใน Roblox</a>`;
   $("#msg")?.insertAdjacentHTML("beforeend", '<div class="notice" id="loading" role="status">กำลังโหลดข้อมูล ถ้าเซิร์ฟเวอร์เพิ่งตื่นอาจใช้เวลาราว 30 วินาที</div>');
 }
 

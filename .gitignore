@@ -16,3 +16,4 @@ Thumbs.db
 # simulator experiment output (lune run sim/experiment)
 out/
 backend/*.egg-info/
+.impeccable/
