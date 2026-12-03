@@ -1,52 +1,62 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Compare - 7 Nights Hunter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>เปรียบเทียบ - 7 Nights Hunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Taviraj:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1>เปรียบเทียบสองกลุ่ม</h1>
-<div class="row"><label>ชุด sim <select id="exp"></select></label></div>
+<p class="lede">เลือกสองกลุ่มมาวางข้างกัน เช่น สมองสองแบบที่เจอบอทเดียวกัน หรือผลในตัวจำลองเทียบกับคนจริง</p>
+<div class="row"><label>ชุดผลตัวจำลอง <select id="exp"></select></label></div>
 <div class="row">
-  <label class="a">กลุ่ม A <select id="ga"></select></label>
-  <label class="b">กลุ่ม B <select id="gb"></select></label>
+  <label><span class="dot" style="background:var(--a)"></span>กลุ่ม A <select id="ga"></select></label>
+  <label><span class="dot" style="background:var(--b)"></span>กลุ่ม B <select id="gb"></select></label>
 </div>
 <div id="msg"></div>
 <div class="grid2" id="out"></div>
 <script src="/static/app.js"></script>
 <script>
-nav("Compare");
+nav("เปรียบเทียบ");
 let R = null, groups = {}, first = true;
 function build(r) {
-  const g = {};
+  const g = {}, tot = r.truth_mass_over_time || { sim: {}, human: {} };
+  const series = (s) => (s ? s.map(([t, v]) => [t, v]) : null);
   for (const tree of Object.values(r.sim)) for (const [map, bots] of Object.entries(tree)) for (const [bot, brains] of Object.entries(bots))
     for (const [brain, e] of Object.entries(brains))
-      g[`sim|${map}|${bot}|${brain}`] = { label: `sim · ${map} · ${bot} · ${brain}`, e, surv: (r.survival.sim[map] || {})[brain], tm: ((r.truth_mass_by_map || {})[map] || {})[brain] };
+      g[`sim|${map}|${bot}|${brain}`] = { label: `ตัวจำลอง: ${label(MAP, map)}, ${label(BOT, bot)}, ${label(BRAIN, brain)}`, e,
+        surv: (r.survival.sim[map] || {})[brain], tm: ((r.truth_mass_by_map || {})[map] || {})[brain], tmt: series(((tot.sim || {})[map] || {})[brain]) };
   for (const [c, e] of Object.entries(r.human.conditions))
-    g[`human|${c}`] = { label: `จริง · ${c}`, e, surv: r.survival.human[c], tm: null };
+    g[`human|${c}`] = { label: `คนจริง: ${label(BRAIN, c)}`, e: { ...e, n: e.nights }, surv: r.survival.human[c], tm: null, tmt: series((tot.human || {})[c]) };
   return g;
 }
 function fill() {
   groups = build(R);
   const keys = Object.keys(groups), opts = keys.map((k) => `<option value="${esc(k)}">${esc(groups[k].label)}</option>`).join("");
+  const keep = [$("#ga").value, $("#gb").value];
   $("#ga").innerHTML = opts; $("#gb").innerHTML = opts;
-  if (keys.length > 1) $("#gb").selectedIndex = 1;
+  if (keys.includes(keep[0])) $("#ga").value = keep[0];
+  if (keys.includes(keep[1])) $("#gb").value = keep[1]; else if (keys.length > 1) $("#gb").selectedIndex = 1;
   draw();
 }
 function draw() {
   const A = groups[$("#ga").value], B = groups[$("#gb").value];
-  if (!A || !B) { $("#out").innerHTML = '<div class="notice">ยังไม่มีข้อมูลให้เปรียบเทียบ (ต้องมีอย่างน้อย 1 กลุ่ม)</div>'; return; }
+  if (!A || !B) { $("#out").innerHTML = '<div class="notice">ยังไม่มีข้อมูลให้เปรียบเทียบ ต้องมีผลตัวจำลองหรือคืนที่คนเล่นอย่างน้อยหนึ่งกลุ่ม</div>'; return; }
   const pair = (f) => [A, B].map((x, i) => f(x, i));
-  const bars = (key, ciKey) => barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e[key], ci: x.e[ciKey], color: COLORS[i] })));
+  const bars = (key, ciKey) => barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e[key], ci: x.e[ciKey], color: COLORS[i] })), { left: 30 });
+  const key = `<div class="key"><span><i style="background:var(--a)"></i>A</span><span><i style="background:var(--b)"></i>B</span></div>`;
   const card = (t, body, note = "") => `<div class="card"><h3>${t}</h3>${body}${note ? `<small>${note}</small>` : ""}</div>`;
   const tMax = R.survival.night_length_s || 1;
+  const missing = (xs) => xs.some((x) => !x) ? " บางกลุ่มไม่มีข้อมูลนี้" : "";
   $("#out").innerHTML =
-    card("Catch rate (CI 95%)", bars("catch_rate", "catch_rate_ci95"), `n: A=${A.e.n ?? A.e.nights}, B=${B.e.n ?? B.e.nights}`) +
-    card("Caught-any rate (CI 95%)", bars("caught_any_rate", "caught_any_ci95"), "สัดส่วนคืนที่มีผู้เล่นถูกจับอย่างน้อย 1 คน") +
-    card("Survival (Kaplan–Meier)", survivalChart(pair((x, i) => ({ pts: x.surv, color: COLORS[i] })), tMax),
-      "เส้นฟ้า = A, ส้ม = B · sim รวมทุก bot ของ brain นั้นใน map นี้" + (A.surv && B.surv ? "" : " · บางกลุ่มไม่มีข้อมูล survival")) +
-    card("Truth mass (เฉลี่ยต่อ brain ใน map นี้)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.tm, color: COLORS[i] })), { fmt: (v) => v.toFixed(2) }),
-      "ความน่าจะเป็นที่ฮันเตอร์ให้ตำแหน่งจริงของผู้เล่น · มีเฉพาะ sim") +
-    card("Ladder (gap closed)", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e.gap_closed, color: COLORS[i] })), { fmt: (v) => pct(v, 0) }),
-      "0% = random, 100% = oracle · มีเฉพาะ sim") +
-    card("กลุ่มที่เลือก", `<p class="a">A: ${esc(A.label)}</p><p class="b">B: ${esc(B.label)}</p>`);
+    card("ผู้เล่นถูกจับกี่เปอร์เซ็นต์", bars("catch_rate", "catch_rate_ci95"), `เส้นขาว = ช่วงความเชื่อมั่น 95% · จำนวนคืน A ${A.e.n ?? A.e.nights}, B ${B.e.n ?? B.e.nights}`) +
+    card("คืนที่มีคนถูกจับอย่างน้อยหนึ่งคน", bars("caught_any_rate", "caught_any_ci95"), "นับเป็นคืน ไม่ใช่เป็นคน") +
+    card("ผู้เล่นยังรอดเมื่อเวลาผ่านไป", key + survivalChart(pair((x, i) => ({ pts: x.surv, color: COLORS[i] })), tMax),
+      "Kaplan–Meier นับจนคนแรกถูกจับ ตัวจำลองรวมทุกบอทของสมองนั้นในแผนที่นี้." + missing([A.surv, B.surv])) +
+    card("ปีศาจเดาตำแหน่งถูกแค่ไหนตลอดคืน", key + lineChart(pair((x, i) => ({ pts: x.tmt, color: COLORS[i] })), { max: Math.max(0.2, ...[A, B].flatMap((x) => (x.tmt || []).map((p) => p[1]))) }),
+      `ค่าเฉลี่ยทุก ${R.truth_mass_over_time ? R.truth_mass_over_time.bin_s : 15} วินาที: น้ำหนักที่ความเชื่อของปีศาจวางไว้ตรงที่ผู้เล่นอยู่จริง. สมอง rule กับสุ่มไม่มีความเชื่อจึงไม่มีเส้น.` + missing([A.tmt, B.tmt])) +
+    card("ความแม่นของความเชื่อ เฉลี่ยทั้งคืน", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.tm, color: COLORS[i] })), { left: 30, max: 0.5 }),
+      "มีเฉพาะตัวจำลอง (คนจริงดูได้จากกราฟตามเวลา)") +
+    card("ระยะทางจากสุ่มถึงรู้ตำแหน่ง", barChart(pair((x, i) => ({ label: i ? "B" : "A", value: x.e.gap_closed, color: COLORS[i] })), { left: 30 }),
+      "0% = เท่าปีศาจสุ่ม, 100% = เท่าปีศาจที่รู้ตำแหน่ง · มีเฉพาะตัวจำลอง");
 }
 async function load() {
   const v = $("#exp").value, q = new URLSearchParams();
@@ -54,7 +64,7 @@ async function load() {
   try { R = await getJSON("/v1/report?" + q); } catch (e) { return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
   if (first) {
     first = false;
-    $("#exp").innerHTML = R.meta.sim_available.map((k) => `<option${k === R.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("") || "<option value=''>(ไม่มี sim)</option>";
+    $("#exp").innerHTML = R.meta.sim_available.map((k) => `<option${k === R.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("") || "<option value=''>ยังไม่มีผลตัวจำลอง</option>";
   }
   fill();
 }

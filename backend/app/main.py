@@ -4,7 +4,7 @@
   GET  /v1/params/latest   game servers download the active OpponentModel at start-up
   POST /v1/train           fit a new model from stored nights (X-Api-Key: ADMIN_API_KEY)
   GET  /v1/stats           win rate per hunter condition with 95% CIs and z-tests vs "rule"
-  GET  /                   a small dashboard of the same numbers
+  GET  /                   overview page (static/index.html)
   GET  /healthz
 
 Settings (environment): DATABASE_URL, GAME_API_KEY, ADMIN_API_KEY, MAX_BODY_BYTES.
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import csv
 import hmac
-import html
 import json
 import io
 import os
@@ -25,7 +24,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -283,46 +282,9 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
         return StreamingResponse(rows(), media_type="text/csv")
 
-    @app.get("/", response_class=HTMLResponse)
-    def dashboard(session=Depends(get_session)):
-        s = compute_stats(session)
-        rows = "".join(
-            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{:.0%} ({:.0%}–{:.0%})</td><td>{}</td><td>{}</td></tr>".format(
-                html.escape(name),
-                c["nights"],
-                c["runs"],
-                c["winRate"],
-                *c["winRateCi95"],
-                f"{c['downsPerNight']:.2f}" if c["downsPerNight"] is not None else "-",
-                f"{c['avgPlanMs']:.2f}" if c["avgPlanMs"] is not None else "-",
-            )
-            for name, c in s["conditions"].items()
-        )
-        tests = "".join(
-            f"<li>{html.escape(k)}: z = {v['z']:.2f}, p = {v['p']:.4f}</li>" for k, v in s["winRateTests"].items()
-        )
-        model = s["activeModel"]
-        model_line = (
-            f"{html.escape(model['version'])} — {model['samples']} steps" if model else "none yet (game uses its built-in model)"
-        )
-        return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Night Hunter Stats</title>
-<style>
-:root{{--bg:#111014;--fg:#e8e4de;--muted:#9a948c;--line:#2c2a30;--accent:#c83232}}
-body{{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px 16px;max-width:900px;margin:auto}}
-h1{{color:var(--accent);font-size:24px}} table{{border-collapse:collapse;width:100%}}
-td,th{{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}} th{{color:var(--muted);font-weight:600}}
-.wrap{{overflow-x:auto}} small{{color:var(--muted)}} a{{color:#e8a0a0}}
-</style></head><body>
-<h1>7 Nights Hunter — playtest stats</h1>
-<p><small>{s['totalNights']} nights recorded · player win rate per hunter condition (95% Wilson CI)</small></p>
-<div class="wrap"><table><tr><th>Hunter</th><th>Nights</th><th>Runs</th><th>Players win</th><th>Downs / night</th><th>Plan ms</th></tr>{rows}</table></div>
-<h2>Tests vs {BASELINE}</h2><ul>{tests or '<li>needs nights from the rule condition</li>'}</ul>
-<h2>Opponent model</h2><p>{model_line}</p>
-<h2>Research logs</h2>
-<ul><li><a href="/static/runs.html">Runs / รายการรอบเล่น</a></li><li><a href="/static/replay.html">Replay</a> (เลือกจากรายการ Runs)</li>
-<li><a href="/static/compare.html">Compare / เปรียบเทียบ</a></li><li><a href="/static/report.html">Report / รายงาน</a></li></ul>
-</body></html>"""
+    @app.get("/", include_in_schema=False)
+    def dashboard():
+        return FileResponse(STATIC_DIR / "index.html")
 
     return app
 

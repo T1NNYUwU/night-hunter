@@ -144,4 +144,4 @@ def test_stats_and_dashboard(client):
     assert 0 <= pomcp["winRateCi95"][0] <= pomcp["winRate"] <= pomcp["winRateCi95"][1] <= 1
     assert "pomcp vs rule" in s["winRateTests"]
     page = client.get("/")
-    assert page.status_code == 200 and "Night Hunter" in page.text
+    assert page.status_code == 200 and "7 Nights Hunter" in page.text

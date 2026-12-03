@@ -1,0 +1,66 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>ภาพรวม - 7 Nights Hunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Taviraj:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css"></head><body>
+<nav id="nav"></nav>
+<h1>ปีศาจตาบอดที่ล่าด้วยเสียง</h1>
+<p class="lede">ปีศาจในเกมมองไม่เห็น มันได้ยินแค่เสียงแล้วเดาว่าผู้เล่นอยู่ที่ไหน หน้านี้สรุปว่าสมองแต่ละแบบเดาได้ดีแค่ไหน
+  ทั้งกับบอทในตัวจำลองและกับคนที่เล่นจริง</p>
+<div id="msg"></div>
+<div class="facts" id="facts"></div>
+
+<h2>สมองแต่ละแบบอยู่ตรงไหนระหว่างสุ่มกับรู้ตำแหน่ง</h2>
+<p class="lede">0% = เก่งเท่าปีศาจที่เดินสุ่ม, 100% = เก่งเท่าปีศาจที่รู้ตำแหน่งผู้เล่นตลอด (เฉลี่ยทุกบอท ไม่นับบอทเดินสุ่ม เพราะสุ่มกับรู้ตำแหน่งจับได้เท่ากัน)</p>
+<div class="grid2" id="ladders"></div>
+
+<h2>รอบล่าสุด</h2>
+<div class="wrap"><table><thead><tr><th>ใคร</th><th>สมองปีศาจ</th><th>คืน</th><th>ผล</th><th class="num">เวลา</th><th class="num">ความแม่น</th><th></th></tr></thead><tbody id="latest"></tbody></table></div>
+<p><a href="/static/runs.html">ดูทุกรอบ</a> · <a href="/static/compare.html">เปรียบเทียบสองกลุ่ม</a> · <a href="/static/report.html">รายงานสถิติเต็ม</a></p>
+<script src="/static/app.js"></script>
+<script>
+nav("ภาพรวม");
+function ladder(map, brains) {
+  const rows = Object.entries(brains).sort((a, b) => b[1] - a[1]);
+  const w = 520, L = 170, R = 52, rowH = 30, h = rows.length * rowH + 30, pw = w - L - R;
+  const X = (v) => L + Math.max(0, Math.min(1, v)) * pw;
+  let s = `<svg class="chart ladder" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label(MAP, map))}">`;
+  s += `<line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${h - 20}" stroke="var(--dust)" stroke-dasharray="3 3"/><line x1="${X(1)}" x2="${X(1)}" y1="0" y2="${h - 20}" stroke="var(--dust)" stroke-dasharray="3 3"/>`;
+  s += `<text x="${X(0)}" y="${h - 4}" text-anchor="middle">สุ่ม</text><text x="${X(1)}" y="${h - 4}" text-anchor="middle">รู้ตำแหน่ง</text>`;
+  rows.forEach(([brain, g], i) => {
+    const y = i * rowH + 14;
+    s += `<text x="${L - 10}" y="${y + 4}" text-anchor="end" style="fill:var(--bone)">${esc(label(BRAIN, brain))}</text>`;
+    s += `<line x1="${X(0)}" x2="${X(g)}" y1="${y}" y2="${y}" stroke="var(--blood)" stroke-width="2"/><circle cx="${X(g)}" cy="${y}" r="6" fill="var(--blood)"/>`;
+    s += `<text x="${X(Math.max(g, 0)) + 12}" y="${y + 4}">${pct(g, 0)}</text>`;
+  });
+  return s + "</svg>";
+}
+(async () => {
+  let rep, runs;
+  try { [rep, runs] = await Promise.all([getJSON("/v1/report"), getJSON("/v1/runs?limit=200")]); }
+  catch (e) { return showError($("#msg"), "โหลดข้อมูลไม่สำเร็จ: " + e.message); }
+  const human = runs.filter((r) => r.source !== "sim");
+  const last = human[0];
+  $("#facts").innerHTML = [
+    [rep.meta.human_nights, "คืนที่คนเล่นจริง (ไม่นับออกกลางคืน)"],
+    [new Set(human.map((r) => r.runId)).size, "รอบการเล่นของคนจริง"],
+    [rep.meta.sim_rows.toLocaleString(), "คืนในตัวจำลอง " + (rep.meta.sim_selected ? `(${esc(rep.meta.sim_selected)})` : "")],
+  ].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("");
+
+  const cells = Object.values(rep.sim)[0] || {};
+  const html = Object.entries(cells).map(([map, bots]) => {
+    const acc = {};
+    for (const [bot, brains] of Object.entries(bots)) if (bot !== "wanderer")
+      for (const [brain, e] of Object.entries(brains)) if (e.gap_closed != null && !["random", "oracle"].includes(brain)) (acc[brain] ||= []).push(e.gap_closed);
+    const mean = Object.fromEntries(Object.entries(acc).map(([b, v]) => [b, v.reduce((x, y) => x + y, 0) / v.length]));
+    return Object.keys(mean).length ? `<div class="card"><h3>${esc(label(MAP, map))}</h3>${ladder(map, mean)}</div>` : "";
+  }).join("");
+  $("#ladders").innerHTML = html || '<div class="notice">ยังไม่มีผลจากตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post …</code> ก่อน</div>';
+
+  $("#latest").innerHTML = human.slice(0, 8).map((r) => `<tr><td>${esc(label(SOURCE, r.source))}</td><td>${esc(label(BRAIN, r.condition))}</td>
+    <td class="num">${r.night}</td><td>${result(r.result)}</td><td class="num">${num(r.duration, 0)} วิ</td>
+    <td class="num">${r.meanTruthMass == null ? "-" : pct(r.meanTruthMass, 0)}</td>
+    <td>${r.schema === 2 ? `<a href="/static/replay.html?id=${r.id}">ดูย้อนหลัง</a>` : '<small>ไม่มี log ละเอียด</small>'}</td></tr>`).join("")
+    || '<tr><td colspan="7" class="muted">ยังไม่มีใครเล่น เปิดเกมใน Roblox แล้วเล่นสักคืน ข้อมูลจะขึ้นที่นี่</td></tr>';
+})();
+</script></body></html>

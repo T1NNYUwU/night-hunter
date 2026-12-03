@@ -1,16 +1,21 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Report - 7 Nights Hunter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>รายงาน - 7 Nights Hunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Taviraj:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1>รายงานผลการทดลอง</h1>
-<div class="row"><label>ชุดการทดลอง (experiment@commit) <select id="exp"></select></label>
-  <a href="/v1/export/nights.csv" download>nights.csv</a><a href="/v1/export/sim_results.csv" download>sim_results.csv</a></div>
+<p class="lede">ตัวเลขทั้งหมดสำหรับเล่มรายงาน ตารางตัวจำลองแยกตามแผนที่ แถว = บอท, คอลัมน์ = สมองปีศาจ</p>
+<div class="row"><label>ชุดผลตัวจำลอง <select id="exp"></select></label>
+  <a href="/v1/export/nights.csv" download>ดาวน์โหลด nights.csv</a><a href="/v1/export/sim_results.csv" download>ดาวน์โหลด sim_results.csv</a></div>
 <div id="msg"></div><div id="out"></div>
 <script src="/static/app.js"></script>
 <script>
-nav("Report");
+nav("รายงาน");
 const tbl = (head, rows) => `<div class="wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 const td = (v, c = "") => `<td class="${c}">${v}</td>`;
+const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "oracle"];
+const sig = (m) => (!m ? "" : m.p < 0.001 ? " ***" : m.p < 0.01 ? " **" : m.p < 0.05 ? " *" : "");
 let first = true;
 async function load() {
   const v = $("#exp").value, q = new URLSearchParams();
@@ -20,33 +25,49 @@ async function load() {
   $("#msg").innerHTML = "";
   if (first) {
     first = false;
-    $("#exp").innerHTML = (r.meta.sim_available.length ? "" : "<option value=''>(ไม่มีข้อมูล sim)</option>") +
+    $("#exp").innerHTML = (r.meta.sim_available.length ? "" : "<option value=''>ยังไม่มีผลตัวจำลอง</option>") +
       r.meta.sim_available.map((k) => `<option${k === r.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("");
   }
   let h = "";
-  const simRows = [];
-  for (const tree of Object.values(r.sim)) for (const [map, bots] of Object.entries(tree)) for (const [bot, brains] of Object.entries(bots))
-    for (const [brain, e] of Object.entries(brains)) {
-      const m = e.mcnemar_vs_rule;
-      simRows.push(`<tr>${td(esc(map))}${td(esc(bot))}${td(esc(brain))}${td(e.n, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}${td(num(e.gap_closed), "num")}${td(m ? `p=${num(m.p, 4)} (${m.test}, n10=${m.n10}, n01=${m.n01}, คู่=${m.pairs})` : "-")}</tr>`);
-    }
-  h += `<h2>Sim (${esc(r.meta.sim_selected || "-")})</h2>` + (simRows.length ? tbl(["map", "bot", "brain", "n", "catch rate (CI95)", "caught-any (CI95)", "gap closed", "McNemar vs rule"], simRows) : '<div class="notice">ยังไม่มีผล sim</div>');
+  const tree = Object.values(r.sim)[0] || {};
+  for (const [map, bots] of Object.entries(tree)) {
+    const brains = ORDER.filter((b) => Object.values(bots).some((x) => x[b])).concat(
+      [...new Set(Object.values(bots).flatMap(Object.keys))].filter((b) => !ORDER.includes(b)));
+    h += `<h2>${esc(label(MAP, map))}</h2>` + tbl(["", ...brains.map((b) => esc(label(BRAIN, b)))],
+      Object.entries(bots).map(([bot, cells]) => `<tr>${td(esc(label(BOT, bot)))}${brains.map((b) => {
+        const e = cells[b]; if (!e) return td("-", "num");
+        const m = e.mcnemar_vs_rule;
+        return td(`${pct(e.catch_rate)}${sig(m)}<br><small>${pct(e.catch_rate_ci95[0], 0)}–${pct(e.catch_rate_ci95[1], 0)}${e.gap_closed != null ? ` · ${pct(e.gap_closed, 0)}` : ""}</small>`, "num");
+      }).join("")}</tr>`));
+  }
+  h = (h ? `<p><small>ในช่อง: ผู้เล่นถูกจับ % (ช่วงความเชื่อมั่น 95% · ระยะจากสุ่มถึงรู้ตำแหน่ง) · ดาว = ต่างจาก rule แบบ McNemar (* p&lt;.05, ** p&lt;.01, *** p&lt;.001) · ชุด ${esc(r.meta.sim_selected || "")}</small></p>` : '<div class="notice">ยังไม่มีผลตัวจำลอง</div>') + h;
+
+  const mc = [];
+  for (const [map, bots] of Object.entries(tree)) for (const [bot, cells] of Object.entries(bots)) for (const [b, e] of Object.entries(cells)) {
+    const m = e.mcnemar_vs_rule; if (!m) continue;
+    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}${td(m.pairs, "num")}${td(esc(m.test))}</tr>`);
+  }
+  if (mc.length) h += `<h2>ทดสอบคู่กับ rule (McNemar)</h2><p><small>n10 = คืนที่สมองนี้จับได้แต่ rule จับไม่ได้ (seed เดียวกัน), n01 = กลับกัน</small></p>` +
+    tbl(["แผนที่", "บอท", "สมอง", "p", "n10", "n01", "คู่", "แบบ"], mc);
+
   const hc = Object.entries(r.human.conditions);
-  h += "<h2>ผู้เล่นจริง (human)</h2>" + (hc.length ? tbl(["condition", "nights", "runs", "catch rate (CI95)", "caught-any (CI95)"],
-    hc.map(([c, e]) => `<tr>${td(esc(c))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`)) : '<div class="notice">ยังไม่มีข้อมูลผู้เล่นจริง</div>');
+  h += "<h2>คนเล่นจริง</h2>" + (hc.length ? tbl(["สมองปีศาจ", "คืน", "รอบ", "ผู้เล่นถูกจับ (CI95)", "คืนที่มีคนถูกจับ (CI95)"],
+    hc.map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`))
+    : '<div class="notice">ยังไม่มีคืนที่คนเล่นจริง</div>');
   const ml = r.human.mixed_logit;
-  if (ml) h += "<h3>Mixed logit</h3>" + (ml.effects ? tbl(["condition", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
-    `<tr>${td(esc(c))}${td(num(e.odds_ratio), "num")}${td(num(e.log_odds), "num")}${td(num(e.ci95[0], 2) + " … " + num(e.ci95[1], 2), "num")}</tr>`)) + `<small>reference = ${esc(ml.reference)}</small>` : `<p class="muted">${esc(ml.note)}</p>`);
+  if (ml) h += "<h3 style='margin-top:18px'>Mixed logit (สุ่มผลของแต่ละรอบ)</h3>" + (ml.effects ? tbl(["สมองปีศาจ", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
+    `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio), "num")}${td(num(e.log_odds), "num")}${td(num(e.ci95[0], 2) + " … " + num(e.ci95[1], 2), "num")}</tr>`)) + `<small>เทียบกับ ${esc(label(BRAIN, ml.reference))}</small>` : `<p class="muted">${esc(ml.note)}</p>`);
   const s2r = r.sim_to_real;
-  h += "<h2>Sim → จริง</h2>" + tbl(["condition", "sim", "human"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(c))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
-    `<p>Spearman ρ = ${s2r.spearman == null ? "- (ต้องมี ≥ 3 conditions ร่วม)" : num(s2r.spearman)}</p>`;
-  const lrs = Object.entries(r.survival.logrank_p_sim || {}).map(([m, p]) => `${esc(m)} ${num(p, 4)}`).join(", ") || "-";
-  h += `<h2>Survival</h2><p>log-rank p ทุก brain ในแต่ละ map (sim) = ${lrs}; (human) = ${num(r.survival.logrank_p_human, 4)} · human ที่ไม่มีเวลา (ไม่นับ) = ${r.meta.survival_human_excluded_untimed}</p>`;
-  h += "<h2>หมายเหตุ</h2><ul>" + r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join("") + "</ul>";
-  h += `<p><small>sim rows ${r.meta.sim_rows} · human nights ${r.meta.human_nights} · seed ซ้ำที่ตัดออก ${r.meta.sim_duplicate_seeds_dropped} · สร้างเมื่อ ${esc(r.meta.generated_at)}</small></p>`;
+  h += "<h2>ตัวจำลองกับคนจริงสอดคล้องกันไหม</h2>" + tbl(["สมองปีศาจ", "ตัวจำลอง", "คนจริง"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
+    `<p>Spearman ρ = ${s2r.spearman == null ? "- <small>(ต้องมีอย่างน้อย 3 สมองที่มีทั้งสองฝั่ง)</small>" : num(s2r.spearman)}</p>`;
+  const lrs = Object.entries(r.survival.logrank_p_sim || {}).map(([m, p]) => `${esc(label(MAP, m))} p = ${num(p, 4)}`).join(", ") || "-";
+  h += `<h2>เวลารอด</h2><p>log-rank ทุกสมองในแผนที่เดียวกัน (ตัวจำลอง): ${lrs}<br>คนจริง: p = ${num(r.survival.logrank_p_human, 4)} · คืนที่ไม่มีเวลา (ไม่นับ) ${r.meta.survival_human_excluded_untimed}</p>`;
   const fq = q.toString() ? "?" + q : "";
-  h += "<h2>กราฟ</h2><div class='grid2'>" + ["catch", "survival", "truthmass", "ladder"].map((n) =>
-    `<div class="card"><h3>${n}</h3><img class="fig" alt="${n}" src="/v1/report/figures/${n}.png${fq}"><p><a href="/v1/report/figures/${n}.png${fq}" download="${n}.png">ดาวน์โหลด ${n}.png</a></p></div>`).join("") + "</div>";
+  const FIG = { catch: "อัตราถูกจับ", survival: "เวลารอด", truthmass: "ความแม่นของความเชื่อ", ladder: "ระยะจากสุ่มถึงรู้ตำแหน่ง" };
+  h += "<h2>รูปสำหรับเล่ม</h2><div class='grid2'>" + Object.entries(FIG).map(([n, t]) =>
+    `<div class="card"><h3>${t}</h3><img class="fig" alt="${t}" loading="lazy" src="/v1/report/figures/${n}.png${fq}"><small><a href="/v1/report/figures/${n}.png${fq}" download="${n}.png">ดาวน์โหลด ${n}.png</a></small></div>`).join("") + "</div>";
+  h += "<h2>หมายเหตุวิธีคำนวณ</h2><ul>" + r.meta.notes.map((n) => `<li><small>${esc(n)}</small></li>`).join("") + "</ul>";
+  h += `<p><small>ตัวจำลอง ${r.meta.sim_rows} คืน · คนจริง ${r.meta.human_nights} คืน · seed ซ้ำที่ตัดออก ${r.meta.sim_duplicate_seeds_dropped} · สร้างเมื่อ ${esc(new Date(r.meta.generated_at).toLocaleString("th-TH"))}</small></p>`;
   $("#out").innerHTML = h;
 }
 $("#exp").addEventListener("change", load);
