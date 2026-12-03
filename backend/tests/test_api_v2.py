@@ -140,6 +140,9 @@ def test_sim_and_aborted_nights_do_not_change_stats(client):
     assert after == before
     assert after["totalNights"] == 1 and after["conditions"]["pomcp"]["wins"] == 1
     assert client.get("/").status_code == 200
+    human = client.get("/v1/runs?source=human").json()
+    assert {r["source"] for r in human} == {"closed"} and len(human) == 2  # the real night and the aborted one, not the sim
+    assert {r["source"] for r in client.get("/v1/runs?source=sim").json()} == {"sim"}
 
 
 def test_long_run_id_is_rejected(client):

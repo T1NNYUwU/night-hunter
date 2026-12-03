@@ -5,23 +5,24 @@
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1>รอบที่เล่น</h1>
-<p class="lede">ทุกคืนที่เกมส่งมา ใหม่สุดอยู่บน กด “ดูย้อนหลัง” เพื่อดูว่าปีศาจได้ยินอะไร เชื่ออะไร และตัดสินใจอย่างไรในแต่ละวินาที</p>
+<p class="lede">ทุกคืนที่บันทึกไว้ ใหม่สุดอยู่บน ผู้เล่นจริงมาจากเกมใน Roblox ตัวจำลองคือคืนตัวอย่างที่บอทเล่นตอนรันการทดลอง กดดูย้อนหลังเพื่อดูว่าปีศาจได้ยินอะไร เชื่ออะไร และตัดสินใจอย่างไรในแต่ละวินาที</p>
 <div class="row">
-  <label>ใคร <select id="source"><option value="">ทั้งหมด</option></select></label>
+  <div class="seg" id="who" role="group" aria-label="แหล่งข้อมูล"><button data-s="human" class="on">ผู้เล่นจริง</button><button data-s="sim">ตัวจำลอง</button></div>
   <label>สมองปีศาจ <select id="condition"><option value="">ทั้งหมด</option></select></label>
   <label>คืนที่ <input id="night" type="number" min="1" placeholder="ทั้งหมด"></label>
   <small id="count" aria-live="polite"></small>
 </div>
 <div id="msg"></div>
-<div class="wrap"><table><thead><tr><th>#</th><th>ใคร</th><th>สมองปีศาจ</th><th class="num">คืน</th><th>ผล</th><th class="num">เวลา</th><th class="num">ผู้เล่น</th>
+<div class="wrap"><table><thead><tr><th>#</th><th>ใคร</th><th>Brain</th><th class="num">คืน</th><th>ผล</th><th class="num">เวลา</th><th class="num">ผู้เล่น</th>
   <th class="num" title="ความน่าจะเป็นที่ปีศาจวางไว้ตรงตำแหน่งจริงของผู้เล่น เฉลี่ยทั้งคืน">ความแม่นของความเชื่อ</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 <p><small>ความแม่นของความเชื่อ = ปีศาจให้น้ำหนักกับห้องที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้)</small></p>
 <script src="/static/app.js"></script>
 <script>
 nav("รอบที่เล่น");
-const sel = { source: $("#source"), condition: $("#condition"), night: $("#night") };
+const sel = { condition: $("#condition"), night: $("#night") };
+let who = "human";
 async function load() {
-  const q = new URLSearchParams({ limit: 1000 });
+  const q = new URLSearchParams({ limit: 1000, source: who });
   for (const k in sel) if (sel[k].value !== "") q.set(k, sel[k].value);
   try {
     const rows = await getJSON("/v1/runs?" + q);
@@ -35,10 +36,14 @@ async function load() {
   } catch (e) { showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
 }
 (async () => {
-  const all = (await load()) || [];
-  const names = { source: SOURCE, condition: BRAIN };
-  for (const k of ["source", "condition"])
-    [...new Set(all.map((r) => r[k]))].sort().forEach((v) => sel[k].insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(label(names[k], v))}</option>`));
+  await load();
+  Object.keys(BRAIN).forEach((v) => sel.condition.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(BRAIN[v])}</option>`));
+  $("#who").addEventListener("click", (e) => {
+    if (!e.target.dataset.s) return;
+    who = e.target.dataset.s;
+    document.querySelectorAll("#who button").forEach((b) => b.classList.toggle("on", b === e.target));
+    load();
+  });
   for (const k in sel) sel[k].addEventListener("change", load);
   sel.night.addEventListener("input", load);
 })();

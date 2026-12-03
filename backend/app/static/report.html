@@ -40,7 +40,7 @@ async function load() {
         return td(`${pct(e.catch_rate)}${sig(m)}<small>${pct(e.catch_rate_ci95[0], 0)}–${pct(e.catch_rate_ci95[1], 0)}</small>${e.gap_closed != null ? `<small>ระยะ ${pct(e.gap_closed, 0)}</small>` : ""}`, "cell num");
       }).join("")}</tr>`));
   }
-  h = (h ? `<p><small>แต่ละช่องคือเปอร์เซ็นต์ผู้เล่นที่ถูกจับ บรรทัดถัดไปคือช่วงความเชื่อมั่น 95% และระยะจากสุ่มถึงรู้ตำแหน่ง ดาวแปลว่าต่างจากสมองกฎตายตัวแบบ McNemar (* p&lt;.05, ** p&lt;.01, *** p&lt;.001) ชุดผล <code>${esc(r.meta.sim_selected || "")}</code></small></p>` : '<div class="notice">ยังไม่มีผลตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post &lt;url&gt;</code> แล้วตารางจะขึ้นที่นี่</div>') + h;
+  h = (h ? `<p><small>แต่ละช่องคือเปอร์เซ็นต์ผู้เล่นที่ถูกจับ บรรทัดถัดไปคือช่วงความเชื่อมั่น 95% และระยะจากสุ่มถึงรู้ตำแหน่ง ดาวแปลว่าต่างจากสมอง Rule แบบ McNemar (* p&lt;.05, ** p&lt;.01, *** p&lt;.001) ชุดผล <code>${esc(r.meta.sim_selected || "")}</code></small></p>` : '<div class="notice">ยังไม่มีผลตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post &lt;url&gt;</code> แล้วตารางจะขึ้นที่นี่</div>') + h;
 
   const mc = [];
   for (const [map, bots] of Object.entries(tree)) for (const [bot, cells] of Object.entries(bots)) for (const [b, e] of Object.entries(cells)) {

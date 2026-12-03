@@ -56,7 +56,7 @@ function draw() {
     <div class="card"><h3>ผู้เล่นยังรอดเมื่อเวลาผ่านไป</h3>${key}${none([A.surv, B.surv]) || survivalChart([A, B].map((x, i) => ({ pts: x.surv, color: COLORS[i], name: "AB"[i] })), tMax)}
       <small>Kaplan–Meier นับจนคนแรกถูกจับ ฝั่งตัวจำลองรวมทุกบอทของสมองนั้นในแผนที่เดียวกัน</small></div>
     <div class="card"><h3>ปีศาจเดาตำแหน่งถูกแค่ไหนตลอดคืน</h3>${key}${none([A.tmt, B.tmt]) || lineChart([A, B].map((x, i) => ({ pts: x.tmt, color: COLORS[i], name: "AB"[i] })), { max: tmMax })}
-      <small>ค่าเฉลี่ยทุก ${(R.truth_mass_over_time || {}).bin_s || 15} วินาทีของน้ำหนักที่ความเชื่อของปีศาจวางไว้ตรงห้องที่ผู้เล่นอยู่จริง สมองกฎตายตัวกับสุ่มไม่มีความเชื่อจึงไม่มีเส้น</small></div></div>`;
+      <small>ค่าเฉลี่ยทุก ${(R.truth_mass_over_time || {}).bin_s || 15} วินาทีของน้ำหนักที่ความเชื่อของปีศาจวางไว้ตรงห้องที่ผู้เล่นอยู่จริง สมอง Rule กับ Random ไม่มีความเชื่อจึงไม่มีเส้น</small></div></div>`;
 }
 async function load() {
   const v = $("#exp").value, q = new URLSearchParams();

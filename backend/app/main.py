@@ -239,6 +239,8 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         session=Depends(get_session),
     ):
         q = select(Night).order_by(Night.id.desc()).limit(limit)
+        if source == "human":  # every real player (closed + public), i.e. not the simulator
+            q, source = q.where(Night.source != "sim"), None
         for col, val in ((Night.source, source), (Night.condition, condition), (Night.night, night)):
             if val is not None:
                 q = q.where(col == val)

@@ -29,8 +29,8 @@ function nav(active) {
 function showError(el, msg) { el.innerHTML = `<div class="notice err">${esc(msg)}</div>`; }
 
 // ---- words people read instead of internal ids ----------------------------------
-const BRAIN = { rule: "กฎตายตัว", belief: "ความเชื่อ", pomcp: "วางแผน (POMCP)", "pomcp+model": "วางแผน + โมเดลผู้เล่น",
-  random: "สุ่ม (พื้นล่าง)", oracle: "รู้ตำแหน่ง (เพดาน)" };
+const BRAIN = { rule: "Rule", belief: "Belief", pomcp: "POMCP", "pomcp+model": "POMCP + player model",
+  random: "Random (floor)", oracle: "Oracle (ceiling)" };
 // colour follows the brain everywhere; baselines stay neutral
 const BRAIN_COLOR = { rule: "var(--c1)", belief: "var(--c2)", pomcp: "var(--c3)", "pomcp+model": "var(--c4)", random: "var(--text-3)", oracle: "var(--text-2)" };
 const BOT = { hider: "บอทซ่อนตู้", collector: "บอทเก็บของ", decoy: "บอทปาของล่อ", wanderer: "บอทเดินสุ่ม" };
