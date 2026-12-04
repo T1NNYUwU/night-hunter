@@ -143,6 +143,7 @@ async function init() {
   $("#play").addEventListener("click", togglePlay);
   [1, 4, 8].forEach((n) => $("#s" + n).addEventListener("click", () => setSpeed(n)));
   window.addEventListener("resize", draw);
+  document.fonts.ready.then(draw); // web fonts change line heights after the first draw
   document.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
     if (e.code === "Space") { e.preventDefault(); togglePlay(); } });
   const head = document.createElement("div"); head.className = "rhead"; head.append($("#title"), $("#meta"));
