@@ -6,7 +6,9 @@
 <nav id="nav"></nav>
 <h1>รายงานผลการทดลอง</h1>
 <p class="lede">ตัวเลขทั้งหมดสำหรับเล่มรายงาน ตารางตัวจำลองแยกตามแผนที่ แต่ละแถวคือบอท แต่ละคอลัมน์คือสมองปีศาจ</p>
-<div class="row"><label>ชุดผลตัวจำลอง <select id="exp"></select></label>
+<h2 class="sub" style="margin-bottom:10px">เลือกชุดผลตัวจำลอง</h2>
+<div class="sets" id="sets" role="radiogroup" aria-label="ชุดผลตัวจำลอง"></div>
+<div class="row" style="margin-top:12px">
   <span class="links"><a href="/v1/export/nights.csv" download>ดาวน์โหลด nights.csv</a><a href="/v1/export/sim_results.csv" download>ดาวน์โหลด sim_results.csv</a></span></div>
 <div id="msg"></div><div id="out"></div>
 <script src="/static/app.js"></script>
@@ -16,18 +18,31 @@ const tbl = (head, rows) => `<div class="wrap"><table><thead><tr>${head.map((h) 
 const td = (v, c = "") => `<td class="${c}">${v}</td>`;
 const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "oracle"];
 const sig = (m) => (!m ? "" : m.p < 0.001 ? " ***" : m.p < 0.01 ? " **" : m.p < 0.05 ? " *" : "");
-let first = true;
+// what each simulator run is, by experiment name (the part before @commit)
+const SETS = {
+  main: ["ชุดหลัก, โลกแบบง่าย", "ทั้ง 2 แผนที่, สมอง 6 แบบ × บอท 4 แบบ × 200 คืน ทุกห้องห่างกันเท่ากัน ถูกจับแล้วออกเลย ปีศาจเดิน 13 ได้ยิน 0.9"],
+  heldout: ["ทดสอบโมเดลผู้เล่น", "เทียบโมเดลที่ฝึกจากบอททุกแบบ (fit) กับโมเดลที่ไม่เคยเห็นบอทตัวที่ทดสอบ (heldout) ตั้งค่าเหมือนชุดหลัก"],
+  "game-n1": ["โลกเหมือนเกม, คืนที่ 1", "คฤหาสน์ 25 ห้อง ระยะเดินจริงตามผังบ้าน ช่วยเพื่อนที่ล้มได้ ปีศาจเดิน 10 พุ่ง 15 ได้ยิน 0.75 ต้องเก็บของ 3 ชิ้น"],
+  "game-n4": ["โลกเหมือนเกม, คืนที่ 4", "เหมือนคืนที่ 1 แต่ปีศาจเดิน 13 พุ่ง 18 ได้ยิน 0.9 (เท่าชุดหลัก) ต้องเก็บของ 6 ชิ้น"],
+};
+const setName = (k) => k.slice(0, k.lastIndexOf("@"));
+let chosen = new URLSearchParams(location.search).get("set") || "";
+function sets(available, selected) {
+  $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || [setName(k), ""];
+    return `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(d[0])}</b><small>${esc(d[1])}</small><code>${esc(k)}</code></button>`; }).join("")
+    : '<p class="muted">ยังไม่มีผลตัวจำลอง</p>';
+}
 async function load() {
-  const v = $("#exp").value, q = new URLSearchParams();
+  const v = chosen, q = new URLSearchParams();
   if (v) { const i = v.lastIndexOf("@"); q.set("experiment", v.slice(0, i)); q.set("commit", v.slice(i + 1)); }
   let r;
-  try { r = await getJSON("/v1/report?" + q); } catch (e) { return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+  $("#out").style.opacity = 0.35;
+  try { r = await getJSON("/v1/report?" + q); } catch (e) { $("#out").style.opacity = ""; return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+  $("#out").style.opacity = "";
   $("#msg").innerHTML = "";
-  if (first) {
-    first = false;
-    $("#exp").innerHTML = (r.meta.sim_available.length ? "" : "<option value=''>ยังไม่มีผลตัวจำลอง</option>") +
-      r.meta.sim_available.map((k) => `<option${k === r.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("");
-  }
+  chosen = r.meta.sim_selected || "";
+  sets(r.meta.sim_available, chosen);
+  history.replaceState(null, "", location.pathname + (chosen ? "?set=" + encodeURIComponent(chosen) : ""));
   let h = "";
   const tree = Object.values(r.sim)[0] || {};
   for (const [map, bots] of Object.entries(tree)) {
@@ -40,7 +55,7 @@ async function load() {
         return td(`${pct(e.catch_rate)}${sig(m)}<small>${pct(e.catch_rate_ci95[0], 0)}–${pct(e.catch_rate_ci95[1], 0)}</small>${e.gap_closed != null ? `<small>ระยะ ${pct(e.gap_closed, 0)}</small>` : ""}`, "cell num");
       }).join("")}</tr>`));
   }
-  h = (h ? `<p><small>แต่ละช่องคือเปอร์เซ็นต์ผู้เล่นที่ถูกจับ บรรทัดถัดไปคือช่วงความเชื่อมั่น 95% และระยะจากสุ่มถึงรู้ตำแหน่ง ดาวแปลว่าต่างจากสมอง Rule แบบ McNemar (* p&lt;.05, ** p&lt;.01, *** p&lt;.001) ชุดผล <code>${esc(r.meta.sim_selected || "")}</code></small></p>` : '<div class="notice">ยังไม่มีผลตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post &lt;url&gt;</code> แล้วตารางจะขึ้นที่นี่</div>') + h;
+  h = (h ? `<p><small>แต่ละช่องคือเปอร์เซ็นต์ผู้เล่นที่ถูกจับ บรรทัดถัดไปคือช่วงความเชื่อมั่น 95% และระยะจากสุ่มถึงรู้ตำแหน่ง ดาวแปลว่าต่างจากสมอง Rule แบบ McNemar (* p&lt;.05, ** p&lt;.01, *** p&lt;.001) ชุดผล <code>${esc(r.meta.sim_selected || "")}</code></small></p>` + (SETS[setName(r.meta.sim_selected || "@")] ? `<p class="setnow">กำลังดู: <b>${esc(SETS[setName(r.meta.sim_selected)][0])}</b></p>` : "") : '<div class="notice">ยังไม่มีผลตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post &lt;url&gt;</code> แล้วตารางจะขึ้นที่นี่</div>') + h;
 
   const mc = [];
   for (const [map, bots] of Object.entries(tree)) for (const [bot, cells] of Object.entries(bots)) for (const [b, e] of Object.entries(cells)) {
@@ -70,6 +85,6 @@ async function load() {
   h += `<p><small>ตัวจำลอง ${r.meta.sim_rows} คืน, คนจริง ${r.meta.human_nights} คืน, ตัด seed ซ้ำ ${r.meta.sim_duplicate_seeds_dropped} คืน, สร้างเมื่อ ${esc(new Date(r.meta.generated_at).toLocaleString("th-TH"))}</small></p>`;
   $("#out").innerHTML = h;
 }
-$("#exp").addEventListener("change", load);
+$("#sets").addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (!b || b.dataset.k === chosen) return; chosen = b.dataset.k; sets([...document.querySelectorAll("#sets button")].map((x) => x.dataset.k), chosen); load(); });
 load();
 </script></body></html>

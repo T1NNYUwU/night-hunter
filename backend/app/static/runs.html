@@ -8,43 +8,105 @@
 <p class="lede">ทุกคืนที่บันทึกไว้ ใหม่สุดอยู่บน ผู้เล่นจริงมาจากเกมใน Roblox ตัวจำลองคือคืนตัวอย่างที่บอทเล่นตอนรันการทดลอง กดดูย้อนหลังเพื่อดูว่าปีศาจได้ยินอะไร เชื่ออะไร และตัดสินใจอย่างไรในแต่ละวินาที</p>
 <div class="row">
   <div class="seg" id="who" role="group" aria-label="แหล่งข้อมูล"><button data-s="human" class="on">ผู้เล่นจริง</button><button data-s="sim">ตัวจำลอง</button></div>
-  <label>สมองปีศาจ <select id="condition"><option value="">ทั้งหมด</option></select></label>
-  <label>คืนที่ <input id="night" type="number" min="1" placeholder="ทั้งหมด"></label>
-  <small id="count" aria-live="polite"></small>
+  <label>สมองปีศาจ <select id="f-condition"><option value="">ทั้งหมด</option></select></label>
+  <label>คืนที่ <select id="f-night"><option value="">ทั้งหมด</option></select></label>
+  <label>ผล <select id="f-result"><option value="">ทั้งหมด</option><option value="survived">รอด</option><option value="caught">ปีศาจชนะ</option><option value="left">ออกกลางคืน</option></select></label>
+  <label>แผนที่ <select id="f-map"><option value="">ทั้งหมด</option></select></label>
 </div>
+<div class="row">
+  <label><input id="f-log" type="checkbox" style="height:auto;width:auto;margin-right:6px">เฉพาะคืนที่ดูย้อนหลังได้</label>
+  <label>ค้นหา run <input id="f-q" type="search" placeholder="เช่น sim-470a85d หรือ hider" style="width:240px"></label>
+  <button id="reset">ล้างตัวกรอง</button>
+  <a id="csv" href="#" download="nights.csv">ดาวน์โหลดที่เห็นเป็น CSV</a>
+</div>
+<p id="summary" class="summary" aria-live="polite"></p>
 <div id="msg"></div>
-<div class="wrap"><table><thead><tr><th>#</th><th>ใคร</th><th>Brain</th><th class="num">คืน</th><th>ผล</th><th class="num">เวลา</th><th class="num">ผู้เล่น</th>
-  <th class="num" title="ความน่าจะเป็นที่ปีศาจวางไว้ตรงตำแหน่งจริงของผู้เล่น เฉลี่ยทั้งคืน">ความแม่นของความเชื่อ</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-<p><small>ความแม่นของความเชื่อ = ปีศาจให้น้ำหนักกับห้องที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้)</small></p>
+<div class="wrap"><table class="sortable"><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+<p><small>กดหัวคอลัมน์เพื่อเรียง กดซ้ำเพื่อสลับมากไปน้อย ความแม่นของความเชื่อ = ปีศาจให้น้ำหนักกับที่ที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้) ภารกิจ = ของที่เก็บได้ / ที่ต้องเก็บ</small></p>
 <script src="/static/app.js"></script>
 <script>
 nav("รอบที่เล่น");
-const sel = { condition: $("#condition"), night: $("#night") };
-let who = "human";
-async function load() {
-  const q = new URLSearchParams({ limit: 1000, source: who });
-  for (const k in sel) if (sel[k].value !== "") q.set(k, sel[k].value);
-  try {
-    const rows = await getJSON("/v1/runs?" + q);
-    $("#msg").innerHTML = rows.length ? "" : '<div class="notice">ไม่มีคืนที่ตรงกับตัวกรองนี้ ลองเลือก “ทั้งหมด”</div>';
-    $("#count").textContent = rows.length + " คืน";
-    $("#rows").innerHTML = rows.map((r) => `<tr><td class="id">${r.id}</td><td>${esc(label(SOURCE, r.source))}</td><td>${esc(label(BRAIN, r.condition))}</td>
-      <td class="num">${r.night}</td><td>${result(r.result)}</td><td class="num">${num(r.duration, 0)} วิ</td><td class="num">${r.players}</td>
-      <td class="num">${r.meanTruthMass == null ? "-" : `${pct(r.meanTruthMass, 0)}<span class="meter"><i style="width:${Math.min(100, r.meanTruthMass * 100)}%"></i></span>`}</td>
-      <td>${r.schema === 2 ? `<a href="/static/replay.html?id=${r.id}">ดูย้อนหลัง</a>` : '<small>ไม่มี log ละเอียด</small>'}</td></tr>`).join("");
-    return rows;
-  } catch (e) { showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+const OUTCOME = (r) => (r === "aborted" ? "left" : ["Win", "Survived", "Complete"].includes(r) ? "survived" : "caught");
+const day = (iso) => (iso ? new Date(iso).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
+// [key, header, value for sorting, cell html, numeric column]
+const COLS = [
+  ["id", "#", (r) => r.id, (r) => `<span class="id">${r.id}</span>`, false],
+  ["receivedAt", "วันที่", (r) => r.receivedAt, (r) => `<small>${esc(day(r.receivedAt))}</small>`, false],
+  ["source", "ใคร", (r) => r.source, (r) => esc(label(SOURCE, r.source)), false],
+  ["condition", "สมองปีศาจ", (r) => r.condition, (r) => `<span class="dot" style="background:${BRAIN_COLOR[r.condition] || "var(--text-3)"}"></span>${esc(label(BRAIN, r.condition))}`, false],
+  ["mapId", "แผนที่", (r) => r.mapId, (r) => esc(label(MAP, r.mapId)), false],
+  ["night", "คืน", (r) => r.night, (r) => r.night, true],
+  ["result", "ผล", (r) => OUTCOME(r.result), (r) => result(r.result), false],
+  ["progress", "ภารกิจ", (r) => (r.goal ? r.progress / r.goal : null), (r) => (r.goal ? `${r.progress} / ${r.goal}` : "-"), true],
+  ["downs", "ล้ม", (r) => r.downs, (r) => r.downs ?? "-", true],
+  ["duration", "เวลา", (r) => r.duration, (r) => `${num(r.duration, 0)} วิ`, true],
+  ["players", "ผู้เล่น", (r) => r.players, (r) => r.players, true],
+  ["meanTruthMass", "ความแม่นของความเชื่อ", (r) => r.meanTruthMass, (r) => (r.meanTruthMass == null ? "-" : `${pct(r.meanTruthMass, 0)}<span class="meter"><i style="width:${Math.min(100, r.meanTruthMass * 100)}%"></i></span>`), true],
+];
+const F = { condition: $("#f-condition"), night: $("#f-night"), result: $("#f-result"), map: $("#f-map"), log: $("#f-log"), q: $("#f-q") };
+const url = new URLSearchParams(location.search);
+let who = url.get("who") === "sim" ? "sim" : "human", all = [], shown = [];
+let sortKey = url.get("sort") || "id", sortDir = url.get("dir") === "asc" ? 1 : -1;
+
+function state() {  // filters and sort live in the address, so a view can be shared or reloaded
+  const q = new URLSearchParams();
+  if (who !== "human") q.set("who", who);
+  for (const k in F) { const v = F[k].type === "checkbox" ? (F[k].checked ? "1" : "") : F[k].value; if (v) q.set(k, v); }
+  if (sortKey !== "id" || sortDir !== -1) { q.set("sort", sortKey); q.set("dir", sortDir > 0 ? "asc" : "desc"); }
+  history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
 }
-(async () => {
-  await load();
-  Object.keys(BRAIN).forEach((v) => sel.condition.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(BRAIN[v])}</option>`));
-  $("#who").addEventListener("click", (e) => {
-    if (!e.target.dataset.s) return;
-    who = e.target.dataset.s;
-    document.querySelectorAll("#who button").forEach((b) => b.classList.toggle("on", b === e.target));
-    load();
-  });
-  for (const k in sel) sel[k].addEventListener("change", load);
-  sel.night.addEventListener("input", load);
-})();
+function options(sel, values, text) {
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">ทั้งหมด</option>' + values.map((v) => `<option value="${esc(v)}">${esc(text(v))}</option>`).join("");
+  sel.value = values.map(String).includes(keep) ? keep : "";
+}
+function render() {
+  const q = F.q.value.trim().toLowerCase();
+  shown = all.filter((r) => (!F.condition.value || r.condition === F.condition.value) && (!F.night.value || String(r.night) === F.night.value)
+    && (!F.result.value || OUTCOME(r.result) === F.result.value) && (!F.map.value || r.mapId === F.map.value)
+    && (!F.log.checked || r.schema === 2) && (!q || String(r.runId).toLowerCase().includes(q)));
+  const col = COLS.find((c) => c[0] === sortKey) || COLS[0], get = col[2];
+  shown.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return y == null ? 0 : 1; if (y == null) return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * sortDir || b.id - a.id; });
+  $("#head").innerHTML = COLS.map(([k, t, , , n]) => `<th class="${n ? "num" : ""}" aria-sort="${k === sortKey ? (sortDir > 0 ? "ascending" : "descending") : "none"}"><button class="sort" data-k="${k}">${t}<span aria-hidden="true">${k === sortKey ? (sortDir > 0 ? "▲" : "▼") : ""}</span></button></th>`).join("") + "<th></th>";
+  $("#rows").innerHTML = shown.map((r) => `<tr>${COLS.map(([, , , cell, n]) => `<td class="${n ? "num" : ""}">${cell(r)}</td>`).join("")}
+    <td>${r.schema === 2 ? `<a href="/static/replay.html?id=${r.id}">ดูย้อนหลัง</a>` : "<small>ไม่มี log ละเอียด</small>"}</td></tr>`).join("");
+  const n = shown.length, done = shown.filter((r) => r.result !== "aborted"), mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const tm = shown.map((r) => r.meanTruthMass).filter((v) => v != null);
+  $("#summary").innerHTML = n ? `<b>${n}</b> คืน จาก ${all.length}, รอด <b>${pct(done.length ? done.filter((r) => OUTCOME(r.result) === "survived").length / done.length : null, 0)}</b> (ไม่นับคืนที่ออกกลางคืน),
+    ล้มเฉลี่ย <b>${num(mean(shown.map((r) => r.downs || 0)), 1)}</b> ครั้ง, อยู่ได้เฉลี่ย <b>${num(mean(shown.map((r) => r.duration || 0)), 0)}</b> วิ${tm.length ? `, ความแม่นเฉลี่ย <b>${pct(mean(tm), 0)}</b>` : ""}` : "";
+  $("#msg").innerHTML = n ? "" : '<div class="notice">ไม่มีคืนที่ตรงกับตัวกรองนี้ กด “ล้างตัวกรอง”</div>';
+  state();
+}
+async function load() {
+  try { all = await getJSON("/v1/runs?" + new URLSearchParams({ limit: 1000, source: who })); }
+  catch (e) { all = []; return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+  const uniq = (f) => [...new Set(all.map(f).filter((v) => v != null))].sort((a, b) => (a < b ? -1 : 1));
+  options(F.condition, uniq((r) => r.condition), (v) => label(BRAIN, v));
+  options(F.night, uniq((r) => r.night), (v) => "คืนที่ " + v);
+  options(F.map, uniq((r) => r.mapId), (v) => label(MAP, v));
+  render();
+}
+for (const k in F) { const v = url.get(k); if (v != null) F[k].type === "checkbox" ? (F[k].checked = v === "1") : (F[k].value = v); }
+document.querySelectorAll("#who button").forEach((b) => b.classList.toggle("on", b.dataset.s === who));
+$("#who").addEventListener("click", (e) => {
+  if (!e.target.dataset.s || e.target.dataset.s === who) return;
+  who = e.target.dataset.s;
+  document.querySelectorAll("#who button").forEach((b) => b.classList.toggle("on", b === e.target));
+  load();
+});
+for (const k in F) F[k].addEventListener(k === "q" ? "input" : "change", render);
+$("#head").addEventListener("click", (e) => {
+  const b = e.target.closest("button.sort"); if (!b) return;
+  if (sortKey === b.dataset.k) sortDir = -sortDir; else { sortKey = b.dataset.k; sortDir = COLS.find((c) => c[0] === sortKey)[4] ? -1 : 1; }
+  render();
+});
+$("#reset").addEventListener("click", () => { for (const k in F) F[k].type === "checkbox" ? (F[k].checked = false) : (F[k].value = ""); sortKey = "id"; sortDir = -1; render(); });
+$("#csv").addEventListener("click", (e) => {
+  const keys = ["id", "runId", "receivedAt", "source", "condition", "mapId", "night", "result", "progress", "goal", "downs", "duration", "players", "meanTruthMass", "gitCommit"];
+  const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const text = [keys.join(","), ...shown.map((r) => keys.map((k) => cell(r[k])).join(","))].join("\n");
+  e.currentTarget.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+});
+load();
 </script></body></html>

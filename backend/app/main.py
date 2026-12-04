@@ -297,7 +297,8 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
             {
                 "id": n.id, "runId": n.run_id, "night": n.night, "source": n.source, "condition": n.condition,
                 "result": n.outcome, "duration": n.duration_s, "players": n.players, "schema": n.schema,
-                "meanTruthMass": n.mean_truth_mass,
+                "meanTruthMass": n.mean_truth_mass, "mapId": n.map_id, "progress": n.progress, "goal": n.goal,
+                "downs": n.downs, "gitCommit": n.git_commit, "receivedAt": n.received_at.isoformat() if n.received_at else None,
             }
             for n in session.scalars(q)
         ]

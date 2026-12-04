@@ -27,7 +27,7 @@
   <figure class="stage">
     <div class="mapscreen" id="screen"><canvas id="map" aria-label="ผังบ้านจากคืนที่คนเล่นจริง: ห้องสีแดงคือที่ที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas></div>
     <figcaption><span id="hud-l">ผังบ้านจากคืนที่คนเล่นจริง</span><span id="hud-r"></span></figcaption>
-    <div class="legend"><span><i style="background:var(--hunter)"></i>ปีศาจ</span><span><i style="background:#91473a"></i>ห้องที่มันคิดว่ามีคน</span><span><i style="background:var(--c1)"></i>ผู้เล่น</span></div>
+    <div class="legend"><span><i style="background:var(--hunter);border-radius:50%"></i>ปีศาจ</span><span><i style="background:#91473a"></i>ห้องที่มันคิดว่ามีคน</span><span><i style="background:var(--c1);border-radius:50%"></i>ผู้เล่น</span><span><i style="background:rgba(233,217,166,.08);border:1.5px solid var(--text-2)"></i>ที่ซ่อน</span><span><i style="background:repeating-linear-gradient(90deg,#6b5650 0 2px,#2c1917 2px 4px);width:16px"></i>บันได</span></div>
   </figure>
   <section>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
@@ -94,7 +94,7 @@ function slotBox() {
   $("#film").style.clipPath = `polygon(${[...top, ...bot].map(([x, y]) => `${x.toFixed(2)}% ${y}`).join(",")})`;
 })();
 // ---- one real night: polaroids, film strip, live map -----------------------
-const C = { room: "#1f1110", wall: "#44302c", hunter: cssVar("--hunter"), text: cssVar("--text"), text2: cssVar("--text-2"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
+const C = { room: "#1f1110", wall: "#44302c", line: "#2c1917", stair: "#6b5650", brass: cssVar("--brass"), hunter: cssVar("--hunter"), text: cssVar("--text"), text2: cssVar("--text-2"), players: ["--c1", "--c2", "--c3", "--c4"].map(cssVar) };
 const FL = { "-1": "ใต้ดิน", "0": "ชั้นล่าง", "1": "ชั้นบน" };
 let log, graph, rooms = [], nodeById = {}, roomById = {}, slotRows = [], bounds, dur = 1, T = 0;
 function lastAt(rows, t) { let lo = 0, hi = rows.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].t <= t) { r = rows[m]; lo = m + 1; } else hi = m - 1; } return r; }
@@ -114,7 +114,31 @@ function render(cv, t) {
     ctx.fillStyle = C.room; ctx.fillRect(x, y, w, hh);
     if (p > 0) { ctx.fillStyle = `rgba(145,71,58,${0.18 + 0.62 * Math.sqrt(Math.min(1, p))})`; ctx.fillRect(x, y, w, hh); }
     ctx.strokeStyle = C.wall; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, hh - 1);
-    if (W > 400 && w > 54 && hh > 22) { ctx.fillStyle = p > 0.3 ? C.text : C.text2; ctx.fillText(r.name, x + 5, y + 4); }
+  });
+  // doors, stairs and hiding spots, the same marks as the replay page
+  const big = W > 400, path = (pts) => { ctx.beginPath(); pts.forEach(([x, , z], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(x), Y(z))); };
+  (graph.passages || []).forEach((pa) => {
+    if (![pa.a, pa.b].some((r) => roomById[r] && roomById[r].level === level)) return;
+    if (pa.kind === "door") { path(pa.pts); ctx.strokeStyle = C.room; ctx.lineWidth = Math.max(2, 4 * s); ctx.stroke(); return; }
+    path(pa.pts); ctx.strokeStyle = C.line; ctx.lineWidth = Math.max(big ? 7 : 4, 6 * s); ctx.stroke();
+    path(pa.pts); ctx.setLineDash(big ? [2, 3] : [1, 2]); ctx.strokeStyle = C.stair; ctx.lineWidth = Math.max(big ? 5 : 3, 5 * s); ctx.stroke(); ctx.setLineDash([]);
+  });
+  if (big) graph.nodes.forEach((n) => {
+    if (n.kind !== "hide" || roomById[n.room].level !== level) return;
+    const k = Math.max(8, Math.min(14, 1.4 * s));
+    ctx.fillStyle = "rgba(233,217,166,.08)"; ctx.fillRect(X(n.x) - k / 2, Y(n.z) - k / 2, k, k);
+    ctx.strokeStyle = C.text2; ctx.lineWidth = 1.25; ctx.strokeRect(X(n.x) - k / 2 + 0.5, Y(n.z) - k / 2 + 0.5, k - 1, k - 1);
+  });
+  ((log.run && log.run.items) || []).forEach((it) => {
+    if (it.floor !== level || (log.events || []).some((e) => e.kind === "objective" && e.t <= t && e.extra && Math.hypot((e.extra.x ?? 1e9) - it.x, (e.extra.z ?? 1e9) - it.z) < 3)) return;
+    const x = X(it.x), y = Y(it.z), r = big ? 6 : 4;
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = C.brass; ctx.fill();
+  });
+  if (big) rooms.filter((r) => r.level === level).forEach((r) => {
+    const x = X(r.x1), y = Y(r.z1), w = (r.x2 - r.x1) * s, hh = (r.z2 - r.z1) * s, p = roomP[r.id] || 0;
+    if (w <= 54 || hh <= 22) return;
+    ctx.fillStyle = "rgba(20,10,9,.82)"; ctx.fillRect(x + 2, y + 2, ctx.measureText(r.name).width + 7, 18);
+    ctx.fillStyle = p > 0.3 ? C.text : C.text2; ctx.fillText(r.name, x + 5, y + 4);
   });
   slotRows.forEach((rows, i) => {
     const r = lastAt(rows, t); if (!r || t - r.t > 0.5 || r.floor !== level) return;

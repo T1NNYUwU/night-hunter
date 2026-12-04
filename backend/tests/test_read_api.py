@@ -29,10 +29,14 @@ def test_runs_filter_by_source_and_shape(client):
     )
     rows = client.get("/v1/runs", params={"source": "sim"}).json()
     assert len(rows) == 1
-    assert rows[0] == {
+    row = {k: rows[0][k] for k in ("id", "runId", "night", "source", "condition", "result", "duration", "players", "schema")}
+    assert row == {
         "id": rows[0]["id"], "runId": "run-sim-00001", "night": 2, "source": "sim", "condition": "rule",
-        "result": "Survived", "duration": 12.5, "players": 1, "schema": 2, "meanTruthMass": rows[0]["meanTruthMass"],
+        "result": "Survived", "duration": 12.5, "players": 1, "schema": 2,
     }
+    # extra columns the runs page sorts and filters by
+    assert {"meanTruthMass", "mapId", "progress", "goal", "downs", "gitCommit", "receivedAt"} <= rows[0].keys()
+    assert isinstance(rows[0]["receivedAt"], str) and isinstance(rows[0]["downs"], int)
     both = client.get("/v1/runs").json()
     assert [r["runId"] for r in both] == ["run-sim-00001", "run-closed-001"]  # newest first
     assert len(client.get("/v1/runs", params={"night": 1}).json()) == 1

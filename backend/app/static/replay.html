@@ -4,8 +4,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Sarabun:wght@400;500;600&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
-<h1 id="title">ดูย้อนหลัง</h1>
-<p class="lede" id="meta"></p>
+<h1 id="title" class="compact">ดูย้อนหลัง</h1>
+<p class="lede compact" id="meta"></p>
 <div id="msg"></div>
 <div id="app" hidden>
   <div class="replay">
@@ -13,24 +13,23 @@
       <div class="row">
         <div class="seg" id="floors" role="group" aria-label="ชั้นที่แสดง"></div>
         <small id="note"></small>
+        <span style="flex:1"></span>
+        <button id="play" class="primary">เล่น</button>
+        <div class="seg"><button id="s1" class="on">1×</button><button id="s4">4×</button><button id="s8">8×</button></div>
+        <span id="clock" class="muted num"></span>
       </div>
       <canvas id="stage" width="640" height="400" aria-label="ผังบ้าน: สีแดงคือห้องที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas>
-      <div class="key"><span><i style="background:var(--hunter);border-radius:50%"></i>ปีศาจ</span>
+      <div class="tl">
+        <canvas id="strip" aria-label="ไทม์ไลน์ทั้งคืน: ปีศาจเดาถูกแค่ไหน, เหตุการณ์, และช่วงที่ทำภารกิจ กดเพื่อกระโดดไปเวลานั้น"></canvas>
+        <input id="slider" type="range" min="0" max="1" step="0.05" value="0" aria-label="เวลาในคืน">
+      </div>
+      <div class="key" style="margin-top:14px"><span><i style="background:var(--hunter);border-radius:50%"></i>ปีศาจ</span>
         <span><i style="background:#91473a"></i>ห้องที่ปีศาจเดาว่ามีคน (ยิ่งแดงยิ่งมั่นใจ)</span>
         <span><i style="background:var(--c1);border-radius:50%"></i>ผู้เล่น (วงประ = ซ่อนอยู่, กากบาท = ล้ม)</span>
         <span><i style="background:none;border-top:2px dashed var(--text);height:0;width:14px"></i>ที่ที่ปีศาจกำลังเดินไป</span>
         <span><i style="background:rgba(233,217,166,.08);border:1.5px solid var(--text-2)"></i>ที่ซ่อน</span>
         <span><i style="background:repeating-linear-gradient(90deg,#6b5650 0 2px,#2c1917 2px 4px);width:16px"></i>บันได</span>
         <span id="item-key"></span></div>
-      <div class="tl">
-        <canvas id="strip" aria-label="ไทม์ไลน์ทั้งคืน: ปีศาจเดาถูกแค่ไหน, เหตุการณ์, และช่วงที่ทำภารกิจ กดเพื่อกระโดดไปเวลานั้น"></canvas>
-        <input id="slider" type="range" min="0" max="1" step="0.05" value="0" aria-label="เวลาในคืน">
-      </div>
-      <div class="row">
-        <button id="play" class="primary">เล่น</button>
-        <div class="seg"><button id="s1" class="on">1×</button><button id="s4">4×</button><button id="s8">8×</button></div>
-        <span id="clock" class="muted num"></span>
-      </div>
       <p><small>ไทม์ไลน์มี 3 แถว: บน = ปีศาจเดาถูกกี่ % (เส้นยิ่งสูงยิ่งรู้ว่าผู้เล่นอยู่ไหน), กลาง = เหตุการณ์ (แดง = ล้มหรือถูกจับ), ล่าง = ภารกิจ (แถบทองยาวขึ้นทุกครั้งที่เก็บของได้) กดที่ไทม์ไลน์เพื่อกระโดดไปเวลานั้น</small></p>
     </div>
     <aside class="side card" id="side" aria-live="polite"></aside>
@@ -207,9 +206,12 @@ function draw() {
   const level = manualFloor != null ? manualFloor : autoLevel;
   document.querySelectorAll("#floors button").forEach((b) => b.classList.toggle("on", manualFloor == null ? b.dataset.f === "auto" : Number(b.dataset.f) === manualFloor));
 
-  const W = Math.max(280, cv.parentElement.clientWidth), bw = bounds.x2 - bounds.x1, bh = bounds.z2 - bounds.z1;
-  scale = W / bw; const H = Math.min(Math.round(bh * scale), 640); scale = Math.min(scale, H / bh);
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  // the map shrinks to leave the timeline and play controls on screen
+  const avail = Math.max(280, cv.parentElement.clientWidth), bw = bounds.x2 - bounds.x1, bh = bounds.z2 - bounds.z1;
+  const cvTop = cv.getBoundingClientRect().top + scrollY; // the strip and slider (~130px) stay visible below
+  scale = Math.min(avail / bw, Math.max(280, innerHeight - cvTop - 140) / bh);
+  const W = Math.round(bw * scale), H = Math.round(bh * scale);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = W + "px"; }
   const X = (x) => (x - bounds.x1) * scale, Y = (z) => (z - bounds.z1) * scale;
   ctx.clearRect(0, 0, W, H);
 
@@ -315,7 +317,7 @@ function panel(h, plist) {
     (h && h.obs && (h.obs.quiet || []).length ? `<p><small>ห้องที่เงียบ: ${names(h.obs.quiet)}</small></p>` : "") +
     (h && h.obs && (h.obs.checked || []).length ? `<p><small>ที่ซ่อนที่เปิดดูแล้ว: ${names(h.obs.checked)}</small></p>` : ""));
   const top = h && h.belief && h.belief.top;
-  s += sec("คิดว่าผู้เล่นอยู่ที่", top && top.length ? '<ul class="bel">' + top.slice(0, 5).map(([n, p]) =>
+  s += sec("คิดว่าผู้เล่นอยู่ที่", top && top.length ? '<ul class="bel">' + top.slice(0, 4).map(([n, p]) =>
     `<li><span>${esc(nodeName(n))}</span><span class="num" style="text-align:right">${(p * 100).toFixed(0)}%</span><span class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></span></li>`).join("") +
     `</ul><small>ความไม่แน่ใจ (entropy) ${num(h.belief.entropy, 2)}</small>` : '<p class="muted">สมองแบบนี้ไม่มีความเชื่อ</p>');
   s += sec("ตัดสินใจ", dec ? `<p>ไปที่ ${esc(nodeName(dec.target))}</p><small>${esc(label(REASON, dec.reason))}${dec.sims != null ? `, จำลองล่วงหน้า ${dec.sims} ครั้ง` : ""}, คิด ${num(dec.ms, 1)} ms</small>` : '<p class="muted">-</p>');
