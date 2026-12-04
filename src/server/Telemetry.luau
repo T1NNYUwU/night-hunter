@@ -9,7 +9,7 @@
 --             mode, condition, night, map, players, git commit (attribute GitCommit), logMsMax
 --   hunter    every brain decision (0.5 s while awake): the hunter's node, house-local x/z + brain.trace() (what it
 --             heard, what it believes, what it chose and why)
---   players   every 0.1 s, read on the SERVER from each HumanoidRootPart: house-local x/z, floor,
+--   players   every 0.2 s, read on the SERVER from each HumanoidRootPart: house-local x/z, floor,
 --             yaw, graph node, state (walk / sprint / crouch / hidden / down), flashlight
 --   events    noise, catch_try, hide, unhide, item, down, revive, objective, escape, search, gasp
 --   outcome   result (Win / Fail / Complete / aborted), duration, progress, goal, survivors
@@ -44,7 +44,7 @@ local TelemetryRows = require(Shared:WaitForChild("TelemetryRows"))
 local Config = require(script.Parent.Config)
 
 local SECRET_NAME = "nighthunter_api_key"
-local SAMPLE_SECONDS = 0.1 -- player rows at 10 Hz
+local SAMPLE_SECONDS = 0.2 -- player rows at 5 Hz (RunLog BASE_HZ)
 
 local Telemetry = {}
 
@@ -194,7 +194,7 @@ function Telemetry.start(status: Instance?, ctx)
 		return character and character:FindFirstChild("HumanoidRootPart")
 	end
 
-	-- Players at 10 Hz, read on the server (the client never reports its own position).
+	-- Players at 5 Hz, read on the server (the client never reports its own position).
 	local sampleAcc = 0
 	local function samplePlayers()
 		local started = os.clock()

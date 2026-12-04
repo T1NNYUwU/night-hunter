@@ -541,7 +541,7 @@ function Sim.runEpisode(opts)
 			survivors = #players - result.caught,
 		})
 		-- The sim moves in 0.5 s ticks and writes one player row per tick, so its real rate is 2 Hz
-		-- (the game samples players at 10 Hz).
+		-- (the game samples players at 5 Hz).
 		result.log.run.playerHz = 2
 	end
 	return result

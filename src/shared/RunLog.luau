@@ -4,7 +4,7 @@ local RunLog = {}
 RunLog.__index = RunLog
 
 local SCHEMA = 2
-local BASE_HZ = 10
+local BASE_HZ = 5
 
 local function r1(x: number): number
 	return math.round(x * 10) / 10

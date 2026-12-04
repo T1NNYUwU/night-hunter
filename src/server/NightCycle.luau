@@ -10,7 +10,7 @@
 -- Lose a night = time runs out or everyone is down → back to night 1.
 -- Which hunter brain hunts each night comes from Config (story: smarter every night;
 -- experiment: one random condition per run, for the playtest). Every night is recorded by
--- Telemetry as a schema-2 research log (hunter decisions, players at 10 Hz, events) and sent
+-- Telemetry as a schema-2 research log (hunter decisions, players at 5 Hz, events) and sent
 -- to the backend.
 -- All state is published as Attributes on Workspace.NightHunterState for the HUD.
 

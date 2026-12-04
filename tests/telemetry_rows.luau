@@ -149,7 +149,7 @@ do
 	log:hunter(0.5, 24, { obs = { noises = {}, quiet = {}, checked = {} }, decision = { target = 3, reason = "plan", ms = 1.2 } })
 	log:player(0.1, "p1", 1, 2, 0, 90, 1, "walk", false)
 	local tbl = TelemetryRows.finish(log, TelemetryRows.outcome("aborted", 1, 0, 3, 2, 0), 0.123456)
-	assert(tbl.run.schema == 2 and tbl.run.playerHz == 10 and tbl.run.runId == "run-1")
+	assert(tbl.run.schema == 2 and tbl.run.playerHz == 5 and tbl.run.runId == "run-1")
 	assert(tbl.run.logMsMax == 0.123, "logMsMax rounded to 3 decimals, got " .. tostring(tbl.run.logMsMax))
 	assert(tbl.outcome.result == "aborted" and #tbl.hunter == 1 and #tbl.players == 1)
 end
@@ -164,7 +164,7 @@ do -- encodeNight: under the limit -> one encode, untouched; over -> thinned unt
 		calls += 1
 		return encode(v)
 	end)
-	assert(calls == 1 and json.decode("json", body).run.playerHz == 10, "small night: one encode")
+	assert(calls == 1 and json.decode("json", body).run.playerHz == 5, "small night: one encode")
 	assert(TelemetryRows.MAX_BYTES == 1_500_000)
 
 	local log = newLog()
@@ -177,7 +177,7 @@ do -- encodeNight: under the limit -> one encode, untouched; over -> thinned unt
 	local thinned = TelemetryRows.encodeNight(big, encode, math.floor(full / 3))
 	local decoded = json.decode("json", thinned)
 	assert(#thinned <= math.floor(full / 3), "fits the limit")
-	assert(decoded.run.playerHz < 10 and #decoded.players < 800, "rows halved and playerHz lowered")
+	assert(decoded.run.playerHz < 5 and #decoded.players < 800, "rows halved and playerHz lowered")
 end
 
 ---------------------------------------------------------------- send errors
