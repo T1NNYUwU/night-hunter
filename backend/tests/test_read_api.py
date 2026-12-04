@@ -45,6 +45,14 @@ def test_runs_filter_by_source_and_shape(client):
     assert client.get("/v1/runs", params={"limit": 5000}).status_code == 422
 
 
+def test_runs_carry_objective_progress(client):
+    log = make_log(run_id="run-closed-002", night=1)
+    log["outcome"].update(progress=2, goal=3)
+    post_logs(client, log)
+    row = client.get("/v1/runs").json()[0]
+    assert (row["progress"], row["goal"]) == (2, 3)
+
+
 def test_log_fetch_v2_and_404s(client):
     log = make_log()
     post_logs(client, log)

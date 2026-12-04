@@ -293,11 +293,15 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         for col, val in ((Night.source, source), (Night.condition, condition), (Night.night, night)):
             if val is not None:
                 q = q.where(col == val)
+        def out(n):  # schema-2 rows stored before progress/goal were copied keep them only in the payload
+            o = (n.payload or {}).get("outcome") if n.schema == 2 else None
+            return o if isinstance(o, dict) else {}
         return [
             {
                 "id": n.id, "runId": n.run_id, "night": n.night, "source": n.source, "condition": n.condition,
                 "result": n.outcome, "duration": n.duration_s, "players": n.players, "schema": n.schema,
-                "meanTruthMass": n.mean_truth_mass, "mapId": n.map_id, "progress": n.progress, "goal": n.goal,
+                "meanTruthMass": n.mean_truth_mass, "mapId": n.map_id,
+                "progress": n.progress or out(n).get("progress") or 0, "goal": n.goal or out(n).get("goal") or 0,
                 "downs": n.downs, "gitCommit": n.git_commit, "receivedAt": n.received_at.isoformat() if n.received_at else None,
             }
             for n in session.scalars(q)
