@@ -1,6 +1,6 @@
 --!nonstrict
--- Coins and items. Everything is decided here; clients may only ask to Buy(itemId) or
--- UseItem(itemId), and every request is checked (phase, price, stock, cooldown, downed).
+-- Coins and items. Everything is decided here; clients may only ask to Buy(itemId); items are used
+-- by clicking their hotbar Tool, and every request is checked (phase, price, stock, cooldown, downed).
 --
 -- Player attributes (read by the HUD): Coins, Inv_<itemId> (count), AdrenalineUntil (server time)
 
@@ -30,9 +30,6 @@ function Economy.start(ctx)
 	local buyRemote = Instance.new("RemoteEvent")
 	buyRemote.Name = "Buy"
 	buyRemote.Parent = remotes
-	local useRemote = Instance.new("RemoteEvent")
-	useRemote.Name = "UseItem"
-	useRemote.Parent = remotes
 	remotes.Parent = ReplicatedStorage
 
 	local lastUse = {}
@@ -143,7 +140,6 @@ function Economy.start(ctx)
 			ctx.onItemUsed(player, itemId)
 		end
 	end
-	useRemote.OnServerEvent:Connect(useItem) -- the Q / R / X keys
 
 	-- Every item you carry is a Tool in the hotbar, like the flashlight: take it out, click to use.
 	-- Its name carries the count ("Battery x2"); it goes away at 0. The Inv_ attribute stays the truth.

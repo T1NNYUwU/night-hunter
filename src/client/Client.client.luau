@@ -1,6 +1,6 @@
 -- Survivor client: first-person view, controls, HUD and the scary bits.
 --   Shift (hold) sprint · C crouch on/off · 1 take out the flashlight, click = light on/off · E interact (prompts)
---   V shop (day) · bought items sit in the hotbar: take out + click (Q / R / X shortcuts, night)
+--   V shop (day) · bought items sit in the hotbar: take out + click (night)
 --   Mobile: on-screen RUN / SNEAK / SHOP buttons (ContextActionService touch buttons) + the hotbar
 --   Studio only: G decoy · M switch brain · B show/hide the hunter's belief · P peace mode (debug)
 
@@ -70,16 +70,7 @@ ContextActionService:SetTitle("NightHunterCrouch", "SNEAK")
 TouchLayout.place("NightHunterSprint", 2, 0)
 TouchLayout.place("NightHunterCrouch", 3, 0)
 
--- Items sit in the hotbar like the flashlight (Economy makes the Tools): take one out, click or tap
--- to use. Q / R / X stay as keyboard shortcuts; no extra phone buttons.
-for _, id in Items.order do
-	ContextActionService:BindAction("NightHunterItem_" .. id, function(_, inputState)
-		if inputState == Enum.UserInputState.Begin then
-			remotes:WaitForChild("UseItem"):FireServer(id)
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.KeyCode[Items.list[id].key])
-end
+-- Items sit in the hotbar like the flashlight (Economy makes the Tools): take one out, click or tap.
 
 if RunService:IsStudio() then
 	for actionName, binding in { NightHunterDecoy = { Enum.KeyCode.G, "Decoy" }, NightHunterMode = { Enum.KeyCode.M, "ToggleMode" }, NightHunterBelief = { Enum.KeyCode.B, "ToggleBelief" }, NightHunterPeace = { Enum.KeyCode.P, "TogglePeace" } } do
