@@ -161,10 +161,22 @@ local function escapeRoom(graph, rng, node: number, hunterRoom: number): number?
 	return best
 end
 
+-- world.seen (world "game"): rooms the team has been in; crates elsewhere are not known yet.
 local function nearestCrateRoom(graph, world, room: number): number?
 	local best, bestDist = nil, math.huge
 	for _, r in world.crates do
-		if graph.dist[room][r] < bestDist then
+		if (not world.seen or world.seen[r]) and graph.dist[room][r] < bestDist then
+			best, bestDist = r, graph.dist[room][r]
+		end
+	end
+	return best
+end
+
+-- World "game": the nearest room the team has not been in yet (crates have no marker: players search).
+local function unseenRoom(graph, world, room: number): number?
+	local best, bestDist = nil, math.huge
+	for r = 1, graph.roomCount do
+		if not world.seen[r] and graph.dist[room][r] < bestDist then
 			best, bestDist = r, graph.dist[room][r]
 		end
 	end
@@ -193,6 +205,9 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 	local hiding = myNode.kind == "hide"
 	local hunterRoom = graph.nodes[hunter.node].room
 	local sameRoom = hunterRoom == myNode.room
+	if world.seen then
+		world.seen[myNode.room] = true -- (the team shares what it has seen: co-op players talk)
+	end
 	local near = if world.game
 		then sameRoom or (hunter.nextNode ~= nil and (graph.nodes[hunter.node].pos - myNode.pos).Magnitude <= BOT_HEAR_STUDS)
 		else graph.dist[hunterRoom][myNode.room] <= 1
@@ -293,7 +308,7 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 				p.collecting = 2 -- 1 s to pry it open
 				return
 			end
-			p.goal = crateRoom or p.node
+			p.goal = crateRoom or (world.seen and unseenRoom(graph, world, myNode.room)) or p.node
 		elseif not p.goal or p.goal == p.node then
 			local closet = if p.policy ~= "wanderer" and rng:NextNumber() < 0.6 then closetNear(graph, rng, myNode.room) else nil
 			p.goal = closet or rng:NextInteger(1, graph.roomCount)
@@ -373,7 +388,9 @@ end
 --   room hops take the real walking distance (doors, stairs) / speed (travelLengths),
 --   a caught player is down (pulled out of a hiding spot), not out: a teammate can revive them (3 s),
 --     and the night is lost only when everyone is down at once,
---   bots notice the hunter as players do: in their room, or hearing it walk within BOT_HEAR_STUDS.
+--   bots notice the hunter as players do: in their room, or hearing it walk within BOT_HEAR_STUDS,
+--   collector bots know a crate only once the team has been in its room (no markers: they search the
+--     nearest unseen room; the 30 s day before the night is not simulated, so they start from the spawn).
 --   result.caught = players downed at least once, result.downs = every down, result.revives.
 function Sim.runEpisode(opts)
 	assert(opts.world == nil or opts.world == "game", "Sim: unknown world " .. tostring(opts.world))
@@ -447,7 +464,8 @@ function Sim.runEpisode(opts)
 
 	local result = { caught = 0, downs = 0, players = #players, firstCatch = nil, allCaught = nil, win = nil }
 	local game = opts.world == "game"
-	local world = { crates = {}, collected = 0, game = game, travel = game and travelLengths(graph) or nil, players = players, log = log, revives = 0 }
+	local world = { crates = {}, collected = 0, game = game, travel = game and travelLengths(graph) or nil, players = players, log = log, revives = 0,
+		seen = if game then { [SPAWN_ROOM] = true } else nil }
 	if opts.quota then
 		for _ = 1, opts.quota + 2 do
 			table.insert(world.crates, rng:NextInteger(2, graph.roomCount))
