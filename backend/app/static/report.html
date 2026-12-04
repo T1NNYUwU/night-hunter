@@ -13,7 +13,8 @@
 <script src="/static/app.js"></script>
 <script>
 nav("รายงาน");
-const tbl = (head, rows, cls = "") => `<div class="wrap"><table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+// nums: indexes of number columns, right-aligned in the header like their cells
+const tbl = (head, rows, cls = "", nums = []) => `<div class="wrap"><table class="${cls}"><thead><tr>${head.map((h, i) => `<th${nums.includes(i) ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 const td = (v, c = "", st = "") => `<td class="${c}"${st ? ` style="${st}"` : ""}>${v}</td>`;
 const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "pomcp+fit", "pomcp+heldout", "oracle"];
 const BASE = new Set(["random", "oracle"]);
@@ -88,22 +89,22 @@ async function load() {
     mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}${td(`<span class="verdict-tag ${w[0]}">${w[1]}</span>`)}</tr>`);
   }
   if (mc.length) parts.push(sec("mcnemar", "4. เก่งกว่า Rule จริงไหม", `เทียบทีละคืนที่ใช้ seed เดียวกัน (McNemar) p น้อยกว่า 0.05 แปลว่าต่างกันจริง ไม่ใช่บังเอิญ
-      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "p", "ชนะ", "แพ้", "สรุป"], mc)));
+      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "p", "ชนะ", "แพ้", "สรุป"], mc, "", [3, 4, 5])));
 
   // 5. humans
   const hc = Object.entries(r.human.conditions), ml = r.human.mixed_logit;
   let hu = hc.length ? tbl(["สมองปีศาจ", "คืน", "รอบ", "ผู้เล่นถูกจับ", "คืนที่มีคนถูกจับ"],
-    hc.map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`))
+    hc.map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`), "", [1, 2, 3, 4])
     : '<div class="notice">ยังไม่มีคืนที่คนเล่นจริง</div>';
   if (ml) hu += `<h3 style="margin-top:24px">โอกาสถูกจับ เมื่อคิดว่าแต่ละรอบเล่นเก่งไม่เท่ากัน (mixed logit)</h3>` + (ml.effects ? `<p class="what">odds ratio มากกว่า 1 = สมองนี้จับได้บ่อยกว่า ${esc(label(BRAIN, ml.reference))} ช่วง CI ที่ไม่คร่อม 0 = ต่างกันจริง</p>` +
     tbl(["สมองปีศาจ", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
-      `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio, 2), "num")}${td(num(e.log_odds, 2), "num")}${td(num(e.ci95[0], 2) + " ถึง " + num(e.ci95[1], 2), "num")}</tr>`)) : `<p class="muted">${esc(ml.note)}</p>`);
+      `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio, 2), "num")}${td(num(e.log_odds, 2), "num")}${td(num(e.ci95[0], 2) + " ถึง " + num(e.ci95[1], 2), "num")}</tr>`), "", [1, 2, 3]) : `<p class="muted">${esc(ml.note)}</p>`);
   parts.push(sec("human", "5. คนเล่นจริง", "คืนจากเกมจริงใน Roblox ไม่นับคืนที่ออกกลางคืน ตัวเลขในวงเล็บเล็กคือช่วงความเชื่อมั่น 95%", hu));
 
   // 6. sim vs real
   const s2r = r.sim_to_real;
   parts.push(sec("s2r", "6. ตัวจำลองกับคนจริงไปทางเดียวกันไหม", "ถ้าสมองที่เก่งในตัวจำลองก็เก่งกับคนจริงด้วย ตัวจำลองก็ใช้ทำนายเกมจริงได้ Spearman ρ ใกล้ 1 = ลำดับตรงกัน, ใกล้ 0 = ไม่สัมพันธ์",
-    tbl(["สมองปีศาจ", "ตัวจำลอง จับได้", "คนจริง จับได้"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
+    tbl(["สมองปีศาจ", "ตัวจำลอง จับได้", "คนจริง จับได้"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`), "", [1, 2]) +
     `<p>Spearman ρ = <b>${s2r.spearman == null ? "-" : num(s2r.spearman, 2)}</b> ${s2r.spearman == null ? "<small>(ต้องมีอย่างน้อย 3 สมองที่มีข้อมูลทั้งสองฝั่ง)</small>" : ""}</p>`));
 
   // 7. survival

@@ -224,7 +224,7 @@ table.heat td.best{box-shadow:inset 0 0 0 2px var(--bone)}
 
 /* replay */
 h1.compact{font-size:24px;margin:20px 0 4px}.lede.compact{font-size:15px;margin:0 0 14px}
-.rhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin:8px 0 8px}.rhead h1.compact,.rhead .lede.compact{margin:0;max-width:none}
+.rhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin:20px 0 14px}.rhead h1.compact,.rhead .lede.compact{margin:0;max-width:none}
 .bar-top{flex-wrap:nowrap;gap:12px;margin:0 0 8px}.bar-top .seg{gap:6px}.bar-top .seg button{height:32px;padding:0 10px;font-size:14px}
 .bar-top .primary{height:32px;min-width:64px}.bar-top #clock{font-size:13px;white-space:nowrap}
 .mapbox{position:relative}.mapbox #note{position:absolute;top:6px;right:8px;background:rgba(20,10,9,.85);padding:1px 8px;pointer-events:none}.mapbox #note:empty{display:none}
@@ -232,7 +232,7 @@ h1.compact{font-size:24px;margin:20px 0 4px}.lede.compact{font-size:15px;margin:
 #stage{display:block;margin:0 auto;background:var(--sunk);outline:1px solid var(--line)}
 #strip{width:100%;height:84px;display:block;margin-top:8px;cursor:pointer}
 .tl input[type=range]{width:100%;height:auto;padding:0;border:0;background:none;accent-color:var(--bone);margin:4px 0 0;display:block}
-.side{position:sticky;top:76px;margin-top:8px;padding:0 18px;max-height:calc(100vh - 84px);overflow-y:auto;font-size:14px;line-height:1.4}
+.side{position:sticky;top:84px;margin-top:0;padding:0 18px;max-height:calc(100vh - 84px);overflow-y:auto;font-size:14px;line-height:1.4}
 .side section{padding:7px 0;border-bottom:1px solid var(--line)}
 .side section:last-child{border-bottom:0}
 .side h3{color:var(--text-2);font:500 13px var(--menu);margin:0 0 3px}
