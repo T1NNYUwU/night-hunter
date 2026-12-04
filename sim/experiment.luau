@@ -7,6 +7,9 @@
 --   "sampleLogs": n (default 10), "players": n (default 2), "seconds": n (default 180),
 --   "lair": "random" | node id (default: the map's lair), "wakeTicks": n, "patrolSpeed": studs/s,
 --   "hearing": multiplier (defaults: Sim.DEFAULTS) }
+-- "world": "game" = Sim's world closer to the game (real walking distances, revive, bots hear the hunter by
+--   distance; see Sim.runEpisode). "night": n = that night's hunter speeds and hearing and the collector's
+--   crate quota from src/shared/Difficulty.luau (explicit patrolSpeed / hearing still win).
 -- "random" lair = any room at least 2 rooms from the spawn, drawn from the episode's seeded Rng, so
 -- every brain meets the same lair on the same seed. The settings used go into every log header.
 -- Brains: rule | belief | pomcp | random | oracle, and "<kind>+model" / "+fit" / "+heldout" = <kind> with
@@ -26,6 +29,7 @@ local shim = require("./shim")
 local Sim = shim.load("Sim")
 local OpponentModel = shim.load("OpponentModel")
 local DefaultModel = shim.load("DefaultModel")
+local Difficulty = shim.load("Difficulty")
 
 local Experiment = {}
 
@@ -234,8 +238,9 @@ local function fitModel(graph, mapId: string, bots: { string }, settings, config
 			local r = Sim.runEpisode({
 				graph = graph, mapId = mapId, seed = seed, brain = "rule", policy = bot, record = true,
 				players = config.players or 2, seconds = config.seconds or 180,
-				quota = if bot == "collector" then 3 else nil,
+				quota = if bot == "collector" then settings.quota else nil,
 				lair = settings.lair, wakeTicks = settings.wakeTicks, patrolSpeed = settings.patrolSpeed, hearing = settings.hearing,
+				chargeSpeed = settings.chargeSpeed, world = settings.world,
 			})
 			for _, traj in r.trajectories do
 				table.insert(trajectories, traj)
@@ -272,14 +277,22 @@ function Experiment.settings(config)
 	local lair = config.lair
 	assert(lair == nil or lair == "random" or (type(lair) == "number" and lair == math.floor(lair)),
 		"experiment: lair must be \"random\" or a node id")
+	assert(config.world == nil or config.world == "game", "experiment: world must be \"game\" or left out")
+	assert(config.night == nil or (type(config.night) == "number" and config.night >= 1 and config.night == math.floor(config.night)),
+		"experiment: night must be an integer >= 1")
 	for _, k in { "wakeTicks", "patrolSpeed", "hearing" } do
 		assert(config[k] == nil or (type(config[k]) == "number" and config[k] >= 0), "experiment: " .. k .. " must be a number >= 0")
 	end
+	local night = config.night and Difficulty.night(config.night) or {}
 	return {
 		lair = lair, -- nil = the map's default lair
 		wakeTicks = config.wakeTicks or Sim.DEFAULTS.wakeTicks,
-		patrolSpeed = config.patrolSpeed or Sim.DEFAULTS.patrolSpeed,
-		hearing = config.hearing or Sim.DEFAULTS.hearing,
+		patrolSpeed = config.patrolSpeed or night.patrolSpeed or Sim.DEFAULTS.patrolSpeed,
+		chargeSpeed = night.chargeSpeed or Sim.DEFAULTS.chargeSpeed,
+		hearing = config.hearing or night.hearing or Sim.DEFAULTS.hearing,
+		quota = config.night and Difficulty.goal(config.night) or 3,
+		world = config.world,
+		night = config.night,
 	}
 end
 
@@ -316,7 +329,9 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						policy = bot,
 						players = config.players or 2,
 						seconds = config.seconds or 180,
-						quota = if bot == "collector" then 3 else nil, -- as Sim.compare
+						quota = if bot == "collector" then settings.quota else nil, -- 3 as Sim.compare, or the night's goal
+						chargeSpeed = settings.chargeSpeed,
+						world = settings.world,
 						lair = settings.lair,
 						wakeTicks = settings.wakeTicks,
 						patrolSpeed = settings.patrolSpeed,
@@ -325,7 +340,8 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						header = {
 							runId = ("sim-%s-%s-%s-%s-%d"):format(gitCommit:sub(1, 7), mapId, label, bot, seed),
 							condition = label,
-							night = 1, -- the backend requires an integer run.night; sim nights are all night 1
+							night = settings.night or 1, -- the backend requires an integer run.night
+							world = settings.world or "simple",
 							experiment = config.name,
 							gitCommit = gitCommit,
 							dirty = dirty,
@@ -383,8 +399,9 @@ local function main(args: { string })
 	print(("wrote %s/summary.csv (%d rows) and %s/logs.jsonl (%d logs); commit %s%s, config %s"):format(
 		dir, #out.rows, dir, #out.logs, out.gitCommit:sub(1, 7), if out.dirty then " (dirty)" else "", out.configHash))
 	local s = out.settings
-	print(("settings: lair=%s wakeTicks=%s patrolSpeed=%s hearing=%s"):format(
-		tostring(s.lair or "default"), tostring(s.wakeTicks), tostring(s.patrolSpeed), tostring(s.hearing)))
+	print(("settings: world=%s night=%s lair=%s wakeTicks=%s patrolSpeed=%s chargeSpeed=%s hearing=%s quota=%s"):format(
+		tostring(s.world or "simple"), tostring(s.night or "-"), tostring(s.lair or "default"), tostring(s.wakeTicks),
+		tostring(s.patrolSpeed), tostring(s.chargeSpeed), tostring(s.hearing), tostring(s.quota)))
 
 	if postUrl then
 		local key = process.env.NIGHTHUNTER_ADMIN_KEY

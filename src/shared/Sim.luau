@@ -5,6 +5,7 @@
 --
 --   print(require(game.ReplicatedStorage.NightHunter:Clone().Sim).report({ episodes = 100 }))
 --
+-- opts.world = "game": the game's own rules where the default world simplifies them (see Sim.runEpisode).
 -- opts.keepLog: also return `log`, the night as a schema-2 research log (RunLog), the same shape
 -- the game writes, so bot nights and human nights go through one analysis.
 
@@ -22,6 +23,10 @@ local SEARCH_TICKS = 2 -- ...and takes a second to open a closet
 local CATCH_BUMP = 0.3 -- walked into a room with someone in it (blind, so it may miss)
 local CATCH_CHARGE = 0.8 -- rushed at a sound made in this very room
 local BREATH_TICKS = 12 -- a hidden bot holds its breath 6 s when the hunter is in its room
+local REVIVE_TICKS = 6 -- world "game": 3 s holding the revive prompt (NightCycle REVIVE_SECONDS)
+-- World "game": how far a bot hears the hunter walk. Its footsteps (HunterService: InverseTapered roll-off,
+-- 16 to 130 studs) are at a quarter of full volume at 64 studs; it is seen when in the same room.
+local BOT_HEAR_STUDS = 64
 
 local Sim = {}
 
@@ -62,14 +67,52 @@ local function stepMover(m): boolean
 	return false
 end
 
-local function moveToward(graph, m, goal: number, speed: number)
+-- World "game": the walking distance (studs) between neighbouring rooms along the real door or staircase
+-- (room centre -> the passage's points -> room centre), cached on the graph. nil for graphs without
+-- passages (mansion-16 is a uniform grid, where roomSize already is the distance).
+local function travelLengths(graph)
+	if graph.travel ~= nil or not graph.passages then
+		return graph.travel
+	end
+	local out = {}
+	for _, p in graph.passages do
+		local pts = p.pts
+		local len = (pts[1] - graph.nodes[p.a].pos).Magnitude + (graph.nodes[p.b].pos - pts[#pts]).Magnitude
+		for i = 2, #pts do
+			len += (pts[i] - pts[i - 1]).Magnitude
+		end
+		out[p.a] = out[p.a] or {}
+		out[p.b] = out[p.b] or {}
+		out[p.a][p.b] = math.min(out[p.a][p.b] or math.huge, len) -- the hall has two staircases: the shorter
+		out[p.b][p.a] = out[p.a][p.b]
+	end
+	graph.travel = out
+	return out
+end
+
+-- travel: travelLengths(graph) in world "game", else nil (every room hop takes roomSize / speed).
+local function moveToward(graph, m, goal: number, speed: number, travel)
 	if m.nextNode or m.node == goal then
 		return
 	end
 	local nextNode = HouseGraph.nextStep(graph, m.node, goal)
 	local closetHop = graph.nodes[m.node].kind == "hide" or graph.nodes[nextNode].kind == "hide"
+	local len = not closetHop and travel and travel[m.node] and travel[m.node][nextNode]
 	m.nextNode = nextNode
-	m.timer = if closetHop then CLOSET_TICKS else roomTicks(graph, speed)
+	m.timer = if closetHop then CLOSET_TICKS
+		elseif len then math.max(1, math.round(len / speed / DT))
+		else roomTicks(graph, speed)
+end
+
+-- World "game": a teammate who is down, nearest first (nil if none).
+local function downedMate(graph, players, p)
+	local best, bestDist = nil, math.huge
+	for _, q in players do
+		if q ~= p and q.caught and graph.dist[p.node][q.node] < bestDist then
+			best, bestDist = q, graph.dist[p.node][q.node]
+		end
+	end
+	return best
 end
 
 local function roomsWithin(graph, room: number, maxDist: number, minDist: number?)
@@ -143,12 +186,16 @@ end
 --   hider     heads for closets and hides; crouches when the hunter is close
 --   decoy     like hider, and throws decoy noises away from itself
 --   collector plays the real game: fetch crates; crouch or hide when the hunter is close
+-- World "game": a bot notices the hunter in its own room, or walking within BOT_HEAR_STUDS (not one room
+-- away regardless of distance), and goes to revive a teammate who is down when the hunter is not close.
 local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 	local myNode = graph.nodes[p.node]
 	local hiding = myNode.kind == "hide"
 	local hunterRoom = graph.nodes[hunter.node].room
-	local near = graph.dist[hunterRoom][myNode.room] <= 1
 	local sameRoom = hunterRoom == myNode.room
+	local near = if world.game
+		then sameRoom or (hunter.nextNode ~= nil and (graph.nodes[hunter.node].pos - myNode.pos).Magnitude <= BOT_HEAR_STUDS)
+		else graph.dist[hunterRoom][myNode.room] <= 1
 
 	if p.policy == "decoy" and now >= p.decoyReady and graph.dist[hunterRoom][myNode.room] <= 2 then
 		local best, bestScore = nil, -1
@@ -162,6 +209,23 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 			table.insert(sounds, { room = best, loudness = Acoustics.LOUDNESS.decoy })
 			p.decoyReady = now + 8
 		end
+	end
+
+	if p.reviving then
+		p.reviving.ticks -= 1
+		if p.reviving.ticks <= 0 then
+			local mate = p.reviving.who
+			p.reviving = nil
+			if mate.caught then
+				mate.caught, mate.breath, mate.hideUntil, mate.goal = false, 1, 0, nil
+				mate.reviving, mate.collecting = nil, nil
+				world.revives += 1
+				if world.log then
+					world.log:event(now, "revive", mate.key, mate.node)
+				end
+			end
+		end
+		return
 	end
 
 	if p.collecting then
@@ -207,6 +271,14 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 		elseif sameRoom then
 			p.stance = "sprint"
 			p.goal = escapeRoom(graph, rng, p.node, hunterRoom) or p.node
+		elseif not near and world.game and downedMate(graph, world.players, p) then
+			local mate = downedMate(graph, world.players, p)
+			if p.node == mate.node then
+				p.reviving = { who = mate, ticks = REVIVE_TICKS }
+				table.insert(sounds, { room = myNode.room, loudness = Acoustics.LOUDNESS.revive })
+				return
+			end
+			p.goal = mate.node
 		elseif near then
 			if p.policy == "wanderer" then
 				p.stance = "sprint"
@@ -226,7 +298,7 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 			local closet = if p.policy ~= "wanderer" and rng:NextNumber() < 0.6 then closetNear(graph, rng, myNode.room) else nil
 			p.goal = closet or rng:NextInteger(1, graph.roomCount)
 		end
-		moveToward(graph, p, p.goal, Acoustics.SPEED[p.stance])
+		moveToward(graph, p, p.goal, Acoustics.SPEED[p.stance], world.travel)
 	end
 
 	if p.nextNode and graph.nodes[p.nextNode].kind == "room" then
@@ -297,7 +369,14 @@ local function newBaseline(kind: string, graph, rng, players)
 	return brain
 end
 
+-- opts.world: nil = the simplified world the published experiments used; "game" = closer to the game:
+--   room hops take the real walking distance (doors, stairs) / speed (travelLengths),
+--   a caught player is down (pulled out of a hiding spot), not out: a teammate can revive them (3 s),
+--     and the night is lost only when everyone is down at once,
+--   bots notice the hunter as players do: in their room, or hearing it walk within BOT_HEAR_STUDS.
+--   result.caught = players downed at least once, result.downs = every down, result.revives.
 function Sim.runEpisode(opts)
+	assert(opts.world == nil or opts.world == "game", "Sim: unknown world " .. tostring(opts.world))
 	local mapId = opts.mapId or "mansion-25"
 	local map = assert(Sim.MAPS[mapId], "Sim: unknown mapId " .. tostring(mapId))
 	local graph = opts.graph or map.build()
@@ -366,8 +445,9 @@ function Sim.runEpisode(opts)
 		return if room and room.level then room.level else 0
 	end
 
-	local result = { caught = 0, players = #players, firstCatch = nil, allCaught = nil, win = nil }
-	local world = { crates = {}, collected = 0 }
+	local result = { caught = 0, downs = 0, players = #players, firstCatch = nil, allCaught = nil, win = nil }
+	local game = opts.world == "game"
+	local world = { crates = {}, collected = 0, game = game, travel = game and travelLengths(graph) or nil, players = players, log = log, revives = 0 }
 	if opts.quota then
 		for _ = 1, opts.quota + 2 do
 			table.insert(world.crates, rng:NextInteger(2, graph.roomCount))
@@ -422,7 +502,15 @@ function Sim.runEpisode(opts)
 				end
 				if chance > 0 and rng:NextNumber() < chance then
 					p.caught = true
-					result.caught += 1
+					result.downs += 1
+					if not p.everDown then
+						p.everDown = true
+						result.caught += 1
+					end
+					if game then -- down where it stands: pulled out of a hiding spot, mid-step stopped
+						p.node = graph.nodes[p.node].room
+						p.nextNode, p.reviving, p.collecting = nil, nil, nil
+					end
 					result.firstCatch = result.firstCatch or now
 					if log then
 						log:event(now, "catch", p.key, p.node)
@@ -444,7 +532,13 @@ function Sim.runEpisode(opts)
 			result.winTime = now
 			break
 		end
-		if result.caught == #players then
+		local down = 0
+		for _, p in players do
+			if p.caught then
+				down += 1
+			end
+		end
+		if down == #players then
 			result.allCaught = now
 			break
 		end
@@ -492,12 +586,12 @@ function Sim.runEpisode(opts)
 				-- Reflex: a sound right here or next door → rush at it.
 				hunter.charging = true
 				hunter.dwell = 0
-				moveToward(graph, hunter, closest, chargeSpeed)
+				moveToward(graph, hunter, closest, chargeSpeed, world.travel)
 			elseif not hunter.nextNode then
 				hunter.charging = false
 				-- Search reflex (as in the game): open a spot here it is sure enough about.
 				local spot = if brain.deaf then nil else HunterBrain.suspiciousSpot(brain, graph, hunterRoom)
-				moveToward(graph, hunter, spot or target, patrolSpeed)
+				moveToward(graph, hunter, spot or target, patrolSpeed, world.travel)
 			end
 		end
 		msSum += brain.lastMs
@@ -530,11 +624,12 @@ function Sim.runEpisode(opts)
 	result.brainMs = if ticks > 0 then msSum / ticks else 0
 	result.planMs = brain.planMs
 	result.trajectories = trajectories
+	result.revives = world.revives
 	if log then
 		result.log = log:finish({
 			-- Win = the quota of crates was collected; Fail = everyone caught, or time ran out with a
 			-- quota unmet (as in the game); Survived = no quota and someone lasted the night.
-			result = if result.win then "Win" elseif result.caught == #players or opts.quota then "Fail" else "Survived",
+			result = if result.win then "Win" elseif result.allCaught or opts.quota then "Fail" else "Survived",
 			duration = elapsed,
 			progress = world.collected,
 			goal = opts.quota or 0,

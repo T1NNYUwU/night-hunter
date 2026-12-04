@@ -1,0 +1,12 @@
+{
+  "name": "game-n1",
+  "world": "game",
+  "night": 1,
+  "brains": ["rule", "belief", "pomcp", "pomcp+model", "pomcp+fit", "pomcp+heldout", "random", "oracle"],
+  "bots": ["hider", "collector", "decoy", "wanderer"],
+  "maps": ["mansion-25"],
+  "seeds": [1, 200],
+  "sampleLogs": 5,
+  "lair": "random",
+  "wakeTicks": 16
+}
