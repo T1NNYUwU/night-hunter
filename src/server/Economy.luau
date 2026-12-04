@@ -14,7 +14,7 @@ local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Items = require(Shared:WaitForChild("Items"))
 
 local USE_COOLDOWN = 0.5
-local THROW_DISTANCE = 18
+local THROW_DISTANCE = 32 -- far enough to land in another room
 
 local Economy = {}
 

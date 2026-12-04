@@ -38,6 +38,7 @@ local TICK = 0.5
 local LISTEN_SECONDS = 1.0 -- pause in each room it reaches while searching
 local SEARCH_SECONDS = 1.2 -- opening a closet
 local CHARGE_MEMORY = 2.5 -- keeps rushing at the last precise sound this long
+local LURE_SECONDS = 6 -- a heard noise maker: it goes to check, deaf to other sounds except right next to it
 local CATCH_RADIUS = 3.5
 local PLAN_BUDGET_MS = 4
 local CLOSET_RADIUS = 2.6
@@ -286,6 +287,7 @@ function HunterService.start(house, hooks)
 		table.clear(pendingSounds)
 
 		local best, bestHops = nil, math.huge
+		local lure, lureHops = nil, math.huge -- the nearest noise maker it heard
 		local heardHere = false
 		local onEvent = hooks and hooks.onEvent
 		for _, s in sounds do
@@ -301,6 +303,9 @@ function HunterService.start(house, hooks)
 				heardHere = heardHere or hops == 0
 				if hops < bestHops or (hops == bestHops and best and s.loudness > best.loudness) then
 					best, bestHops = s, hops
+				end
+				if s.kind == "decoy" and hops < lureHops then
+					lure, lureHops = s, hops
 				end
 				if showBelief and not s.decoy then
 					house.ping(s.room, Color3.fromRGB(255, 210, 60))
@@ -359,22 +364,31 @@ function HunterService.start(house, hooks)
 				table.concat(real, ", "), if #top > 0 then table.concat(top, ", ") else "-", where(target)))
 		end
 
-		if best and bestHops <= 1 then
+		-- A noise maker wins over every other sound, wherever it is. While it goes to check, only a
+		-- sound in its own room distracts it. (Game item only: the simulator has no noise makers.)
+		if lure then
+			best, bestHops = lure, lureHops
+			hunter.lureUntil = os.clock() + LURE_SECONDS
+		elseif hunter.charge and hunter.charge.lure and os.clock() < (hunter.lureUntil or 0) and not (best and bestHops == 0) then
+			best = nil
+		end
+		if best and (bestHops <= 1 or best == lure) then
 			-- Reflex: rush at a sound in this room or the next one. A sound in this room is
 			-- pinpointed; from next door it only knows the room.
-			local pos = if bestHops == 0 and best.pos then best.pos else origin + HouseGraph.roomCenter(best.room)
+			local pos = if (bestHops == 0 or best == lure) and best.pos then best.pos else origin + HouseGraph.roomCenter(best.room)
 			local newCharge = not hunter.charge or hunter.charge.room ~= best.room
 			if newCharge and hunter.route and hunter.route.kind == "door" then
 				hunter.route = nil -- the old route led toward a different room (a flight of stairs is finished first)
 			end
-			if newCharge and onEvent then
+			if newCharge and onEvent and best ~= lure then -- (a noise maker is not a catch attempt)
 				-- a catch attempt: it rushes at the sound (the spot itself when heard from this room)
 				onEvent("catch_try", nil, { node = if bestHops == 0 and best.node then best.node else best.room, hops = bestHops })
 			end
 			hunter.charge = {
 				room = best.room,
 				pos = Vector3.new(pos.X, origin.Y + HouseGraph.floorY(best.room), pos.Z),
-				untilTime = os.clock() + CHARGE_MEMORY,
+				untilTime = os.clock() + (if best == lure then LURE_SECONDS else CHARGE_MEMORY),
+				lure = best == lure,
 				hideNode = if bestHops == 0 then best.node else nil, -- heard WHICH spot: open it next
 			}
 			hunter.dwell = 0
