@@ -8,7 +8,7 @@
   color-scheme:dark;
   --bg:#170b0b;--surface:#1f1110;--slot:#271614;--raised:#311d1a;--sunk:#0c0505;--paper:#e9e3d3;--ink:#2a1a17;--brass:#c9a24a;
   --line:rgba(202,197,184,.1);--line-2:rgba(202,197,184,.2);
-  --bone:#cac5b8;--text:#cac5b8;--text-2:#a39b91;--text-3:#8a8178;
+  --bone:#e2dccd;--text:#ece6d7;--text-2:#cbc3b6;--text-3:#aba296;
   --hunter:#d0493b;--hunter-soft:rgba(208,73,59,.28);
   --c1:#4f86c6;--c2:#c8642f;--c3:#2f9c80;--c4:#b88a2c;--c5:#b5679f;--c6:#7f8f2a;
   --good:#7fae6a;--salmon:#d08a78;
@@ -209,6 +209,19 @@ table.sortable th{font-size:13px}table.sortable .meter{width:36px;margin-left:6p
 table.cmp th{white-space:normal}
 @media (max-width:1000px){.picks{grid-template-columns:1fr}}
 
+/* report: answer first, then the numbers */
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;margin:20px 0 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.toc a{color:var(--text-2);text-decoration:none;font-size:15px}.toc a:hover{color:var(--text)}
+.rsec{scroll-margin-top:84px}.rsec h2{margin-top:56px}
+.what{color:var(--text-2);margin:-6px 0 18px;max-width:80ch;line-height:1.7}.what b{color:var(--text)}
+.findings{margin:0;padding:18px 22px 18px 40px;background:var(--surface);border-left:3px solid var(--bone);font-size:18px;line-height:1.8}
+.findings b{color:var(--text)}
+h3.map{margin:28px 0 10px}
+table.heat td.cell{text-align:right}table.heat .big{font:600 17px var(--body);color:var(--text)}
+table.heat td.best{box-shadow:inset 0 0 0 2px var(--bone)}
+.sig{font-style:normal;font-size:11px;margin-left:4px;vertical-align:2px}.sig.better{color:var(--good)}.sig.worse{color:var(--salmon)}
+.verdict-tag{font-size:14px}.verdict-tag.better{color:var(--good)}.verdict-tag.worse{color:var(--salmon)}.verdict-tag.same{color:var(--text-2)}
+
 /* replay */
 h1.compact{font-size:clamp(26px,2.4vw,34px);margin:20px 0 4px}.lede.compact{font-size:15px;margin:0 0 14px}
 .replay{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
@@ -229,7 +242,7 @@ h1.compact{font-size:clamp(26px,2.4vw,34px);margin:20px 0 4px}.lede.compact{font
 /* hero: one tilted slogan block among four pinned polaroids */
 .hero{position:relative;margin:0 calc(-1 * var(--gutter));min-height:max(720px,min(100vh - 68px,980px));display:grid;place-items:center;padding:96px var(--gutter) 120px;overflow:hidden}
 .hero .intro{position:relative;z-index:3;transform:rotate(-7deg);text-align:center}
-.hero .kicker{font:16px/1.5 var(--type);color:var(--text-2);margin:0 auto;max-width:none}
+.hero .kicker{font:clamp(18px,1.7vw,26px)/1.4 var(--type);color:var(--text);margin:0 auto;max-width:none}
 .hero .actions{max-width:none;margin:0 auto}
 .hero h1{font:400 clamp(40px,7.4vw,124px)/.9 var(--display);text-transform:uppercase;color:var(--paper);margin:16px 0 32px}
 .hero h1 span{display:block;white-space:nowrap}

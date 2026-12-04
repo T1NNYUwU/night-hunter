@@ -5,24 +5,44 @@
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1>รายงานผลการทดลอง</h1>
-<p class="lede">ตัวเลขทั้งหมดสำหรับเล่มรายงาน ตารางตัวจำลองแยกตามแผนที่ แต่ละแถวคือบอท แต่ละคอลัมน์คือสมองปีศาจ</p>
-<h2 class="sub" style="margin-bottom:10px">เลือกชุดผลตัวจำลอง</h2>
+<p class="lede">คำถามหลัก: ถ้าปีศาจได้ยินแค่เสียง สมองแบบไหนจับผู้เล่นได้บ่อยที่สุด หน้านี้สรุปคำตอบก่อน แล้วค่อยให้ตัวเลขเต็มสำหรับเล่มรายงาน</p>
+<h2 class="sub" style="margin-bottom:10px">1. เลือกชุดผลตัวจำลอง</h2>
 <div class="sets" id="sets" role="radiogroup" aria-label="ชุดผลตัวจำลอง"></div>
-<div class="row" style="margin-top:12px">
-  <span class="links"><a href="/v1/export/nights.csv" download>ดาวน์โหลด nights.csv</a><a href="/v1/export/sim_results.csv" download>ดาวน์โหลด sim_results.csv</a></span></div>
+<div class="toc" id="toc" role="navigation" aria-label="ในหน้านี้"></div>
 <div id="msg"></div><div id="out"></div>
 <script src="/static/app.js"></script>
 <script>
 nav("รายงาน");
-const tbl = (head, rows) => `<div class="wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-const td = (v, c = "") => `<td class="${c}">${v}</td>`;
-const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "oracle"];
-const sig = (m) => (!m ? "" : m.p < 0.001 ? " ***" : m.p < 0.01 ? " **" : m.p < 0.05 ? " *" : "");
+const tbl = (head, rows, cls = "") => `<div class="wrap"><table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const td = (v, c = "", st = "") => `<td class="${c}"${st ? ` style="${st}"` : ""}>${v}</td>`;
+const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "pomcp+fit", "pomcp+heldout", "oracle"];
+const BASE = new Set(["random", "oracle"]);
+// a brain vs rule in words, from the paired McNemar test on the same seeds
+const vsRule = (e, rule) => { const m = e.mcnemar_vs_rule; if (!m || !rule) return null;
+  return m.p >= 0.05 ? ["same", "ไม่ต่างจาก Rule ชัดเจน"] : e.catch_rate > rule.catch_rate ? ["better", "เก่งกว่า Rule จริง"] : ["worse", "แย่กว่า Rule จริง"]; };
+const sec = (id, title, what, body) => `<section id="${id}" class="rsec"><h2>${title}</h2>${what ? `<p class="what">${what}</p>` : ""}${body}</section>`;
 let chosen = new URLSearchParams(location.search).get("set") || "";
 function sets(available, selected) {
   $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || ["ชุด " + setName(k), "ชุดใหม่ ยังไม่มีคำอธิบาย"];
     return `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(d[0])}</b><small>${esc(d[1])}</small><code>${esc(k)}</code></button>`; }).join("")
     : '<p class="muted">ยังไม่มีผลตัวจำลอง</p>';
+}
+function summary(tree) {  // the answer first: which brain catches most, and is it really better than Rule
+  const out = [];
+  for (const [map, bots] of Object.entries(tree)) {
+    const wins = {}, better = {}, total = Object.keys(bots).length;
+    for (const cells of Object.values(bots)) {
+      const best = Object.entries(cells).filter(([b]) => !BASE.has(b)).sort((x, y) => y[1].catch_rate - x[1].catch_rate)[0];
+      if (best) wins[best[0]] = (wins[best[0]] || 0) + 1;
+      for (const [b, e] of Object.entries(cells)) if ((vsRule(e, cells.rule) || [])[0] === "better") better[b] = (better[b] || 0) + 1;
+    }
+    const top = Object.entries(wins).sort((a, b) => b[1] - a[1])[0];
+    if (!top) continue;
+    const [b, n] = top;
+    out.push(`<li><b>${esc(label(MAP, map))}:</b> สมองที่จับเก่งที่สุดคือ <b>${esc(label(BRAIN, b))}</b> (ชนะใน ${n} จาก ${total} บอท)` +
+      (better[b] ? ` และเก่งกว่า Rule อย่างมีนัยสำคัญใน ${better[b]} จาก ${total} บอท` : b === "rule" ? "" : ` แต่ยังไม่ต่างจาก Rule อย่างมีนัยสำคัญ`) + `</li>`);
+  }
+  return out.length ? `<ul class="findings">${out.join("")}</ul>` : "";
 }
 async function load() {
   const v = chosen, q = new URLSearchParams();
@@ -35,47 +55,76 @@ async function load() {
   chosen = r.meta.sim_selected || "";
   sets(r.meta.sim_available, chosen);
   history.replaceState(null, "", location.pathname + (chosen ? "?set=" + encodeURIComponent(chosen) : ""));
-  let h = "";
-  const tree = Object.values(r.sim)[0] || {};
+  const tree = Object.values(r.sim)[0] || {}, setLabel = (SETS[setName(chosen || "@")] || [chosen])[0];
+  const parts = [];
+
+  // 2. the answer
+  parts.push(sec("sum", "2. สรุปสั้นๆ", `จากชุด <b>${esc(setLabel)}</b>`, summary(tree) ||
+    '<div class="notice">ยังไม่มีผลตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post &lt;url&gt;</code> แล้วผลจะขึ้นที่นี่</div>'));
+
+  // 3. the main table, one per map
+  let t = "";
   for (const [map, bots] of Object.entries(tree)) {
     const brains = ORDER.filter((b) => Object.values(bots).some((x) => x[b])).concat(
       [...new Set(Object.values(bots).flatMap(Object.keys))].filter((b) => !ORDER.includes(b)));
-    h += `<h2>${esc(label(MAP, map))}</h2>` + tbl(["", ...brains.map((b) => `<span class="dot" style="background:${BRAIN_COLOR[b] || "var(--text-3)"}"></span>${esc(label(BRAIN, b))}`)],
-      Object.entries(bots).map(([bot, cells]) => `<tr>${td(esc(label(BOT, bot)))}${brains.map((b) => {
-        const e = cells[b]; if (!e) return td("-", "cell num");
-        const m = e.mcnemar_vs_rule;
-        return td(`${pct(e.catch_rate)}${sig(m)}<small>${pct(e.catch_rate_ci95[0], 0)}–${pct(e.catch_rate_ci95[1], 0)}</small>${e.gap_closed != null ? `<small>ระยะ ${pct(e.gap_closed, 0)}</small>` : ""}`, "cell num");
-      }).join("")}</tr>`));
+    t += `<h3 class="map">${esc(label(MAP, map))}</h3>` + tbl(["บอทที่เล่น", ...brains.map((b) => `<span class="dot" style="background:${BRAIN_COLOR[b] || "var(--text-3)"}"></span>${esc(label(BRAIN, b))}`)],
+      Object.entries(bots).map(([bot, cells]) => {
+        const best = Object.entries(cells).filter(([b]) => !BASE.has(b)).sort((x, y) => y[1].catch_rate - x[1].catch_rate)[0];
+        return `<tr>${td(esc(label(BOT, bot)))}${brains.map((b) => {
+          const e = cells[b]; if (!e) return td("-", "cell num");
+          const w = vsRule(e, cells.rule), mark = w && w[0] !== "same" ? `<i class="sig ${w[0]}" title="${w[1]}">${w[0] === "better" ? "▲" : "▼"}</i>` : "";
+          return td(`<span class="big">${pct(e.catch_rate, 0)}</span>${mark}<small>${pct(e.catch_rate_ci95[0], 0)}–${pct(e.catch_rate_ci95[1], 0)}</small>`,
+            "cell num" + (best && best[0] === b ? " best" : ""), `background:rgba(208,73,59,${(0.04 + 0.3 * e.catch_rate).toFixed(3)})`);
+        }).join("")}</tr>`; }), "heat");
   }
-  h = (h ? `<p><small>แต่ละช่องคือเปอร์เซ็นต์ผู้เล่นที่ถูกจับ บรรทัดถัดไปคือช่วงความเชื่อมั่น 95% และระยะจากสุ่มถึงรู้ตำแหน่ง ดาวแปลว่าต่างจากสมอง Rule แบบ McNemar (* p&lt;.05, ** p&lt;.01, *** p&lt;.001) ชุดผล <code>${esc(r.meta.sim_selected || "")}</code></small></p>` + (SETS[setName(r.meta.sim_selected || "@")] ? `<p class="setnow">กำลังดู: <b>${esc(SETS[setName(r.meta.sim_selected)][0])}</b></p>` : "") : '<div class="notice">ยังไม่มีผลตัวจำลอง รัน <code>lune run sim/experiment experiments/main.json --post &lt;url&gt;</code> แล้วตารางจะขึ้นที่นี่</div>') + h;
+  if (t) parts.push(sec("table", "3. ตารางผลตัวจำลอง", `แต่ละช่อง = ปีศาจจับผู้เล่นได้กี่ % (ยิ่งสูงยิ่งเก่ง สีแดงเข้มตาม) แถวคือบอทที่เล่น คอลัมน์คือสมองปีศาจ
+      ตัวเล็กคือช่วงที่ค่าจริงน่าจะอยู่ (95%) <i class="sig better">▲</i> = เก่งกว่า Rule จริง, <i class="sig worse">▼</i> = แย่กว่า Rule จริง, กรอบขาว = สมองที่จับเก่งที่สุดในแถวนั้น
+      Random คือขีดล่าง (ปีศาจเดินสุ่ม) Oracle คือขีดบน (รู้ตำแหน่งผู้เล่นตลอด)`, t));
 
+  // 4. paired test vs rule
   const mc = [];
   for (const [map, bots] of Object.entries(tree)) for (const [bot, cells] of Object.entries(bots)) for (const [b, e] of Object.entries(cells)) {
-    const m = e.mcnemar_vs_rule; if (!m) continue;
-    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}${td(m.pairs, "num")}${td(esc(m.test))}</tr>`);
+    const m = e.mcnemar_vs_rule, w = vsRule(e, cells.rule); if (!m) continue;
+    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(`<span class="verdict-tag ${w[0]}">${w[1]}</span>`)}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}</tr>`);
   }
-  if (mc.length) h += `<h2>ทดสอบคู่กับ rule (McNemar)</h2><p><small>n10 = คืนที่สมองนี้จับได้แต่ rule จับไม่ได้ (seed เดียวกัน), n01 = กลับกัน</small></p>` +
-    tbl(["แผนที่", "บอท", "สมอง", "p", "n10", "n01", "คู่", "แบบ"], mc);
+  if (mc.length) parts.push(sec("mcnemar", "4. เก่งกว่า Rule จริงไหม", `เทียบทีละคืนที่ใช้ seed เดียวกัน (McNemar) p น้อยกว่า 0.05 แปลว่าต่างกันจริง ไม่ใช่บังเอิญ
+      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "สรุป", "p", "ชนะ", "แพ้"], mc)));
 
-  const hc = Object.entries(r.human.conditions);
-  h += "<h2>คนเล่นจริง</h2>" + (hc.length ? tbl(["สมองปีศาจ", "คืน", "รอบ", "ผู้เล่นถูกจับ (CI95)", "คืนที่มีคนถูกจับ (CI95)"],
+  // 5. humans
+  const hc = Object.entries(r.human.conditions), ml = r.human.mixed_logit;
+  let hu = hc.length ? tbl(["สมองปีศาจ", "คืน", "รอบ", "ผู้เล่นถูกจับ", "คืนที่มีคนถูกจับ"],
     hc.map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`))
-    : '<div class="notice">ยังไม่มีคืนที่คนเล่นจริง</div>');
-  const ml = r.human.mixed_logit;
-  if (ml) h += "<h3 style='margin-top:18px'>Mixed logit (สุ่มผลของแต่ละรอบ)</h3>" + (ml.effects ? tbl(["สมองปีศาจ", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
-    `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio), "num")}${td(num(e.log_odds), "num")}${td(num(e.ci95[0], 2) + " … " + num(e.ci95[1], 2), "num")}</tr>`)) + `<small>เทียบกับ ${esc(label(BRAIN, ml.reference))}</small>` : `<p class="muted">${esc(ml.note)}</p>`);
+    : '<div class="notice">ยังไม่มีคืนที่คนเล่นจริง</div>';
+  if (ml) hu += `<h3 style="margin-top:24px">โอกาสถูกจับ เมื่อคิดว่าแต่ละรอบเล่นเก่งไม่เท่ากัน (mixed logit)</h3>` + (ml.effects ? `<p class="what">odds ratio มากกว่า 1 = สมองนี้จับได้บ่อยกว่า ${esc(label(BRAIN, ml.reference))} ช่วง CI ที่ไม่คร่อม 0 = ต่างกันจริง</p>` +
+    tbl(["สมองปีศาจ", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
+      `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio, 2), "num")}${td(num(e.log_odds, 2), "num")}${td(num(e.ci95[0], 2) + " ถึง " + num(e.ci95[1], 2), "num")}</tr>`)) : `<p class="muted">${esc(ml.note)}</p>`);
+  parts.push(sec("human", "5. คนเล่นจริง", "คืนจากเกมจริงใน Roblox ไม่นับคืนที่ออกกลางคืน ตัวเลขในวงเล็บเล็กคือช่วงความเชื่อมั่น 95%", hu));
+
+  // 6. sim vs real
   const s2r = r.sim_to_real;
-  h += "<h2>ตัวจำลองกับคนจริงสอดคล้องกันไหม</h2>" + tbl(["สมองปีศาจ", "ตัวจำลอง", "คนจริง"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
-    `<p>Spearman ρ = ${s2r.spearman == null ? "- <small>(ต้องมีอย่างน้อย 3 สมองที่มีทั้งสองฝั่ง)</small>" : num(s2r.spearman)}</p>`;
-  const lrs = Object.entries(r.survival.logrank_p_sim || {}).map(([m, p]) => `${esc(label(MAP, m))} p = ${num(p, 4)}`).join(", ") || "-";
-  h += `<h2>เวลารอด</h2><p>log-rank ทุกสมองในแผนที่เดียวกัน (ตัวจำลอง): ${lrs}<br>คนจริง: p = ${num(r.survival.logrank_p_human, 4)}, ไม่นับคืนที่ไม่มีเวลา ${r.meta.survival_human_excluded_untimed} คืน</p>`;
+  parts.push(sec("s2r", "6. ตัวจำลองกับคนจริงไปทางเดียวกันไหม", "ถ้าสมองที่เก่งในตัวจำลองก็เก่งกับคนจริงด้วย ตัวจำลองก็ใช้ทำนายเกมจริงได้ Spearman ρ ใกล้ 1 = ลำดับตรงกัน, ใกล้ 0 = ไม่สัมพันธ์",
+    tbl(["สมองปีศาจ", "ตัวจำลอง จับได้", "คนจริง จับได้"], Object.entries(s2r.conditions).map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(pct(e.sim), "num")}${td(pct(e.human), "num")}</tr>`)) +
+    `<p>Spearman ρ = <b>${s2r.spearman == null ? "-" : num(s2r.spearman, 2)}</b> ${s2r.spearman == null ? "<small>(ต้องมีอย่างน้อย 3 สมองที่มีข้อมูลทั้งสองฝั่ง)</small>" : ""}</p>`));
+
+  // 7. survival
+  const lrs = Object.entries(r.survival.logrank_p_sim || {}).map(([m, p]) => `<li>${esc(label(MAP, m))}: p = ${num(p, 4)} ${p < 0.05 ? "(ต่างกันจริง)" : "(ไม่ต่างชัดเจน)"}</li>`).join("");
+  const ph = r.survival.logrank_p_human;
+  parts.push(sec("surv", "7. ผู้เล่นรอดนานแค่ไหน", "ทดสอบ log-rank ว่าสมองต่างแบบทำให้ผู้เล่นรอดนานต่างกันไหม p น้อยกว่า 0.05 = ต่างกันจริง",
+    `<ul>${lrs}<li>คนจริง: p = ${num(ph, 4)} ${ph == null ? "" : ph < 0.05 ? "(ต่างกันจริง)" : "(ไม่ต่างชัดเจน)"} ไม่นับคืนที่ไม่มีเวลา ${r.meta.survival_human_excluded_untimed} คืน</li></ul>`));
+
+  // 8. figures + downloads
   const fq = q.toString() ? "?" + q : "";
   const FIG = { catch: "อัตราถูกจับ", survival: "เวลารอด", truthmass: "ความแม่นของความเชื่อ", ladder: "ระยะจากสุ่มถึงรู้ตำแหน่ง" };
-  h += "<h2>รูปสำหรับเล่ม</h2><div class='grid2'>" + Object.entries(FIG).map(([n, t]) =>
-    `<div class="card"><h3>${t}</h3><img class="fig" alt="${t}" loading="lazy" src="/v1/report/figures/${n}.png${fq}"><small><a href="/v1/report/figures/${n}.png${fq}" download="${n}.png">ดาวน์โหลด ${n}.png</a></small></div>`).join("") + "</div>";
-  h += "<h2>หมายเหตุวิธีคำนวณ</h2><ul>" + r.meta.notes.map((n) => `<li><small>${esc(n)}</small></li>`).join("") + "</ul>";
-  h += `<p><small>ตัวจำลอง ${r.meta.sim_rows} คืน, คนจริง ${r.meta.human_nights} คืน, ตัด seed ซ้ำ ${r.meta.sim_duplicate_seeds_dropped} คืน, สร้างเมื่อ ${esc(new Date(r.meta.generated_at).toLocaleString("th-TH"))}</small></p>`;
-  $("#out").innerHTML = h;
+  parts.push(sec("figs", "8. รูปและไฟล์สำหรับเล่มรายงาน", "รูปตามชุดผลที่เลือกด้านบน กดดาวน์โหลดเป็น PNG ได้",
+    `<p class="links"><a href="/v1/export/nights.csv" download>ดาวน์โหลดทุกคืน (nights.csv)</a><a href="/v1/export/sim_results.csv" download>ดาวน์โหลดผลตัวจำลอง (sim_results.csv)</a></p><div class="grid2">` +
+    Object.entries(FIG).map(([n, t]) => `<div class="card"><h3>${t}</h3><img class="fig" alt="${t}" loading="lazy" src="/v1/report/figures/${n}.png${fq}"><small><a href="/v1/report/figures/${n}.png${fq}" download="${n}.png">ดาวน์โหลด ${n}.png</a></small></div>`).join("") + "</div>"));
+
+  // 9. method notes
+  parts.push(sec("notes", "9. วิธีคำนวณ", "", "<ul>" + r.meta.notes.map((n) => `<li><small>${esc(n)}</small></li>`).join("") + "</ul>" +
+    `<p><small>ตัวจำลอง ${r.meta.sim_rows} คืน, คนจริง ${r.meta.human_nights} คืน, ตัด seed ซ้ำ ${r.meta.sim_duplicate_seeds_dropped} คืน, ชุดผล <code>${esc(chosen)}</code>, สร้างเมื่อ ${esc(new Date(r.meta.generated_at).toLocaleString("th-TH"))}</small></p>`));
+
+  $("#out").innerHTML = parts.join("");
+  $("#toc").innerHTML = [...document.querySelectorAll("#out .rsec")].map((x) => `<a href="#${x.id}">${esc(x.querySelector("h2").textContent)}</a>`).join("");
 }
 $("#sets").addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (!b || b.dataset.k === chosen) return; chosen = b.dataset.k; sets([...document.querySelectorAll("#sets button")].map((x) => x.dataset.k), chosen); load(); });
 load();
