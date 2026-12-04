@@ -29,6 +29,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{overflow-x:clip}
+html{scrollbar-gutter:stable}
 html{background:var(--bg);scrollbar-color:var(--raised) var(--bg)}
 ::selection{background:var(--hunter);color:#fff}
 body{margin:0;min-height:100vh;color:var(--text);background:var(--bg);
@@ -181,7 +182,7 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 th .sort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit}
 th .sort:hover{color:var(--text)}th .sort:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
 th[aria-sort=ascending],th[aria-sort=descending]{color:var(--text)}
-table.sortable{font-size:14px}table.sortable td,table.sortable th{padding:0 8px;height:40px}
+table.sortable{font-size:14px;table-layout:fixed}table.sortable td{overflow:hidden;text-overflow:ellipsis}table.sortable td,table.sortable th{padding:0 8px;height:40px}
 table.sortable th{font-size:13px}table.sortable .meter{width:36px;margin-left:6px}table.sortable .res{font-size:14px}
 .summary{color:var(--text-2);margin:8px 0 16px;max-width:none}.summary b{color:var(--text);font-weight:600}
 
@@ -193,6 +194,20 @@ table.sortable th{font-size:13px}table.sortable .meter{width:36px;margin-left:6p
 .sets button:hover{border-color:var(--line-2)}.sets button.on{border-color:var(--bone);background:var(--raised)}
 .sets button:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
 .setnow{color:var(--text-2);margin:0 0 4px}.setnow b{color:var(--text)}
+
+/* compare: ready-made questions, two step-by-step pickers, a plain-language verdict */
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:24px}
+.presets button{height:auto;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 14px;text-align:left;white-space:normal;background:var(--surface);border:1px solid var(--line);cursor:pointer}
+.presets button b{font:600 15px var(--body);color:var(--text)}.presets button small{color:var(--text-2);font-size:13px;line-height:1.5}
+.presets button:hover{border-color:var(--bone)}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pick{margin:0;border:1px solid var(--line);background:var(--surface);padding:12px 16px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;min-width:0}
+.pick legend{padding:0 6px;font:600 15px var(--body);color:var(--text)}
+.pick label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text-2)}.pick label[hidden]{display:none}
+.verdict{border-left:3px solid var(--bone);background:var(--surface);padding:14px 18px;margin:8px 0 16px}
+.verdict p{margin:0;font-size:18px;max-width:none}.verdict b{color:var(--text)}.verdict small{display:block;margin-top:6px;color:var(--text-2)}
+table.cmp th{white-space:normal}
+@media (max-width:1000px){.picks{grid-template-columns:1fr}}
 
 /* replay */
 h1.compact{font-size:clamp(26px,2.4vw,34px);margin:20px 0 4px}.lede.compact{font-size:15px;margin:0 0 14px}

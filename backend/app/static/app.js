@@ -63,6 +63,15 @@ const SOURCE = { closed: "เพลย์เทสต์ (ยินยอม)", 
 const REASON = { plan: "วางแผนใหม่", follow: "เดินตามแผนเดิม", search: "ค้นที่ที่น่าจะอยู่", sweep: "กวาดหาทั้งบริเวณ", chase: "พุ่งตามเสียง", wander: "เดินสุ่ม" };
 const EVENT = { down: "ล้ม", catch: "ถูกจับ", catch_try: "ปีศาจพุ่งจับ", noise: "เสียง", hide: "เข้าที่ซ่อน", unhide: "ออกจากที่ซ่อน",
   item: "ใช้ไอเทม", revive: "ช่วยเพื่อน", objective: "ภารกิจ", escape: "หนีออก", search: "ปีศาจค้น", gasp: "หอบ" };
+// what each simulator run is, by experiment name (the part before @commit)
+// A new run posted to /v1/sim shows up on the report and compare pages by itself; add a line below to describe it.
+const SETS = {
+  main: ["ชุดหลัก, โลกแบบง่าย", "ทั้ง 2 แผนที่, สมอง 6 แบบ × บอท 4 แบบ × 200 คืน ทุกห้องห่างกันเท่ากัน ถูกจับแล้วออกเลย ปีศาจเดิน 13 ได้ยิน 0.9"],
+  heldout: ["ทดสอบโมเดลผู้เล่น", "เทียบโมเดลที่ฝึกจากบอททุกแบบ (fit) กับโมเดลที่ไม่เคยเห็นบอทตัวที่ทดสอบ (heldout) ตั้งค่าเหมือนชุดหลัก"],
+  "game-n1": ["โลกเหมือนเกม, คืนที่ 1", "คฤหาสน์ 25 ห้อง ระยะเดินจริงตามผังบ้าน ช่วยเพื่อนที่ล้มได้ ปีศาจเดิน 10 พุ่ง 15 ได้ยิน 0.75 ต้องเก็บของ 3 ชิ้น"],
+  "game-n4": ["โลกเหมือนเกม, คืนที่ 4", "เหมือนคืนที่ 1 แต่ปีศาจเดิน 13 พุ่ง 18 ได้ยิน 0.9 (เท่าชุดหลัก) ต้องเก็บของ 6 ชิ้น"],
+};
+const setName = (k) => k.slice(0, k.lastIndexOf("@"));
 const label = (map, v) => (v == null ? "-" : map[v] || v);
 function result(r) {
   if (r === "aborted") return '<span class="res left">ออกกลางคืน</span>';

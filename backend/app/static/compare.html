@@ -5,70 +5,131 @@
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1>เปรียบเทียบสองกลุ่ม</h1>
-<p class="lede">วางสองกลุ่มข้างกัน เช่น สมองสองแบบที่เจอบอทเดียวกัน หรือผลในตัวจำลองเทียบกับคนจริง</p>
-<div class="row">
-  <label><span class="dot" style="background:var(--a)"></span>กลุ่ม A <select id="ga"></select></label>
-  <label><span class="dot" style="background:var(--b)"></span>กลุ่ม B <select id="gb"></select></label>
-  <label>ชุดผลตัวจำลอง <select id="exp"></select></label>
+<p class="lede">เลือกสองกลุ่มมาวางข้างกัน แล้วหน้านี้จะบอกว่ากลุ่มไหนจับผู้เล่นได้มากกว่า และต่างกันจริงหรือแค่บังเอิญ เริ่มจากคำถามสำเร็จรูปด้านล่างก็ได้</p>
+
+<h2 class="sub" style="margin-bottom:10px">คำถามสำเร็จรูป</h2>
+<div class="presets" id="presets"></div>
+
+<div class="picks">
+  <fieldset class="pick" id="A"><legend><span class="dot" style="background:var(--a)"></span>กลุ่ม A</legend></fieldset>
+  <fieldset class="pick" id="B"><legend><span class="dot" style="background:var(--b)"></span>กลุ่ม B</legend></fieldset>
 </div>
+<p><label>ผลตัวจำลองชุด <select id="exp" autocomplete="off"></select></label> <small id="exp-note" class="muted"></small></p>
 <div id="msg"></div>
 <div id="out"></div>
 <script src="/static/app.js"></script>
 <script>
 nav("เปรียบเทียบ");
-let R = null, groups = {}, first = true;
+const url = new URLSearchParams(location.search);
+let R = null, groups = {}, chosen = url.get("set") || "";
+const PRESETS = [
+  ["สมองที่ฉลาดที่สุด เทียบกับสมองพื้นฐาน", "sim|mansion-25|hider|pomcp+model", "sim|mansion-25|hider|rule"],
+  ["โมเดลผู้เล่นช่วยให้จับเก่งขึ้นไหม", "sim|mansion-25|decoy|pomcp+model", "sim|mansion-25|decoy|pomcp"],
+  ["บอทแบบไหนรอดยากที่สุด", "sim|mansion-25|hider|pomcp", "sim|mansion-25|collector|pomcp"],
+  ["ตัวจำลองกับคนจริง ได้ผลใกล้กันไหม", "sim|mansion-25|collector|belief", "human|belief"],
+];
+
 function build(r) {
   const g = {}, tot = r.truth_mass_over_time || { sim: {}, human: {} };
   for (const tree of Object.values(r.sim)) for (const [map, bots] of Object.entries(tree)) for (const [bot, brains] of Object.entries(bots))
     for (const [brain, e] of Object.entries(brains))
-      g[`sim|${map}|${bot}|${brain}`] = { label: `ตัวจำลอง: ${label(MAP, map)}, ${label(BOT, bot)}, ${label(BRAIN, brain)}`, e,
+      g[`sim|${map}|${bot}|${brain}`] = { src: "sim", map, bot, brain, e, name: `${label(BRAIN, brain)} เจอ${label(BOT, bot)}`,
         surv: (r.survival.sim[map] || {})[brain], tm: ((r.truth_mass_by_map || {})[map] || {})[brain], tmt: ((tot.sim || {})[map] || {})[brain] || null };
   for (const [c, e] of Object.entries(r.human.conditions))
-    g[`human|${c}`] = { label: `คนจริง: ${label(BRAIN, c)}`, e: { ...e, n: e.nights }, surv: r.survival.human[c], tm: null, tmt: (tot.human || {})[c] || null };
+    g[`human|${c}`] = { src: "human", brain: c, e: { ...e, n: e.nights }, name: `${label(BRAIN, c)} เจอคนจริง`, surv: r.survival.human[c], tm: null, tmt: (tot.human || {})[c] || null };
   return g;
 }
-function fill() {
-  groups = build(R);
-  const keys = Object.keys(groups), opts = keys.map((k) => `<option value="${esc(k)}">${esc(groups[k].label)}</option>`).join("");
-  const keep = [$("#ga").value, $("#gb").value];
-  $("#ga").innerHTML = opts; $("#gb").innerHTML = opts;
-  if (keys.includes(keep[0])) $("#ga").value = keep[0];
-  if (keys.includes(keep[1])) $("#gb").value = keep[1]; else if (keys.length > 1) $("#gb").selectedIndex = 1;
-  draw();
+// each group is picked in steps: who played, then map and bot (simulator only), then the hunter's brain
+function pickHTML(id) {
+  return `<label>ใครเล่น <select data-f="src"><option value="sim">บอทในตัวจำลอง</option><option value="human">คนจริงในเกม</option></select></label>
+    <label data-sim>แผนที่ <select data-f="map"></select></label><label data-sim>บอท <select data-f="bot"></select></label>
+    <label>สมองปีศาจ <select data-f="brain"></select></label>`;
+}
+const F = (id, f) => $(`#${id} select[data-f=${f}]`);
+const keyOf = (id) => (F(id, "src").value === "human" ? `human|${F(id, "brain").value}` : `sim|${F(id, "map").value}|${F(id, "bot").value}|${F(id, "brain").value}`);
+function opts(sel, values, text) {
+  const keep = sel.value;
+  sel.innerHTML = values.map((v) => `<option value="${esc(v)}">${esc(text(v))}</option>`).join("");
+  if (values.includes(keep)) sel.value = keep;
+}
+function refresh(id) {  // narrow each later menu to what exists for the earlier choices
+  const all = Object.values(groups), src = F(id, "src");
+  if (!all.some((g) => g.src === src.value)) src.value = all.some((g) => g.src === "sim") ? "sim" : "human";
+  const sim = src.value === "sim";
+  document.querySelectorAll(`#${id} [data-sim]`).forEach((l) => (l.hidden = !sim));
+  let pool = all.filter((g) => g.src === src.value);
+  if (sim) {
+    opts(F(id, "map"), [...new Set(pool.map((g) => g.map))], (v) => label(MAP, v)); pool = pool.filter((g) => g.map === F(id, "map").value);
+    opts(F(id, "bot"), [...new Set(pool.map((g) => g.bot))], (v) => label(BOT, v)); pool = pool.filter((g) => g.bot === F(id, "bot").value);
+  }
+  opts(F(id, "brain"), [...new Set(pool.map((g) => g.brain))], (v) => label(BRAIN, v));
+}
+function setKey(id, k) {
+  const p = k.split("|");
+  F(id, "src").value = p[0]; refresh(id);
+  if (p[0] === "sim") { F(id, "map").value = p[1]; refresh(id); F(id, "bot").value = p[2]; refresh(id); F(id, "brain").value = p[3]; }
+  else F(id, "brain").value = p[1];
+}
+
+function verdict(A, B) {
+  const a = A.e.catch_rate, b = B.e.catch_rate;
+  if (a == null || b == null) return "";
+  const d = a - b, ca = A.e.catch_rate_ci95, cb = B.e.catch_rate_ci95, overlap = ca && cb && ca[0] <= cb[1] && cb[0] <= ca[1];
+  const few = [A, B].filter((x) => (x.e.n ?? 0) < 30).map((x) => (x === A ? "A" : "B"));
+  const head = Math.abs(d) < 0.005 ? "ทั้งสองกลุ่มจับผู้เล่นได้เท่ากัน" :
+    `กลุ่ม <b>${d > 0 ? "A" : "B"}</b> จับผู้เล่นได้มากกว่า <b>${(Math.abs(d) * 100).toFixed(1)} จุด</b> (${pct(Math.max(a, b))} เทียบกับ ${pct(Math.min(a, b))})`;
+  const tail = overlap ? "แต่ช่วงความเชื่อมั่นของสองกลุ่มทับกัน จึงยังบอกไม่ได้ว่าต่างกันจริงหรือแค่บังเอิญ" : "และช่วงความเชื่อมั่นไม่ทับกัน จึงน่าจะต่างกันจริง ไม่ใช่บังเอิญ";
+  return `<div class="verdict"><p>${head} ${Math.abs(d) < 0.005 ? "" : tail}</p>${few.length ? `<small>กลุ่ม ${few.join(" และ ")} มีไม่ถึง 30 คืน ตัวเลขยังแกว่งได้มาก</small>` : ""}</div>`;
 }
 function draw() {
-  const A = groups[$("#ga").value], B = groups[$("#gb").value];
+  url.set("a", keyOf("A")); url.set("b", keyOf("B")); if (chosen) url.set("set", chosen);
+  history.replaceState(null, "", location.pathname + "?" + url);
+  const A = groups[keyOf("A")], B = groups[keyOf("B")];
   if (!A || !B) { $("#out").innerHTML = '<div class="notice">ยังไม่มีข้อมูลให้เปรียบเทียบ ต้องมีผลตัวจำลองหรือคืนที่คนเล่นอย่างน้อยหนึ่งกลุ่ม</div>'; return; }
   const n = (x) => x.e.n ?? x.e.nights;
-  const row = (name, f, note = "") => `<tr><td class="cell">${name}${note ? `<small>${note}</small>` : ""}</td><td class="num">${f(A)}</td><td class="num">${f(B)}</td></tr>`;
-  const table = `<div class="card"><h3>ตัวเลขหลัก</h3><div class="wrap"><table>
-    <thead><tr><th style="width:50%"></th><th class="num"><span class="dot" style="background:var(--a)"></span>A</th><th class="num"><span class="dot" style="background:var(--b)"></span>B</th></tr></thead><tbody>` +
-    row("ผู้เล่นถูกจับ", (x) => withCi(x.e.catch_rate, x.e.catch_rate_ci95), "ช่วงความเชื่อมั่น 95% ตัวเล็ก") +
-    row("คืนที่มีคนถูกจับอย่างน้อยหนึ่งคน", (x) => withCi(x.e.caught_any_rate, x.e.caught_any_ci95)) +
-    row("ระยะจากสุ่มถึงรู้ตำแหน่ง", (x) => pct(x.e.gap_closed, 0), "มีเฉพาะตัวจำลอง") +
-    row("ความแม่นของความเชื่อ เฉลี่ยทั้งคืน", (x) => pct(x.tm, 0), "มีเฉพาะตัวจำลอง คนจริงดูจากกราฟด้านล่าง") +
-    row("จำนวนคืน", (x) => n(x) ?? "-") + "</tbody></table></div></div>";
+  const diff = (f, fmt) => { const a = f(A), b = f(B); return a == null || b == null ? "-" : (a - b > 0 ? "+" : "") + fmt(a - b); };
+  const row = (name, note, f, show, fmtD) => `<tr><td class="cell">${name}<small>${note}</small></td><td class="num">${show(A)}</td><td class="num">${show(B)}</td><td class="num muted">${fmtD ? diff(f, fmtD) : ""}</td></tr>`;
+  const pts = (v) => (v * 100).toFixed(1) + " จุด";
+  const table = `<div class="card"><h3>ตัวเลขหลัก</h3><div class="wrap"><table class="cmp">
+    <thead><tr><th style="width:46%"></th><th class="num"><span class="dot" style="background:var(--a)"></span>A ${esc(A.name)}</th><th class="num"><span class="dot" style="background:var(--b)"></span>B ${esc(B.name)}</th><th class="num">A ต่างจาก B</th></tr></thead><tbody>` +
+    row("ผู้เล่นถูกจับกี่ %", "ยิ่งสูงยิ่งแปลว่าปีศาจเก่ง ตัวเล็กคือช่วงที่ค่าจริงน่าจะอยู่ (95%)", (x) => x.e.catch_rate, (x) => withCi(x.e.catch_rate, x.e.catch_rate_ci95), pts) +
+    row("คืนที่มีคนถูกจับอย่างน้อยหนึ่งคน", "นับเป็นคืน ไม่ใช่เป็นคน", (x) => x.e.caught_any_rate, (x) => withCi(x.e.caught_any_rate, x.e.caught_any_ci95), pts) +
+    row("เก่งแค่ไหนเมื่อเทียบกับขีดล่างและขีดบน", "0% = เก่งเท่าปีศาจที่เดินสุ่ม, 100% = เก่งเท่าปีศาจที่รู้ตำแหน่งตลอด มีเฉพาะตัวจำลอง", (x) => x.e.gap_closed, (x) => pct(x.e.gap_closed, 0), pts) +
+    row("ปีศาจเดาตำแหน่งถูกเฉลี่ยกี่ %", "น้ำหนักที่ปีศาจวางไว้ตรงที่ผู้เล่นอยู่จริง มีเฉพาะตัวจำลอง ของคนจริงดูในกราฟ", (x) => x.tm, (x) => pct(x.tm, 0), pts) +
+    row("จำนวนคืนที่ใช้คำนวณ", "ยิ่งมากตัวเลขยิ่งเชื่อถือได้", null, (x) => n(x) ?? "-", null) + "</tbody></table></div></div>";
+  const bars = barChart([A, B].map((x, i) => ({ label: "AB"[i], value: x.e.catch_rate, ci: x.e.catch_rate_ci95, color: COLORS[i] })), { w: 560, rowH: 40, left: 40 });
   const key = keyRow([["A", "var(--a)"], ["B", "var(--b)"]]);
   const none = (xs) => (xs.every((x) => !x) ? '<div class="notice">ทั้งสองกลุ่มไม่มีข้อมูลนี้</div>' : "");
   const tmMax = Math.max(0.2, ...[A, B].flatMap((x) => (x.tmt || []).map((p) => p[1])));
   const tMax = R.survival.night_length_s || 1;
-  $("#out").innerHTML = table + `<div class="grid2" style="margin-top:16px">
-    <div class="card"><h3>ผู้เล่นยังรอดเมื่อเวลาผ่านไป</h3>${key}${none([A.surv, B.surv]) || survivalChart([A, B].map((x, i) => ({ pts: x.surv, color: COLORS[i], name: "AB"[i] })), tMax)}
-      <small>Kaplan–Meier นับจนคนแรกถูกจับ ฝั่งตัวจำลองรวมทุกบอทของสมองนั้นในแผนที่เดียวกัน</small></div>
+  $("#out").innerHTML = verdict(A, B) + `<div class="card" style="margin-bottom:16px"><h3>ผู้เล่นถูกจับกี่ % (เส้นตรงปลายแท่งคือช่วงความเชื่อมั่น 95%)</h3><div style="max-width:760px">${bars}</div></div>` + table + `<div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>ผู้เล่นยังรอดกี่ % เมื่อเวลาผ่านไป</h3>${key}${none([A.surv, B.surv]) || survivalChart([A, B].map((x, i) => ({ pts: x.surv, color: COLORS[i], name: "AB"[i] })), tMax)}
+      <small>เส้นที่ตกเร็วกว่า = ปีศาจจับได้เร็วกว่า นับจนคนแรกถูกจับ ฝั่งตัวจำลองรวมทุกบอทของสมองนั้นในแผนที่เดียวกัน (Kaplan–Meier)</small></div>
     <div class="card"><h3>ปีศาจเดาตำแหน่งถูกแค่ไหนตลอดคืน</h3>${key}${none([A.tmt, B.tmt]) || lineChart([A, B].map((x, i) => ({ pts: x.tmt, color: COLORS[i], name: "AB"[i] })), { max: tmMax })}
-      <small>ค่าเฉลี่ยทุก ${(R.truth_mass_over_time || {}).bin_s || 15} วินาทีของน้ำหนักที่ความเชื่อของปีศาจวางไว้ตรงห้องที่ผู้เล่นอยู่จริง สมอง Rule กับ Random ไม่มีความเชื่อจึงไม่มีเส้น</small></div></div>`;
+      <small>เส้นยิ่งสูง = ปีศาจยิ่งรู้ว่าผู้เล่นอยู่ไหน เฉลี่ยทุก ${(R.truth_mass_over_time || {}).bin_s || 15} วินาที สมอง Rule กับ Random ไม่มีความเชื่อจึงไม่มีเส้น</small></div></div>`;
 }
 async function load() {
-  const v = $("#exp").value, q = new URLSearchParams();
-  if (v) { const i = v.lastIndexOf("@"); q.set("experiment", v.slice(0, i)); q.set("commit", v.slice(i + 1)); }
-  try { R = await getJSON("/v1/report?" + q); } catch (e) { return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
-  if (first) {
-    first = false;
-    $("#exp").innerHTML = R.meta.sim_available.map((k) => `<option${k === R.meta.sim_selected ? " selected" : ""}>${esc(k)}</option>`).join("") || "<option value=''>ยังไม่มีผลตัวจำลอง</option>";
-  }
-  fill();
+  const q = new URLSearchParams();
+  if (chosen) { const i = chosen.lastIndexOf("@"); q.set("experiment", chosen.slice(0, i)); q.set("commit", chosen.slice(i + 1)); }
+  $("#out").style.opacity = 0.35;
+  try { R = await getJSON("/v1/report?" + q); } catch (e) { $("#out").style.opacity = ""; return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
+  $("#out").style.opacity = "";
+  chosen = R.meta.sim_selected || "";
+  $("#exp").innerHTML = R.meta.sim_available.map((k) => `<option value="${esc(k)}"${k === chosen ? " selected" : ""}>${esc((SETS[setName(k)] || [setName(k)])[0])}</option>`).join("") || "<option value=''>ยังไม่มีผลตัวจำลอง</option>";
+  $("#exp-note").textContent = (SETS[setName(chosen)] || [, ""])[1];
+  const keepA = groups[keyOf("A")] ? keyOf("A") : url.get("a"), keepB = groups[keyOf("B")] ? keyOf("B") : url.get("b");
+  groups = build(R);
+  const keys = Object.keys(groups), def = PRESETS.find((p) => groups[p[1]] && groups[p[2]]) || [, keys[0], keys[1] || keys[0]];
+  setKey("A", groups[keepA] ? keepA : def[1]); setKey("B", groups[keepB] ? keepB : def[2]);
+  $("#presets").innerHTML = PRESETS.filter((p) => groups[p[1]] && groups[p[2]]).map((p, i) =>
+    `<button data-i="${PRESETS.indexOf(p)}"><b>${esc(p[0])}</b><small>A: ${esc(groups[p[1]].name)}<br>B: ${esc(groups[p[2]].name)}</small></button>`).join("") || '<p class="muted">ชุดผลนี้ไม่มีกลุ่มสำหรับคำถามสำเร็จรูป เลือกเองด้านล่างได้</p>';
+  draw();
 }
-$("#exp").addEventListener("change", load);
-$("#ga").addEventListener("change", draw); $("#gb").addEventListener("change", draw);
+["A", "B"].forEach((id) => {
+  $("#" + id).insertAdjacentHTML("beforeend", pickHTML(id));
+  $("#" + id).addEventListener("change", () => { refresh(id); draw(); });
+});
+$("#presets").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; const p = PRESETS[b.dataset.i]; setKey("A", p[1]); setKey("B", p[2]); draw(); });
+$("#exp").addEventListener("change", () => { chosen = $("#exp").value; load(); });
 load();
 </script></body></html>
