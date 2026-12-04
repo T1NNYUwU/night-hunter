@@ -15,9 +15,8 @@
         <span style="flex:1"></span>
         <button id="play" class="primary">เล่น</button>
         <div class="seg"><button id="s1" class="on">1×</button><button id="s4">4×</button><button id="s8">8×</button></div>
-        <span id="clock" class="muted num"></span>
       </div>
-      <div class="mapbox"><canvas id="stage" width="640" height="400" aria-label="ผังบ้าน: สีแดงคือห้องที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas><small id="note"></small></div>
+      <div class="mapbox"><span id="clock" class="num"></span><canvas id="stage" width="640" height="400" aria-label="ผังบ้าน: สีแดงคือห้องที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas><small id="note"></small></div>
       <div class="tl">
         <canvas id="strip" aria-label="ไทม์ไลน์ทั้งคืน: ปีศาจเดาถูกแค่ไหน, เหตุการณ์, และช่วงที่ทำภารกิจ กดเพื่อกระโดดไปเวลานั้น"></canvas>
         <input id="slider" type="range" min="0" max="1" step="0.05" value="0" aria-label="เวลาในคืน">
@@ -87,7 +86,7 @@ async function init() {
   }
   const run = log.run || {};
   $("#title").textContent = `คืนที่ ${run.night}: ${label(BRAIN, run.condition)}`;
-  $("#meta").innerHTML = `${esc(label(SOURCE, run.source))}, ${esc(label(MAP, run.mapId))}, ผู้เล่น ${run.players ?? "-"} คน ${log.outcome ? result(log.outcome.result) : ""}` +
+  $("#meta").innerHTML = `${esc(label(SOURCE, run.source))}, ${esc(label(MAP, run.mapId))}, ผู้เล่น ${run.players ?? "-"} คน` +
     "";
   $("#runid").textContent = `run ${run.runId}${run.gitCommit && run.gitCommit !== "unknown" ? ", โค้ด " + run.gitCommit : ""}`;
   const hunter = (log.hunter = (log.hunter || []).slice().sort((a, b) => a.t - b.t));
@@ -146,6 +145,7 @@ async function init() {
   document.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
     if (e.code === "Space") { e.preventDefault(); togglePlay(); } });
   const head = document.createElement("div"); head.className = "rhead"; head.append($("#title"), $("#meta"));
+  if (log.outcome) head.insertAdjacentHTML("beforeend", `<span class="rres">${result(log.outcome.result)}</span>`);
   $(".replay").before(head);
   $("#app").hidden = false;
   seek(0);

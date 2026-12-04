@@ -226,8 +226,10 @@ table.heat td.best{box-shadow:inset 0 0 0 2px var(--bone)}
 h1.compact{font-size:24px;margin:20px 0 4px}.lede.compact{font-size:15px;margin:0 0 14px}
 .rhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin:20px 0 14px}.rhead h1.compact,.rhead .lede.compact{margin:0;max-width:none}
 .bar-top{flex-wrap:nowrap;gap:12px;margin:0 0 8px}.bar-top .seg{gap:6px}.bar-top .seg button{height:32px;padding:0 10px;font-size:14px}
-.bar-top .primary{height:32px;min-width:64px}.bar-top #clock{font-size:13px;white-space:nowrap}
-.mapbox{position:relative}.mapbox #note{position:absolute;top:6px;right:8px;background:rgba(20,10,9,.85);padding:1px 8px;pointer-events:none}.mapbox #note:empty{display:none}
+.bar-top .primary{height:32px;min-width:64px}
+.rres{margin-left:auto;width:330px}.rres .res{font-size:17px}
+.mapbox #clock{display:block;color:var(--text);font-size:16px;margin:0 0 4px;white-space:nowrap}
+.mapbox{position:relative;width:fit-content;max-width:100%;margin:0 auto}.mapbox #note{position:absolute;top:0;right:8px;background:rgba(20,10,9,.85);padding:1px 8px;pointer-events:none}.mapbox #note:empty{display:none}
 .replay{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 #stage{display:block;margin:0 auto;background:var(--sunk);outline:1px solid var(--line)}
 #strip{width:100%;height:84px;display:block;margin-top:8px;cursor:pointer}
