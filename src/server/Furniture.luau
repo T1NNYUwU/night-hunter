@@ -405,13 +405,15 @@ builders.fridge = function(m, base, size) -- an old icebox with latches
 	return body
 end
 
+-- Storage shelves of old jars (pickles, preserves, lamp oil). Kept as "wineRack" for saved layouts; no
+-- alcohol anywhere in the house, so the game can be rated for younger players.
 builders.wineRack = function(m, base, size)
 	local dark = WOOD_DARK
 	local body = part(m, base, "Back", V(size.X, size.Y, 0.2), V(0, size.Y / 2, size.Z / 2 - 0.1), dark)
 	for _, x in { -size.X / 2 + 0.2, -size.X / 6, size.X / 6, size.X / 2 - 0.2 } do
 		part(m, base, "Post", V(0.3, size.Y, size.Z), V(x, size.Y / 2, 0), dark)
 	end
-	local glass = { Color3.fromRGB(20, 40, 26), Color3.fromRGB(44, 14, 18), Color3.fromRGB(16, 22, 18) }
+	local glass = { Color3.fromRGB(120, 112, 70), Color3.fromRGB(96, 80, 52), Color3.fromRGB(70, 84, 70) }
 	local rng = Random.new(math.floor(base.Position.X * 11 + base.Position.Z * 5))
 	for row = 0, 3 do
 		local y = 0.15 + row * 1.7
@@ -419,9 +421,9 @@ builders.wineRack = function(m, base, size)
 		for i = 1, 11 do
 			if rng:NextNumber() > 0.18 then
 				local x = -size.X / 2 + 0.2 + i * (size.X - 0.4) / 12
-				local bottle = box(m, "Bottle", V(1.3, 0.48, 0.48), base * CFrame.new(x, y + 0.34, 0) * CFrame.Angles(0, math.pi / 2, 0), glass[rng:NextInteger(1, 3)], Enum.Material.Glass, false)
-				bottle.Shape = Enum.PartType.Cylinder
-				bottle.CastShadow = false
+				local jar = box(m, "Jar", V(0.8, 0.6, 0.6), base * CFrame.new(x, y + 0.47, 0) * CFrame.Angles(0, 0, math.pi / 2), glass[rng:NextInteger(1, 3)], Enum.Material.Glass, false)
+				jar.Shape = Enum.PartType.Cylinder
+				jar.CastShadow = false
 			end
 		end
 	end

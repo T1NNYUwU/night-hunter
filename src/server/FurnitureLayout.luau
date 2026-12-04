@@ -385,7 +385,7 @@ rooms[19] = function(f) -- Service Tunnel (136 x 16)
 	f.wall("barrel", "S", -42.4)
 end
 
-rooms[20] = function(f) -- Boiler Room. Doors E (wine cellar, z 0), S (tunnel, x 0) · wardrobe W (+9)
+rooms[20] = function(f) -- Boiler Room. Doors E (cellar, z 0), S (tunnel, x 0) · wardrobe W (+9)
 	f.piece("boiler", -5, -1, 0)
 	f.piece("boxPile", 8, 8, 0, { seed = 13 })
 	f.piece("barrel", 19, -12, 0)
@@ -400,7 +400,7 @@ rooms[20] = function(f) -- Boiler Room. Doors E (wine cellar, z 0), S (tunnel, x
 	f.wall("cabinet", "S", -14)
 end
 
-rooms[21] = function(f) -- Wine Cellar. Doors W, E (z 0), archway S · wardrobe N (-18). Three rows of racks make aisles.
+rooms[21] = function(f) -- Cellar (storage). Doors W, E (z 0), archway S · wardrobe N (-18). Three rows of racks make aisles.
 	for _, x in { -12, 0, 12 } do
 		for _, z in { -9, 0, 9 } do
 			f.piece("wineRack", x, z, 90)
@@ -413,7 +413,7 @@ rooms[21] = function(f) -- Wine Cellar. Doors W, E (z 0), archway S · wardrobe 
 	f.wall("wineCask", "N", 6)
 end
 
-rooms[22] = function(f) -- Laundry. Doors W (wine cellar, z 0), S (tunnel, x 0) · back stair up on the east (x +16..+22) · wardrobe W (-12)
+rooms[22] = function(f) -- Laundry. Doors W (cellar, z 0), S (tunnel, x 0) · back stair up on the east (x +16..+22) · wardrobe W (-12)
 	f.piece("clothesline", -3, -6, 0)
 	f.piece("clothesline", -3, 3, 0)
 	f.piece("bathtub", -8, -15, 0, { scale = 0.7 })

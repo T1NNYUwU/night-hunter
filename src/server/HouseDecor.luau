@@ -3,8 +3,8 @@
 -- house. One Model per room inside the house's "Shell" folder:
 --   walls     damask wallpaper (Victorian textures) over dark panelled wainscot, chair rail, crown
 --             moulding; stone rooms get masonry with pilasters
---   decay     torn wallpaper, water stains running down from the ceiling, claw scratches, bloody
---             hand smears (placed by a fixed seed per wall, so every rebuild looks the same)
+--   decay     torn wallpaper, water stains running down from the ceiling, claw scratches, grime
+--             smears (placed by a fixed seed per wall, so every rebuild looks the same)
 --   windows   tall windows with tattered curtains, some boarded up, a cold moonbeam in each room
 --   ceiling   dark beams; a pendant lamp or chandelier; candle sconces that flicker; cobwebs
 --   air       drifting dust that only shows where light falls on it (your flashlight beam)
@@ -71,7 +71,7 @@ HouseDecor.THEMES = {
 	[18] = { name = "Maid's Room", paper = PAPER.grey, tint = Color3.fromRGB(116, 112, 104), floor = WOOD_LIGHT, floorMat = Enum.Material.WoodPlanks },
 	[19] = { name = "Service Tunnel", stone = true, wall = Color3.fromRGB(74, 58, 50), wallMat = Enum.Material.Brick, floor = Color3.fromRGB(60, 58, 56), floorMat = Enum.Material.Concrete },
 	[20] = { name = "Boiler Room", stone = true, wall = Color3.fromRGB(70, 66, 64), wallMat = Enum.Material.Concrete, floor = Color3.fromRGB(62, 60, 58), floorMat = Enum.Material.Concrete },
-	[21] = { name = "Wine Cellar", stone = true, wall = Color3.fromRGB(88, 62, 52), wallMat = Enum.Material.Brick, floor = Color3.fromRGB(70, 66, 62), floorMat = Enum.Material.Cobblestone },
+	[21] = { name = "Cellar", stone = true, wall = Color3.fromRGB(88, 62, 52), wallMat = Enum.Material.Brick, floor = Color3.fromRGB(70, 66, 62), floorMat = Enum.Material.Cobblestone },
 	[22] = { name = "Laundry", stone = true, wall = Color3.fromRGB(96, 100, 104), wallMat = Enum.Material.Plaster, floor = Color3.fromRGB(78, 80, 82), floorMat = Enum.Material.Slate },
 	[23] = { name = "Catacombs", stone = true, wall = Color3.fromRGB(58, 54, 50), wallMat = Enum.Material.Cobblestone, floor = Color3.fromRGB(48, 46, 44), floorMat = Enum.Material.Basalt },
 	[24] = { name = "Crypt", stone = true, wall = Color3.fromRGB(64, 64, 68), wallMat = Enum.Material.Cobblestone, floor = Color3.fromRGB(56, 56, 60), floorMat = Enum.Material.Slate },
@@ -111,7 +111,6 @@ local BOARDED = { [4] = true, [6] = true, [12] = true, [18] = true }
 
 local PLASTER = Color3.fromRGB(84, 76, 66)
 local GRIME = Color3.fromRGB(26, 20, 16)
-local BLOOD = Color3.fromRGB(70, 8, 8)
 local CURTAIN = Color3.fromRGB(70, 18, 24)
 
 -- The NormalId of a part's face that points in direction `dir` (+1/-1) across a wall.
@@ -501,7 +500,8 @@ local function sconces(parent, origin, room, segments, takenOn)
 end
 
 -- Cobwebs in two ceiling corners (library art; nothing if the place has no AssetLibrary).
--- Old dried blood: in about half the rooms a dark pool on the floor and the trail of something dragged from it.
+-- Old grime: in about half the rooms a dark water stain on the floor and a muddy trail leading from it.
+-- (Not blood: kept free of blood so the game can be rated for younger players.)
 local function stains(m, origin, room)
 	local rng = Random.new(room.id * 131 + 7)
 	if rng:NextNumber() < 0.45 then
@@ -513,11 +513,11 @@ local function stains(m, origin, room)
 			return
 		end
 	end
-	local blood = Color3.fromRGB(44, 8, 8)
+	local grime = Color3.fromRGB(38, 33, 27) -- grime, not blood
 	local y = room.floorY + 0.02
 	for _ = 1, 4 do
 		local d = rng:NextNumber(1.4, 3.6)
-		local pool = box(m, "Stain", V(0.03, d, d * rng:NextNumber(0.7, 1)), CFrame.new(origin + V(x + rng:NextNumber(-1.4, 1.4), y, z + rng:NextNumber(-1.4, 1.4))) * CFrame.Angles(0, rng:NextNumber(0, 3), math.pi / 2), blood, Enum.Material.SmoothPlastic, false)
+		local pool = box(m, "Stain", V(0.03, d, d * rng:NextNumber(0.7, 1)), CFrame.new(origin + V(x + rng:NextNumber(-1.4, 1.4), y, z + rng:NextNumber(-1.4, 1.4))) * CFrame.Angles(0, rng:NextNumber(0, 3), math.pi / 2), grime, Enum.Material.SmoothPlastic, false)
 		pool.Shape = Enum.PartType.Cylinder
 		pool.CastShadow = false
 	end
@@ -823,7 +823,7 @@ function HouseDecor.monument(origin: Vector3): Model
 		local pos = base + dir * 3.7 + V(0, 5, 0)
 		placeLion(1.5, CFrame.lookAt(pos, pos + dir), "Ring lion")
 	end
-	-- iron chains wound round the column, dried blood from the crown
+	-- iron chains wound round the column, rust running down from the crown
 	for turn = 0, if memorial then -1 else 26 do
 		local a = turn * 0.48
 		local y = 7 + turn * 0.13
@@ -834,7 +834,7 @@ function HouseDecor.monument(origin: Vector3): Model
 	end
 	for i, x in { -1.9, -1, 0.7, 1.7 } do
 		local h = 2.5 + i * 0.9
-		box(m, "BloodRun", V(0.2, h, 0.05), at(x * headH / 5.2, faceY - headH * 0.62 - h / 2, faceZ - 0.16 - math.abs(x) * 0.2), Color3.fromRGB(50, 6, 6), Enum.Material.SmoothPlastic, false)
+		box(m, "RustRun", V(0.2, h, 0.05), at(x * headH / 5.2, faceY - headH * 0.62 - h / 2, faceZ - 0.16 - math.abs(x) * 0.2), Color3.fromRGB(74, 46, 28), Enum.Material.SmoothPlastic, false)
 	end
 	m.WorldPivot = CFrame.new(base)
 	return m

@@ -6,7 +6,7 @@
 
 ```
             ชั้น 1 (FLOOR 1)                      ชั้น 2 (FLOOR 2)                       ใต้ดิน (BASEMENT)
-z -54  Conservatory | Ballroom | Servants'   Nursery | Portrait gallery | Maid's    Boiler | Wine cellar | Laundry
+z -54  Conservatory | Ballroom | Servants'   Nursery | Portrait gallery | Maid's    Boiler | Cellar      | Laundry
 z -16  ============ Main corridor ==========  ========= Upper corridor ==========  ========= Service tunnel ========
 z   0  Study   |               | Kitchen      Sitting | Balcony  ┐    | Bathroom   Catac- |   Crypt     | Cold storage
 z  20  Library |  GRAND HALL   | Dining       Master  | gallery  └void| Guest      combs  |  (lair)     | (rock)
@@ -59,7 +59,7 @@ z  68          front door
 | Nursery | 2 | เปลเด็ก, ม้าโยก, ของเล่น | ตู้ |
 | Portrait Gallery | 2 | รูปภาพ ×8, รูปปั้น ×4, พรมยาว | ตู้ |
 | Maid's Room | 2 | เตียงเล็ก, ลิ้นชัก, บันไดหลังบ้าน | ตู้ |
-| Boiler / Wine / Laundry | ใต้ดิน | หม้อไอน้ำ / ราวไวน์ 9 ชุด / ราวตากผ้า อ่างซัก | ตู้ ทุกห้อง |
+| Boiler / Cellar / Laundry | ใต้ดิน | หม้อไอน้ำ / ชั้นโหลเก็บของ 9 ชุด / ราวตากผ้า อ่างซัก | ตู้ ทุกห้อง |
 | Catacombs | ใต้ดิน | โลงหิน, ชั้นกระดูก, บันไดลับขึ้นห้องสมุด | ช่องเก็บศพ |
 | Crypt (รังเริ่มต้น) | ใต้ดิน | โลงศพ ×5, เชิงเทียน | ตู้ ×2 |
 | Cold Storage | ใต้ดิน | ชั้นเก็บของ ถัง ลัง | เขียงหั่นเนื้อ |

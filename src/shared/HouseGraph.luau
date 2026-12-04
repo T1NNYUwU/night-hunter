@@ -11,7 +11,7 @@
 -- has two ways out, so there is always a loop to run. See docs/mansion.md for the drawings.
 --
 --   floor 2                      floor 1                        basement
---   Nursery  Gallery  Maid's     Conserv. Ballroom Servants'    Boiler  Wine    Laundry
+--   Nursery  Gallery  Maid's     Conserv. Ballroom Servants'    Boiler  Cellar  Laundry
 --   ======== upper corridor ==   ======== main corridor ======  ======= tunnel ========
 --   Sitting [balcony]  Bath      Study    HALL     Kitchen      Catac.  Crypt   Cold
 --   Master  [galleries] Guest    Library  HALL     Dining       Catac.  Crypt   (rock)
@@ -77,7 +77,7 @@ local ROOM_DEFS = {
 	-- basement (level -1)
 	{ name = "Service Tunnel", level = -1, x0 = -80, z0 = -16, x1 = 80, z1 = 0, kind = "passage" },
 	{ name = "Boiler Room", level = -1, x0 = -80, z0 = -54, x1 = -22, z1 = -16 },
-	{ name = "Wine Cellar", level = -1, x0 = -22, z0 = -54, x1 = 22, z1 = -16 },
+	{ name = "Cellar", level = -1, x0 = -22, z0 = -54, x1 = 22, z1 = -16 },
 	{ name = "Laundry", level = -1, x0 = 22, z0 = -54, x1 = 80, z1 = -16 },
 	{ name = "Catacombs", level = -1, x0 = -80, z0 = 0, x1 = -44, z1 = 48, anchor = { -62, 38 } }, -- (south of the secret stair)
 	{ name = "Crypt", level = -1, x0 = -44, z0 = 0, x1 = 44, z1 = 48 },
