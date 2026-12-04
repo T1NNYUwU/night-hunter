@@ -42,8 +42,7 @@ function nav(active) {
     `<a class="play" href="${PLAY_URL}" target="_blank" rel="noopener"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>เล่นใน Roblox</a>`;
   document.body.insertAdjacentHTML("beforeend", `<div id="loading" role="status"><div class="boot">
     <span class="ear" aria-hidden="true"><i></i><i></i><i></i></span><b>Loading</b>
-    <span>กำลังโหลดข้อมูลจากเซิร์ฟเวอร์</span><small hidden>เซิร์ฟเวอร์ฟรีเพิ่งตื่นจากหลับ ครั้งแรกอาจใช้เวลาราว 30 วินาที</small></div></div>`);
-  setTimeout(() => { const s = $("#loading small"); if (s) s.hidden = false; }, 4000);
+    <span>กำลังโหลดข้อมูลจากเซิร์ฟเวอร์</span></div></div>`);
 }
 
 function showError(el, msg) { bootDone(); el.innerHTML = `<div class="notice err">${esc(msg)}</div>`; }

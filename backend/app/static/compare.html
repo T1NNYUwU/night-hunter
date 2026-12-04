@@ -5,9 +5,9 @@
 <link rel="stylesheet" href="/static/app.css"></head><body>
 <nav id="nav"></nav>
 <h1>เปรียบเทียบสองกลุ่ม</h1>
-<p class="lede">เลือกสองกลุ่มมาวางข้างกัน แล้วหน้านี้จะบอกว่ากลุ่มไหนจับผู้เล่นได้มากกว่า และต่างกันจริงหรือแค่บังเอิญ เริ่มจากคำถามสำเร็จรูปด้านล่างก็ได้</p>
+<p class="lede">เลือกสองกลุ่มมาวางข้างกัน แล้วหน้านี้จะบอกว่ากลุ่มไหนจับผู้เล่นได้มากกว่า และต่างกันจริงหรือแค่บังเอิญ หรือกดตัวอย่างด้านล่างเพื่อเริ่มเร็วๆ</p>
 
-<h2 class="sub" style="margin-bottom:10px">คำถามสำเร็จรูป</h2>
+<h2 class="sub" style="margin-bottom:10px">ตัวอย่างการเทียบ</h2>
 <div class="presets" id="presets"></div>
 
 <div class="picks">
@@ -122,7 +122,7 @@ async function load() {
   const keys = Object.keys(groups), def = PRESETS.find((p) => groups[p[1]] && groups[p[2]]) || [, keys[0], keys[1] || keys[0]];
   setKey("A", groups[keepA] ? keepA : def[1]); setKey("B", groups[keepB] ? keepB : def[2]);
   $("#presets").innerHTML = PRESETS.filter((p) => groups[p[1]] && groups[p[2]]).map((p, i) =>
-    `<button data-i="${PRESETS.indexOf(p)}"><b>${esc(p[0])}</b><small>A: ${esc(groups[p[1]].name)}<br>B: ${esc(groups[p[2]].name)}</small></button>`).join("") || '<p class="muted">ชุดผลนี้ไม่มีกลุ่มสำหรับคำถามสำเร็จรูป เลือกเองด้านล่างได้</p>';
+    `<button data-i="${PRESETS.indexOf(p)}"><b>${esc(p[0])}</b><small>A: ${esc(groups[p[1]].name)}<br>B: ${esc(groups[p[2]].name)}</small></button>`).join("") || '<p class="muted">ชุดผลนี้ไม่มีกลุ่มสำหรับตัวอย่าง เลือกเองด้านล่างได้</p>';
   draw();
 }
 ["A", "B"].forEach((id) => {
