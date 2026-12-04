@@ -15,24 +15,26 @@
 </div>
 <div class="row">
   <label><input id="f-log" type="checkbox" style="height:auto;width:auto;margin-right:6px">เฉพาะคืนที่ดูย้อนหลังได้</label>
-  <label>ค้นหา run <input id="f-q" type="search" placeholder="เช่น sim-470a85d หรือ hider" style="width:240px"></label>
+  <label title="ค้นจากรหัสของแต่ละคืน (run id) เช่นชื่อบอท ชื่อสมอง หรือรหัสโค้ดของตัวจำลอง">ค้นหารหัสคืน <input id="f-q" type="search" placeholder="เช่น hider, pomcp, 470a85d" style="width:220px"></label>
   <button id="reset">ล้างตัวกรอง</button>
   <a id="csv" href="#" download="nights.csv">ดาวน์โหลดที่เห็นเป็น CSV</a>
 </div>
 <p id="summary" class="summary" aria-live="polite"></p>
 <div id="msg"></div>
 <div class="wrap"><table class="sortable"><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
-<p><small>กดหัวคอลัมน์เพื่อเรียง กดซ้ำเพื่อสลับมากไปน้อย ความแม่นของความเชื่อ = ปีศาจให้น้ำหนักกับที่ที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้) ภารกิจ = ของที่เก็บได้ / ที่ต้องเก็บ</small></p>
+<p><small>กดหัวคอลัมน์เพื่อเรียง กดซ้ำเพื่อสลับมากไปน้อย ชี้ที่เลข # เพื่อดูรหัสคืน ความแม่น = ปีศาจให้น้ำหนักกับที่ที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้) ภารกิจ = ของที่เก็บได้ / ที่ต้องเก็บ</small></p>
 <script src="/static/app.js"></script>
 <script>
 nav("รอบที่เล่น");
 const OUTCOME = (r) => (r === "aborted" ? "left" : ["Win", "Survived", "Complete"].includes(r) ? "survived" : "caught");
+// simulator run ids read sim-<commit>-<map>-<brain>-<bot>-<seed>: the bot is the second-to-last part
+const simBot = (r) => (r.source === "sim" ? String(r.runId).split("-").slice(-2, -1)[0] : null);
 const day = (iso) => (iso ? new Date(iso).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
 // [key, header, value for sorting, cell html, numeric column]
 const COLS = [
-  ["id", "#", (r) => r.id, (r) => `<span class="id">${r.id}</span>`, false],
+  ["id", "#", (r) => r.id, (r) => `<span class="id" title="${esc(r.runId)}">${r.id}</span>`, false],
   ["receivedAt", "วันที่", (r) => r.receivedAt, (r) => `<small>${esc(day(r.receivedAt))}</small>`, false],
-  ["source", "ใคร", (r) => r.source, (r) => esc(label(SOURCE, r.source)), false],
+  ["source", "ใคร", (r) => simBot(r) || r.source, (r) => esc(simBot(r) ? label(BOT, simBot(r)) : label(SOURCE, r.source)), false],
   ["condition", "สมองปีศาจ", (r) => r.condition, (r) => `<span class="dot" style="background:${BRAIN_COLOR[r.condition] || "var(--text-3)"}"></span>${esc(label(BRAIN, r.condition))}`, false],
   ["mapId", "แผนที่", (r) => r.mapId, (r) => esc(label(MAP, r.mapId)), false],
   ["night", "คืน", (r) => r.night, (r) => r.night, true],
@@ -41,7 +43,7 @@ const COLS = [
   ["downs", "ล้ม", (r) => r.downs, (r) => r.downs ?? "-", true],
   ["duration", "เวลา", (r) => r.duration, (r) => `${num(r.duration, 0)} วิ`, true],
   ["players", "ผู้เล่น", (r) => r.players, (r) => r.players, true],
-  ["meanTruthMass", "ความแม่นของความเชื่อ", (r) => r.meanTruthMass, (r) => (r.meanTruthMass == null ? "-" : `${pct(r.meanTruthMass, 0)}<span class="meter"><i style="width:${Math.min(100, r.meanTruthMass * 100)}%"></i></span>`), true],
+  ["meanTruthMass", "ความแม่น", (r) => r.meanTruthMass, (r) => (r.meanTruthMass == null ? "-" : `${pct(r.meanTruthMass, 0)}<span class="meter"><i style="width:${Math.min(100, r.meanTruthMass * 100)}%"></i></span>`), true],
 ];
 const F = { condition: $("#f-condition"), night: $("#f-night"), result: $("#f-result"), map: $("#f-map"), log: $("#f-log"), q: $("#f-q") };
 const url = new URLSearchParams(location.search);

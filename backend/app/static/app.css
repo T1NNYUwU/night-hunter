@@ -181,6 +181,8 @@ img.fig{max-width:100%;height:auto;background:#fff;padding:8px}
 th .sort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit}
 th .sort:hover{color:var(--text)}th .sort:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
 th[aria-sort=ascending],th[aria-sort=descending]{color:var(--text)}
+table.sortable{font-size:14px}table.sortable td,table.sortable th{padding:0 8px;height:40px}
+table.sortable th{font-size:13px}table.sortable .meter{width:36px;margin-left:6px}table.sortable .res{font-size:14px}
 .summary{color:var(--text-2);margin:8px 0 16px;max-width:none}.summary b{color:var(--text);font-weight:600}
 
 /* report: which simulator run is shown */

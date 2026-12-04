@@ -19,6 +19,7 @@ const td = (v, c = "") => `<td class="${c}">${v}</td>`;
 const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "oracle"];
 const sig = (m) => (!m ? "" : m.p < 0.001 ? " ***" : m.p < 0.01 ? " **" : m.p < 0.05 ? " *" : "");
 // what each simulator run is, by experiment name (the part before @commit)
+// A new run posted to /v1/sim shows up here as a card by itself; add a line below to describe it.
 const SETS = {
   main: ["ชุดหลัก, โลกแบบง่าย", "ทั้ง 2 แผนที่, สมอง 6 แบบ × บอท 4 แบบ × 200 คืน ทุกห้องห่างกันเท่ากัน ถูกจับแล้วออกเลย ปีศาจเดิน 13 ได้ยิน 0.9"],
   heldout: ["ทดสอบโมเดลผู้เล่น", "เทียบโมเดลที่ฝึกจากบอททุกแบบ (fit) กับโมเดลที่ไม่เคยเห็นบอทตัวที่ทดสอบ (heldout) ตั้งค่าเหมือนชุดหลัก"],
@@ -28,7 +29,7 @@ const SETS = {
 const setName = (k) => k.slice(0, k.lastIndexOf("@"));
 let chosen = new URLSearchParams(location.search).get("set") || "";
 function sets(available, selected) {
-  $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || [setName(k), ""];
+  $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || ["ชุด " + setName(k), "ชุดใหม่ ยังไม่มีคำอธิบาย"];
     return `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(d[0])}</b><small>${esc(d[1])}</small><code>${esc(k)}</code></button>`; }).join("")
     : '<p class="muted">ยังไม่มีผลตัวจำลอง</p>';
 }
