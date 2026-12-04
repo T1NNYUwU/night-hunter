@@ -37,7 +37,7 @@ local MAX_POST_BYTES = 1500000 -- JSON bytes per request (the server limits the 
 
 Experiment.FIELDS = {
 	"experiment", "gitCommit", "dirty", "brain", "bot", "mapId", "seed", "players",
-	"catch", "firstCatchT", "duration", "meanTruthMass", "meanEntropy", "meanMs", "meanSims",
+	"catch", "firstCatchT", "duration", "meanTruthMass", "meanEntropy", "meanMs", "meanSims", "downs", "win",
 }
 
 -- FNV-1a (32 bit) of the text, as 8 hex digits. Multiply split in two so no double loses bits.
@@ -145,6 +145,8 @@ function Experiment.summaryRow(result, log, base)
 		seed = base.seed,
 		players = result.players,
 		catch = result.caught,
+		downs = result.downs, -- every down (world "game" revives, so a player can go down twice)
+		win = if result.win == nil then nil else (if result.win then 1 else 0), -- quota nights only: 1 = crates collected
 		firstCatchT = result.firstCatch,
 		duration = result.duration,
 		meanTruthMass = Experiment.truthMass(log),

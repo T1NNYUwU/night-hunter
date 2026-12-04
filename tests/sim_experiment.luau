@@ -44,7 +44,7 @@ for _, row in a.rows do
 	catches[row.brain] += row.catch
 end
 assert(catches.oracle >= catches.random, `oracle {catches.oracle} < random {catches.random}`)
-assert(a.csv:sub(1, 160):match("^experiment,gitCommit,dirty,brain,bot,mapId,seed,players,catch,firstCatchT,duration,meanTruthMass,meanEntropy,meanMs,meanSims\n"), "csv header")
+assert(a.csv:sub(1, 200):match("^experiment,gitCommit,dirty,brain,bot,mapId,seed,players,catch,firstCatchT,duration,meanTruthMass,meanEntropy,meanMs,meanSims,downs,win\n"), "csv header")
 assert(#a.logs == 6, "sampleLogs default keeps every smoke log (3 <= 10 per condition)")
 for _, log in a.logs do
 	assert(log.run.configHash == a.configHash and log.run.gitCommit == a.gitCommit, "log header carries run provenance")
