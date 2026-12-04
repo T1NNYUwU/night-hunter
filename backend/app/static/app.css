@@ -228,7 +228,7 @@ h1.compact{font-size:24px;margin:20px 0 4px}.lede.compact{font-size:15px;margin:
 .bar-top{flex-wrap:nowrap;gap:12px;margin:0 0 8px}.bar-top .seg{gap:6px}.bar-top .seg button{height:32px;padding:0 10px;font-size:14px}
 .bar-top .primary{height:32px;min-width:64px}
 .rres{margin-left:auto;width:330px}.rres .res{font-size:17px}
-.mapbox #clock{display:block;color:var(--text);font-size:16px;margin:0 0 4px;white-space:nowrap}
+#clock{color:var(--text-2);font-size:14px;margin:0 0 6px;white-space:nowrap}
 .mapbox{position:relative;width:fit-content;max-width:100%;margin:0 auto}.mapbox #note{position:absolute;top:0;right:8px;background:rgba(20,10,9,.85);padding:1px 8px;pointer-events:none}.mapbox #note:empty{display:none}
 .replay{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 #stage{display:block;margin:0 auto;background:var(--sunk);outline:1px solid var(--line)}
