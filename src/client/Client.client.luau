@@ -153,6 +153,8 @@ local downNotice = label({ frame = UDim2.fromOffset(620, 70), pos = UDim2.fromSc
 -- Status (bottom left, clear of the hotbar in the bottom centre):
 --   STAMINA  a slim bar that only shows while you are using it or it is refilling
 --   BATTERY  five cells, shown while the flashlight is in your hand (below it, "[1] FLASHLIGHT")
+-- What an item just did (or why it could not): Economy sets ItemNote + ItemNoteUntil.
+local itemNote = label({ frame = UDim2.fromOffset(520, 30), pos = UDim2.fromScale(0.5, 0.72), anchor = Vector2.new(0.5, 0.5), size = 20, font = Enum.Font.GothamBold, color = Color3.fromRGB(255, 225, 160), stroke = 0.3 })
 local status = Instance.new("Frame")
 status.Name = "Status"
 status.Size = UDim2.fromOffset(190, 52)
@@ -563,6 +565,7 @@ while true do
 		banner.Text = ""
 	end
 
+	itemNote.Text = if (player:GetAttribute("ItemNoteUntil") or 0) > Workspace:GetServerTimeNow() then player:GetAttribute("ItemNote") or "" else ""
 	downNotice.Text = if player:GetAttribute("Downed") then "YOU ARE DOWN — a teammate can hold E on you to revive" else ""
 	task.wait(0.1)
 end

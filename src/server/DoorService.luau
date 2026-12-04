@@ -8,12 +8,14 @@
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
 
 local OPEN_ANGLE = math.rad(158)
 local SWING_TIME = 0.32
+local CREAK_VOLUME = 0.9
 local HUNTER_REACH = 11
 
 local DoorService = {}
@@ -25,7 +27,22 @@ local function swing(door, target: number)
 	end
 	door.moving = true
 	door.slab.CanCollide = false
+	-- The creak clip is long: play its start only, fading out just after the door stops.
+	door.creak.Volume = CREAK_VOLUME
 	door.creak:Play()
+	door.creakId = (door.creakId or 0) + 1
+	local id = door.creakId
+	task.delay(SWING_TIME + 0.15, function()
+		if door.creakId == id then
+			local fade = TweenService:Create(door.creak, TweenInfo.new(0.2), { Volume = 0 })
+			fade.Completed:Once(function()
+				if door.creakId == id then
+					door.creak:Stop()
+				end
+			end)
+			fade:Play()
+		end
+	end)
 	task.spawn(function()
 		while math.abs(door.angle - door.target) > 1e-3 do
 			local dt = RunService.Heartbeat:Wait()
@@ -69,7 +86,7 @@ function DoorService.start(house)
 			local creak = Instance.new("Sound")
 			creak.Name = "Creak"
 			creak.SoundId = Sounds.door
-			creak.Volume = 0.9
+			creak.Volume = CREAK_VOLUME
 			creak.RollOffMinDistance = 10
 			creak.RollOffMaxDistance = 90
 			creak.Parent = promptPart

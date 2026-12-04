@@ -15,5 +15,6 @@ return {
 	rain = "rbxassetid://9112855242", -- "Rain On Water 2" (Pro Sound Effects), distant muffled rain, looped on rainy nights
 	wind = "rbxassetid://9118747853", -- "Rumble Ambience Interior Wind Turbo Shaft 5" (Pro Sound Effects), a low howl through the house at night
 	whisper = "rbxassetid://109589086076673", -- "Ghost Whisper" (Iiosakail), now and then, somewhere near you
+	noiseMaker = "rbxassetid://9113087543", -- "Alarm Buzzer 2" (Pro Sound Effects), the thrown alarm clock ringing
 	hunterGrowl = "rbxassetid://2184044761", -- "Monster Growl" (Freesound, ztrees1), when it charges and when it catches you
 }

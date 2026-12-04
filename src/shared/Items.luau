@@ -11,19 +11,19 @@ local Items = {
 			name = "Noise Maker",
 			price = 20,
 			max = 3,
-			desc = "Throw it ahead of you: a loud noise where it lands. The hunter goes to check.",
+			desc = "An alarm clock: throw it ahead of you and it rings where it lands. The hunter goes to check.",
 		},
 		battery = {
 			name = "Battery",
 			price = 10,
 			max = 3,
-			desc = "Refills your flashlight.",
+			desc = "Refills your flashlight. Not usable while it is full.",
 		},
 		adrenaline = {
 			name = "Adrenaline",
 			price = 25,
 			max = 2,
-			desc = "6 seconds of fast running that costs no stamina.",
+			desc = "Refills your stamina, then 6 seconds of fast running that costs none.",
 		},
 	} :: { [string]: Item },
 }
@@ -38,6 +38,7 @@ Items.REWARD = {
 }
 
 Items.ADRENALINE_SECONDS = 6
-Items.ADRENALINE_SPEED = 24
+Items.ADRENALINE_SPEED = 28
+Items.DECOY_RING_SECONDS = 4
 
 return Items
