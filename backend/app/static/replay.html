@@ -10,15 +10,14 @@
 <div id="app" hidden>
   <div class="replay">
     <div>
-      <div class="row">
+      <div class="row bar-top">
         <div class="seg" id="floors" role="group" aria-label="ชั้นที่แสดง"></div>
-        <small id="note"></small>
         <span style="flex:1"></span>
         <button id="play" class="primary">เล่น</button>
         <div class="seg"><button id="s1" class="on">1×</button><button id="s4">4×</button><button id="s8">8×</button></div>
         <span id="clock" class="muted num"></span>
       </div>
-      <canvas id="stage" width="640" height="400" aria-label="ผังบ้าน: สีแดงคือห้องที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas>
+      <div class="mapbox"><canvas id="stage" width="640" height="400" aria-label="ผังบ้าน: สีแดงคือห้องที่ปีศาจคิดว่าผู้เล่นอยู่"></canvas><small id="note"></small></div>
       <div class="tl">
         <canvas id="strip" aria-label="ไทม์ไลน์ทั้งคืน: ปีศาจเดาถูกแค่ไหน, เหตุการณ์, และช่วงที่ทำภารกิจ กดเพื่อกระโดดไปเวลานั้น"></canvas>
         <input id="slider" type="range" min="0" max="1" step="0.05" value="0" aria-label="เวลาในคืน">
@@ -31,6 +30,7 @@
         <span><i style="background:repeating-linear-gradient(90deg,#6b5650 0 2px,#2c1917 2px 4px);width:16px"></i>บันได</span>
         <span id="item-key"></span></div>
       <p><small>ไทม์ไลน์มี 3 แถว: บน = ปีศาจเดาถูกกี่ % (เส้นยิ่งสูงยิ่งรู้ว่าผู้เล่นอยู่ไหน), กลาง = เหตุการณ์ (แดง = ล้มหรือถูกจับ), ล่าง = ภารกิจ (แถบทองยาวขึ้นทุกครั้งที่เก็บของได้) กดที่ไทม์ไลน์เพื่อกระโดดไปเวลานั้น</small></p>
+      <p><small id="runid"></small></p>
     </div>
     <aside class="side card" id="side" aria-live="polite"></aside>
   </div>
@@ -88,7 +88,8 @@ async function init() {
   const run = log.run || {};
   $("#title").textContent = `คืนที่ ${run.night}: ${label(BRAIN, run.condition)}`;
   $("#meta").innerHTML = `${esc(label(SOURCE, run.source))}, ${esc(label(MAP, run.mapId))}, ผู้เล่น ${run.players ?? "-"} คน ${log.outcome ? result(log.outcome.result) : ""}` +
-    `<br><small>run ${esc(run.runId)}${run.gitCommit && run.gitCommit !== "unknown" ? ", โค้ด " + esc(run.gitCommit) : ""}</small>`;
+    "";
+  $("#runid").textContent = `run ${run.runId}${run.gitCommit && run.gitCommit !== "unknown" ? ", โค้ด " + run.gitCommit : ""}`;
   const hunter = (log.hunter = (log.hunter || []).slice().sort((a, b) => a.t - b.t));
   const players = (log.players || []).slice().sort((a, b) => a.t - b.t);
   const bySlot = {};
@@ -144,6 +145,8 @@ async function init() {
   window.addEventListener("resize", draw);
   document.addEventListener("keydown", (e) => { if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
     if (e.code === "Space") { e.preventDefault(); togglePlay(); } });
+  const head = document.createElement("div"); head.className = "rhead"; head.append($("#title"), $("#meta"));
+  $(".replay > div").prepend(head);
   $("#app").hidden = false;
   seek(0);
 }
@@ -160,8 +163,10 @@ function truthRows() {
 function drawStrip() {
   // three lanes: how right the hunter's guess is (0-34), events (40-54), quest progress (60-80)
   const c = $("#strip"), W = c.clientWidth || 600, H = 84;
-  if (c.width !== W) { c.width = W; c.height = H; }
+  const dpr = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
   const g = c.getContext("2d"), X = (t) => (t / dur) * W;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   g.fillStyle = C.sunk; g.fillRect(0, 0, W, H);
   g.fillStyle = C.line; g.fillRect(0, 37, W, 1); g.fillRect(0, 57, W, 1);
@@ -209,9 +214,12 @@ function draw() {
   // the map shrinks to leave the timeline and play controls on screen
   const avail = Math.max(280, cv.parentElement.clientWidth), bw = bounds.x2 - bounds.x1, bh = bounds.z2 - bounds.z1;
   const cvTop = cv.getBoundingClientRect().top + scrollY; // the strip and slider (~130px) stay visible below
-  scale = Math.min(avail / bw, Math.max(280, innerHeight - cvTop - 140) / bh);
+  scale = Math.min(avail / bw, Math.max(300, innerHeight - cvTop - 122) / bh);
   const W = Math.round(bw * scale), H = Math.round(bh * scale);
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.width = W + "px"; }
+  // the bitmap matches real screen pixels (125% / 150% scaling), drawing stays in CSS pixels
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px"; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const X = (x) => (x - bounds.x1) * scale, Y = (z) => (z - bounds.z1) * scale;
   ctx.clearRect(0, 0, W, H);
 
@@ -219,7 +227,7 @@ function draw() {
   const top = (h && h.belief && h.belief.top) || [];
   const roomP = {};
   if (graph) top.forEach(([n, p]) => { const g = nodeById[n]; if (g) roomP[g.room] = (roomP[g.room] || 0) + p; });
-  ctx.font = "12px Sarabun, system-ui, sans-serif"; ctx.textBaseline = "top";
+  ctx.font = "13px Sarabun, system-ui, sans-serif"; ctx.textBaseline = "top";
   if (graph) rooms.filter((r) => r.level === level).forEach((r) => {
     const p = roomP[r.id] || 0;
     ctx.fillStyle = C.room; ctx.fillRect(X(r.x1), Y(r.z1), (r.x2 - r.x1) * scale, (r.z2 - r.z1) * scale);
@@ -301,7 +309,7 @@ function draw() {
     } else hunterNote = `ปีศาจอยู่${FLOORS[hp.level] ?? "ชั้น " + hp.level}`;
   } else if (h) hunterNote = "ไม่รู้ตำแหน่งปีศาจบนแผนที่นี้";
 
-  $("#clock").textContent = `${T.toFixed(1)} / ${dur.toFixed(1)} วินาที`;
+  $("#clock").textContent = `${T.toFixed(1)} / ${dur.toFixed(1)} วิ`;
   drawStrip();
   $("#note").textContent = [graph ? "" : "ไม่มีผังห้องสำหรับแผนที่นี้", hunterNote].filter(Boolean).join(", ");
   panel(h, plist);

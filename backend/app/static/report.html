@@ -84,11 +84,11 @@ async function load() {
   // 4. paired test vs rule
   const mc = [];
   for (const [map, bots] of Object.entries(tree)) for (const [bot, cells] of Object.entries(bots)) for (const [b, e] of Object.entries(cells)) {
-    const m = e.mcnemar_vs_rule; if (!m) continue;
-    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}</tr>`);
+    const m = e.mcnemar_vs_rule, w = vsRule(e, cells.rule); if (!m) continue;
+    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}${td(`<span class="verdict-tag ${w[0]}">${w[1]}</span>`)}</tr>`);
   }
   if (mc.length) parts.push(sec("mcnemar", "4. เก่งกว่า Rule จริงไหม", `เทียบทีละคืนที่ใช้ seed เดียวกัน (McNemar) p น้อยกว่า 0.05 แปลว่าต่างกันจริง ไม่ใช่บังเอิญ
-      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "p", "ชนะ", "แพ้"], mc)));
+      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "p", "ชนะ", "แพ้", "สรุป"], mc)));
 
   // 5. humans
   const hc = Object.entries(r.human.conditions), ml = r.human.mixed_logit;
