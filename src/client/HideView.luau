@@ -4,16 +4,16 @@
 --            edge); the mouse (or a finger drag) turns the head a little
 --   overlay  the wardrobe doors on both sides with a bright slit between them, or the cloth
 --            hanging over the top of the view
---   meters   BREATH (hold SPACE / BREATH to stop breathing; empty = you gasp) and the hunter's
---            SUSPICION of this spot (its real belief)
---   keys     E / LEAVE to get out
+--   meters   breath (hold SPACE, or the big button on a phone, to stop breathing; empty = you gasp)
+--            and the hunter's suspicion of this spot (its real belief)
+--   keys     E to get out (phone: the small button). On a phone the stock touch controls and the
+--            hotbar are hidden while you hide; text is Thai.
 -- Players attributes read: Hidden, HideKind, HideEye, Breath, HoldingBreath, Suspicion.
 
 local ContextActionService = game:GetService("ContextActionService")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-
-local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
 
 local HideView = {}
 
@@ -88,23 +88,104 @@ function HideView.mount(gui: ScreenGui, player: Player, remotes: Folder)
 	frame(cloth, { size = UDim2.new(1, 0, 0, 14), pos = UDim2.fromScale(0, 1), color = Color3.fromRGB(95, 86, 72), z = 6 })
 	local under = frame(root, { size = UDim2.fromScale(1, 0.1), pos = UDim2.fromScale(0, 1), anchor = Vector2.new(0, 1), color = Color3.new(0, 0, 0), transparency = 0.6 })
 
-	-- HUD
+	-- HUD. Sizes are fractions of the screen (capped), so it fits a landscape phone as well as a monitor.
+	-- On a phone the stock touch controls are hidden while you hide; two big buttons replace them.
+	local touch = UserInputService.TouchEnabled
+	local function cap(o: GuiObject, maxW: number)
+		local c = Instance.new("UISizeConstraint")
+		c.MaxSize = Vector2.new(maxW, math.huge)
+		c.Parent = o
+	end
 	local hint = text(root, {
-		frame = UDim2.fromOffset(560, 22),
-		pos = UDim2.new(0.5, 0, 1, -214),
+		frame = UDim2.new(0.9, 0, 0, 22),
+		pos = UDim2.new(0.5, 0, 1, -16),
+		anchor = Vector2.new(0.5, 1),
 		size = 15,
-		text = "HIDDEN   ·   E: leave   ·   hold SPACE: hold your breath",
 	})
-	local warn = text(root, { frame = UDim2.fromOffset(560, 30), pos = UDim2.fromScale(0.5, 0.15), size = 22, color = Color3.fromRGB(255, 90, 90) })
+	hint.TextWrapped = true
+	local warn = text(root, { frame = UDim2.new(0.9, 0, 0, 30), pos = UDim2.fromScale(0.5, 0.12), size = if touch then 20 else 24, color = Color3.fromRGB(255, 90, 90) })
+	warn.TextWrapped = true
+	cap(warn, 620)
 
+	-- Meters: bottom centre on a computer; bottom left on a phone (the buttons take the right side).
+	local meters = frame(root, {
+		size = UDim2.new(if touch then 0.38 else 0.3, 0, 0, 62),
+		pos = if touch then UDim2.new(0, 24, 1, -48) else UDim2.new(0.5, 0, 1, -48),
+		anchor = if touch then Vector2.new(0, 1) else Vector2.new(0.5, 1),
+		transparency = 1,
+		z = 7,
+	})
+	cap(meters, 280)
 	local function meter(y: number, label: string, color: Color3)
-		local back = frame(root, { size = UDim2.fromOffset(240, 10), pos = UDim2.new(0.5, 0, 1, y), anchor = Vector2.new(0.5, 1), color = Color3.fromRGB(20, 20, 24), transparency = 0.2, z = 7 })
+		local back = frame(meters, { size = UDim2.new(1, 0, 0, 10), pos = UDim2.new(0, 0, 0, y), color = Color3.fromRGB(20, 20, 24), transparency = 0.2, z = 7 })
 		local fill = frame(back, { size = UDim2.fromScale(1, 1), color = color, z = 8 })
-		text(back, { frame = UDim2.fromOffset(240, 14), pos = UDim2.new(0.5, 0, 0, -16), size = 11, text = label, color = Color3.fromRGB(210, 210, 215) })
+		local l = text(back, { frame = UDim2.new(1, 0, 0, 16), pos = UDim2.new(0, 0, 0, -18), anchor = Vector2.zero, size = 13, text = label, color = Color3.fromRGB(215, 215, 220) })
+		l.TextXAlignment = Enum.TextXAlignment.Left
 		return fill
 	end
-	local breathFill = meter(-170, "BREATH", Color3.fromRGB(140, 210, 255))
-	local suspicionFill = meter(-138, "IT SUSPECTS THIS SPOT", Color3.fromRGB(230, 60, 60))
+	local breathFill = meter(18, "ลมหายใจ", Color3.fromRGB(140, 210, 255))
+	local suspicionFill = meter(52, "ปีศาจสงสัยที่นี่", Color3.fromRGB(230, 60, 60))
+
+	-- Phone buttons: hold the big one to hold your breath, tap the small one to get out.
+	local function roundButton(label: string, size: number, pos: UDim2, color: Color3)
+		local b = Instance.new("TextButton")
+		b.AutoButtonColor = false
+		b.Size = UDim2.fromOffset(size, size)
+		b.AnchorPoint = Vector2.new(1, 1)
+		b.Position = pos
+		b.BackgroundColor3 = color
+		b.BackgroundTransparency = 0.25
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = if size > 100 then 18 else 15
+		b.TextWrapped = true
+		b.Text = label
+		b.ZIndex = 9
+		b.Visible = touch
+		b.Parent = root
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = b
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.new(1, 1, 1)
+		stroke.Transparency = 0.6
+		stroke.Thickness = 2
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = b
+		return b
+	end
+	local breathButton = roundButton("กลั้น\nหายใจ", 120, UDim2.new(1, -28, 1, -28), Color3.fromRGB(40, 90, 130))
+	local leaveButton = roundButton("ออก", 76, UDim2.new(1, -164, 1, -28), Color3.fromRGB(70, 40, 40))
+	local function holdBreath(on: boolean)
+		remotes:WaitForChild("HoldBreath"):FireServer(on)
+	end
+	breathButton.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			holdBreath(true)
+		end
+	end)
+	breathButton.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			holdBreath(false)
+		end
+	end)
+	leaveButton.Activated:Connect(function()
+		remotes:WaitForChild("Unhide"):FireServer()
+	end)
+
+	-- The stock thumbstick, jump and action buttons do nothing in a wardrobe and cover the view.
+	local function setStockTouch(on: boolean)
+		if not touch then
+			return
+		end
+		local playerGui = player:FindFirstChild("PlayerGui")
+		for _, name in { "TouchGui", "ContextActionGui" } do
+			local g = playerGui and playerGui:FindFirstChild(name)
+			if g and g:IsA("ScreenGui") then
+				g.Enabled = on
+			end
+		end
+	end
 
 	------------------------------------------------------------ input
 
@@ -152,23 +233,23 @@ function HideView.mount(gui: ScreenGui, player: Player, remotes: Folder)
 					remotes:WaitForChild("Unhide"):FireServer()
 				end
 				return Enum.ContextActionResult.Sink
-			end, true, 3000, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+			end, false, 3000, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 			ContextActionService:BindActionAtPriority("NightHunterBreath", function(_, state)
 				if state == Enum.UserInputState.Begin then
-					remotes:WaitForChild("HoldBreath"):FireServer(true)
+					holdBreath(true)
 				elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-					remotes:WaitForChild("HoldBreath"):FireServer(false)
+					holdBreath(false)
 				end
 				return Enum.ContextActionResult.Sink
-			end, true, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
-			ContextActionService:SetTitle("NightHunterUnhide", "LEAVE")
-			ContextActionService:SetTitle("NightHunterBreath", "BREATH")
-			TouchLayout.place("NightHunterUnhide", 2, 1)
-			TouchLayout.place("NightHunterBreath", 3, 1)
+			end, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
 		else
 			ContextActionService:UnbindAction("NightHunterUnhide")
 			ContextActionService:UnbindAction("NightHunterBreath")
 		end
+		setStockTouch(not on)
+		pcall(function() -- the hotbar would sit on the meters
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, not on)
+		end)
 	end
 
 	UserInputService.InputChanged:Connect(function(input, processed)
@@ -236,11 +317,14 @@ function HideView.mount(gui: ScreenGui, player: Player, remotes: Folder)
 		breathFill.Size = UDim2.fromScale(breath, 1)
 		breathFill.BackgroundColor3 = if holding and breath < 0.3 then Color3.fromRGB(255, 120, 90) else Color3.fromRGB(140, 210, 255)
 		suspicionFill.Size = UDim2.fromScale(math.clamp(suspicion, 0, 1), 1)
-		warn.Text = if suspicion >= 0.85 then "IT IS COMING FOR THIS SPOT"
-			elseif holding and breath < 0.3 then "...you can't hold it much longer"
-			elseif holding then "holding your breath..."
+		warn.Text = if suspicion >= 0.85 then "มันกำลังมาที่นี่"
+			elseif holding and breath < 0.3 then "...กลั้นได้อีกไม่นาน"
+			elseif holding then "กำลังกลั้นหายใจ..."
 			else ""
-		hint.Text = ("HIDDEN (%s)   ·   E: leave   ·   hold SPACE: hold your breath"):format(if kind == "table" then "under the table" else "wardrobe")
+		local where = if kind == "table" then "ใต้โต๊ะ" else "ในตู้"
+		breathButton.BackgroundColor3 = if holding then Color3.fromRGB(70, 150, 210) else Color3.fromRGB(40, 90, 130)
+		hint.Text = if touch then ("ซ่อนอยู่%s   ·   ลากนิ้วเพื่อมอง"):format(where)
+			else ("ซ่อนอยู่%s   ·   E ออก   ·   กด SPACE ค้างเพื่อกลั้นหายใจ   ·   ขยับเมาส์เพื่อมอง"):format(where)
 		return true
 	end
 

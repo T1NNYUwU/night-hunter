@@ -15,22 +15,26 @@ local ASH = Color3.fromRGB(150, 142, 134)
 local MARGIN = 0.075
 
 local HELP = [[
-<b>SURVIVE 7 NIGHTS, THEN ESCAPE.</b>
+<b>รอดให้ครบ 7 คืน แล้วหนีออกจากบ้าน</b>
 
-The hunter is <b>blind</b>. It hunts by sound.
+ปีศาจ<b>ตาบอด</b> มันล่าด้วยเสียงอย่างเดียว
+วิ่งเสียงดัง ย่องเกือบเงียบ ยืนนิ่งไม่มีเสียงเลย
 
-<b>Shift</b>   run: fast, but loud
-<b>C</b>   sneak: slow and almost silent
-Standing still makes no sound at all.
-Hide in a wardrobe if it comes close.
+<b>กลางวัน</b>  ปีศาจหลับ เห็นว่ามันนอนห้องไหน วางแผนเส้นทาง และซื้อของ
+<b>กลางคืน</b>  ทำภารกิจของคืนนั้นให้ครบ (มีเสียงดังตอนทำ)
+<b>คืนที่ 7</b>  เอาของศักดิ์สิทธิ์ไปวางที่แท่นข้างเสา รับกุญแจ แล้วออกทางประตูหน้า
 
-Each night has a job. Doing it is loud.
-Plan your route during the day: you can see where it sleeps.
-On night 7, bring the relics to the altar by the pillar,
-take the key and leave through the front door.
+<b>ถ้ามันเข้าใกล้</b>  ซ่อนในตู้หรือใต้โต๊ะ ตอนมันอยู่ในห้องให้กลั้นหายใจ
+ถ้าไม่กลั้น มันอาจได้ยินเสียงหายใจ กลั้นนานเกินจะสำลักเสียงดัง
 
-<b>1</b>  flashlight, click to switch   <b>E</b>  interact, doors, revive
-<b>V</b>  shop (day)   <b>Q</b>  Noise Maker   <b>R</b>  Battery   <b>X</b>  Adrenaline
+<b>ไอเทม</b>  ซื้อในร้านตอนกลางวัน ของจะไปอยู่ในแถบด้านล่างเหมือนไฟฉาย
+หยิบออกมาแล้วคลิก (หรือแตะ) เพื่อใช้ตอนกลางคืน
+ตัวทำเสียง: โยนไปล่อปีศาจ · แบตเตอรี่: เติมไฟฉาย · อะดรีนาลีน: วิ่งเร็ว 6 วินาที
+
+<b>คอม</b>  Shift วิ่ง · C ย่อง · 1 ไฟฉาย คลิกเปิด/ปิด · E ใช้ ประตู ช่วยเพื่อน
+  V ร้านค้า · Q / R / X ใช้ไอเทม · SPACE ค้าง กลั้นหายใจ
+<b>มือถือ</b>  ปุ่ม RUN / SNEAK / SHOP · แตะไอเทมในแถบด้านล่าง
+  ตอนซ่อน: กดปุ่มใหญ่ค้างเพื่อกลั้นหายใจ ปุ่มเล็กเพื่อออก
 ]]
 
 local function label(parent, props)
@@ -120,7 +124,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 	label(content, { frame = UDim2.fromOffset(520, 28), pos = UDim2.new(MARGIN, 2, 0.5, -74), size = 20, font = Enum.Font.GothamMedium, color = ASH, text = "It is blind. It hears everything." })
 
 	local play = menuLine(content, "PLAY", -20, true)
-	local how = menuLine(content, "HOW TO PLAY", 34, false)
+	local how = menuLine(content, "วิธีเล่น", 34, false)
 	local stats = label(content, { frame = UDim2.fromOffset(420, 22), pos = UDim2.new(MARGIN, 2, 0.5, 106), size = 15, color = Color3.fromRGB(116, 110, 106) })
 
 	-- Public build: one line that says the game logs anonymous play for research.
@@ -130,7 +134,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 	local help = Instance.new("Frame")
 	help.AnchorPoint = Vector2.new(1, 0.5)
 	help.Position = UDim2.new(1 - MARGIN * 0.6, 0, 0.5, 0)
-	help.Size = UDim2.fromOffset(520, 430)
+	help.Size = UDim2.fromOffset(600, 560)
 	help.BackgroundColor3 = Color3.fromRGB(8, 6, 8)
 	help.BackgroundTransparency = 0.12
 	help.BorderSizePixel = 0

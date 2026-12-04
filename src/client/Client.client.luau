@@ -1,7 +1,7 @@
 -- Survivor client: first-person view, controls, HUD and the scary bits.
 --   Shift (hold) sprint · C crouch on/off · 1 take out the flashlight, click = light on/off · E interact (prompts)
---   V shop (day) · Q Noise Maker · R Battery · X Adrenaline (night)
---   Mobile: on-screen RUN / SNEAK / LIGHT / SHOP / item buttons (ContextActionService touch buttons)
+--   V shop (day) · bought items sit in the hotbar: take out + click (Q / R / X shortcuts, night)
+--   Mobile: on-screen RUN / SNEAK / SHOP buttons (ContextActionService touch buttons) + the hotbar
 --   Studio only: G decoy · M switch brain · B show/hide the hunter's belief · P peace mode (debug)
 
 local CollectionService = game:GetService("CollectionService")
@@ -70,17 +70,15 @@ ContextActionService:SetTitle("NightHunterCrouch", "SNEAK")
 TouchLayout.place("NightHunterSprint", 2, 0)
 TouchLayout.place("NightHunterCrouch", 3, 0)
 
--- Items: one key each, used at night. The server checks the phase, the count and a cooldown.
-local ITEM_BUTTON_SLOT = { decoy = { 0, 2 }, battery = { 1, 2 }, adrenaline = { 2, 2 } }
+-- Items sit in the hotbar like the flashlight (Economy makes the Tools): take one out, click or tap
+-- to use. Q / R / X stay as keyboard shortcuts; no extra phone buttons.
 for _, id in Items.order do
-	local actionName = "NightHunterItem_" .. id
-	ContextActionService:BindAction(actionName, function(_, inputState)
+	ContextActionService:BindAction("NightHunterItem_" .. id, function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			remotes:WaitForChild("UseItem"):FireServer(id)
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode[Items.list[id].key])
-	TouchLayout.place(actionName, ITEM_BUTTON_SLOT[id][1], ITEM_BUTTON_SLOT[id][2])
+	end, false, Enum.KeyCode[Items.list[id].key])
 end
 
 if RunService:IsStudio() then
@@ -519,15 +517,8 @@ while true do
 		state:GetAttribute("ObjectiveText") or ""
 	)
 
-	-- Wallet line: coins, what you carry, the key, and the adrenaline timer.
+	-- Wallet line: coins, the relics, the key, and the adrenaline timer (items show in the hotbar).
 	local parts = { ("%d coins"):format(player:GetAttribute("Coins") or 0) }
-	for _, id in Items.order do
-		local count = player:GetAttribute("Inv_" .. id) or 0
-		ContextActionService:SetTitle("NightHunterItem_" .. id, ("%s %d"):format(Items.list[id].key, count))
-		if count > 0 then
-			table.insert(parts, ("%s x%d [%s]"):format(Items.list[id].name, count, Items.list[id].key))
-		end
-	end
 	if (player:GetAttribute("Relics") or 0) > 0 then
 		table.insert(parts, ("RELICS x%d: take them to the altar by the pillar"):format(player:GetAttribute("Relics")))
 	end

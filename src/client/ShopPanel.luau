@@ -23,6 +23,8 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 10)
 	corner.Parent = panel
+	local fit = Instance.new("UIScale") -- shrink to fit a landscape phone (about 360 px tall)
+	fit.Parent = panel
 
 	local header = Instance.new("TextLabel")
 	header.BackgroundTransparency = 1
@@ -123,12 +125,14 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		if not open then
 			return
 		end
+		local camera = workspace.CurrentCamera
+		fit.Scale = if camera then math.min(1, (camera.ViewportSize.Y - 24) / panel.Size.Y.Offset) else 1
 		local coins = player:GetAttribute("Coins") or 0
 		header.Text = ("SHOP   ·   %d coins"):format(coins)
 		for id, row in rows do
 			local item = Items.list[id]
 			local owned = player:GetAttribute("Inv_" .. id) or 0
-			row.title.Text = ("%s  [%s]   %d/%d"):format(item.name, item.key, owned, item.max)
+			row.title.Text = ("%s   %d/%d"):format(item.name, owned, item.max)
 			local canBuy = coins >= item.price and owned < item.max
 			row.buy.Text = if owned >= item.max then "FULL" else ("%d c"):format(item.price)
 			row.buy.BackgroundColor3 = if canBuy then Color3.fromRGB(150, 40, 40) else Color3.fromRGB(60, 56, 58)

@@ -143,8 +143,8 @@ function PlayerKit.start(hooks)
 			tool.Parent = player.Backpack
 		end
 		for _, extra in player.Backpack:GetChildren() do
-			if extra:IsA("Tool") and extra ~= tool then
-				extra:Destroy() -- one item: the flashlight (other kits left in StarterPack would add scripts)
+			if extra:IsA("Tool") and extra ~= tool and extra:GetAttribute("ItemId") == nil then
+				extra:Destroy() -- the flashlight and shop items only (other kits left in StarterPack would add scripts)
 			end
 		end
 		-- An ordinary inventory item: the player takes it out (1) and clicks to switch the light.

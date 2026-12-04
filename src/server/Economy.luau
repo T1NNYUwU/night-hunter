@@ -116,7 +116,7 @@ function Economy.start(ctx)
 		player:SetAttribute(inventoryKey(itemId), owned + 1)
 	end)
 
-	useRemote.OnServerEvent:Connect(function(player, itemId)
+	local function useItem(player: Player, itemId)
 		local item = type(itemId) == "string" and Items.list[itemId]
 		local now = os.clock()
 		if not item or ctx.phase() ~= "Night" or ctx.isDowned(player) or now - (lastUse[player] or 0) < USE_COOLDOWN then
@@ -142,11 +142,67 @@ function Economy.start(ctx)
 		if ctx.onItemUsed then
 			ctx.onItemUsed(player, itemId)
 		end
-	end)
+	end
+	useRemote.OnServerEvent:Connect(useItem) -- the Q / R / X keys
 
-	Players.PlayerAdded:Connect(resetPlayer)
-	for _, player in Players:GetPlayers() do
+	-- Every item you carry is a Tool in the hotbar, like the flashlight: take it out, click to use.
+	-- Its name carries the count ("Battery x2"); it goes away at 0. The Inv_ attribute stays the truth.
+	local function toolOf(player: Player, itemId: string): Tool?
+		for _, where in { player.Character, player:FindFirstChildOfClass("Backpack") } do
+			for _, t in where and where:GetChildren() or {} do
+				if t:IsA("Tool") and t:GetAttribute("ItemId") == itemId then
+					return t
+				end
+			end
+		end
+		return nil
+	end
+
+	local function syncTools(player: Player)
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if not backpack then
+			return
+		end
+		for _, id in Items.order do
+			local item = Items.list[id]
+			local count = player:GetAttribute(inventoryKey(id)) or 0
+			local tool = toolOf(player, id)
+			if count <= 0 then
+				if tool then
+					tool:Destroy()
+				end
+			else
+				if not tool then
+					tool = Instance.new("Tool")
+					tool:SetAttribute("ItemId", id)
+					tool.RequiresHandle = false
+					tool.CanBeDropped = false
+					tool.ToolTip = item.desc
+					tool.Activated:Connect(function()
+						useItem(player, id)
+					end)
+					tool.Parent = backpack
+				end
+				tool.Name = ("%s x%d"):format(item.name, count)
+			end
+		end
+	end
+
+	local function onPlayer(player: Player)
 		resetPlayer(player)
+		for _, id in Items.order do
+			player:GetAttributeChangedSignal(inventoryKey(id)):Connect(function()
+				syncTools(player)
+			end)
+		end
+		player.CharacterAdded:Connect(function()
+			task.defer(syncTools, player) -- a respawn empties the Backpack
+		end)
+	end
+
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastUse[player] = nil
