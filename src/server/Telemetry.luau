@@ -293,7 +293,7 @@ function Telemetry.start(status: Instance?, ctx)
 		end
 	end
 
-	-- info: { night, objective, goal, condition, hunterMode }
+	-- info: { night, objective, goal, condition, hunterMode, items }
 	function tel.beginNight(info)
 		tel.abortNight() -- a night left open (debug jump, everyone left) is recorded, not lost
 		runStarted = true
@@ -318,6 +318,7 @@ function Telemetry.start(status: Instance?, ctx)
 				objective = info.objective,
 				goal = info.goal,
 				placeVersion = game.PlaceVersion,
+				items = info.items,
 			})),
 			startClock = os.clock(),
 			goal = info.goal or 0,

@@ -48,7 +48,7 @@ GRAPH_FILE = Path(__file__).parent / "house_graph.json"
 
 @lru_cache(maxsize=1)
 def house_layout() -> dict:
-    """Rooms (rectangles) and node positions of the mansion-25 map, parsed from house_graph.json."""
+    """Rooms (rectangles), node positions, doors and stairs (point lists) of the mansion-25 map, from house_graph.json."""
     data = json.loads(GRAPH_FILE.read_text(encoding="utf-8"))
     rooms, pos = [], {}
     for tok in data["signature"].split(";")[1:]:
@@ -62,7 +62,7 @@ def house_layout() -> dict:
                           "x1": x1, "z1": z1, "x2": x2, "z2": z2})
     nodes = [{"id": n["id"], "kind": pos[n["id"]][0], "room": n["room"], "x": pos[n["id"]][1],
               "y": pos[n["id"]][2], "z": pos[n["id"]][3]} for n in data["nodes"] if n["id"] in pos]
-    return {"mapId": "mansion-25", "rooms": rooms, "nodes": nodes}
+    return {"mapId": "mansion-25", "rooms": rooms, "nodes": nodes, "passages": data.get("passages", [])}
 
 
 def create_app(database_url: str | None = None, game_key: str | None = None, admin_key: str | None = None) -> FastAPI:

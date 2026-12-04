@@ -314,7 +314,8 @@ function NightCycle.start(house)
 		progress += 1
 		econ.addCoins(player, coins)
 		hunter.emitSound(room, position, "crate", nil, player) -- every objective is loud work
-		telemetry.event("objective", player, { node = room, progress = progress })
+		local at = position - origin
+		telemetry.event("objective", player, { node = room, progress = progress, x = math.round(at.X * 10) / 10, z = math.round(at.Z * 10) / 10 })
 		pushState()
 		if progress >= goal then
 			endNight("Win")
@@ -736,6 +737,23 @@ function NightCycle.start(house)
 		pushState()
 	end
 
+	-- Tonight's objective pieces (crates, fuse boxes, key, relics, door) for the night log's replay map.
+	local function objectiveItems()
+		local items = {}
+		for _, item in objectiveFolder:GetChildren() do
+			local at = (if item:IsA("BasePart") then item.Position elseif item:IsA("Model") then item:GetPivot().Position else nil)
+			if at then
+				at -= origin
+				local room = HouseGraph.roomAt(at)
+				table.insert(items, {
+					kind = item.Name, x = math.round(at.X * 10) / 10, z = math.round(at.Z * 10) / 10,
+					floor = if room then graph.rooms[room].level else 0,
+				})
+			end
+		end
+		return items
+	end
+
 	local function beginNight()
 		setMood("night", 4)
 		phase = "Night"
@@ -752,6 +770,7 @@ function NightCycle.start(house)
 			goal = goal,
 			condition = condition,
 			hunterMode = if runCondition then "experiment" else "story",
+			items = objectiveItems(),
 		})
 		pushState()
 	end
