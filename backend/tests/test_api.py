@@ -140,6 +140,12 @@ def test_train_then_serve_model(client, tmp_path):
     assert again["trained"] is True
     assert client.get("/v1/params/latest").json()["version"] in (result["version"], again["version"])
 
+    # An admin can make any trained version the active one.
+    assert client.post(f"/v1/models/{again['version']}/activate", headers=GAME).status_code in (401, 403)
+    assert client.post("/v1/models/nope/activate", headers=ADMIN).status_code == 404
+    assert client.post(f"/v1/models/{again['version']}/activate", headers=ADMIN).json() == {"active": again["version"]}
+    assert client.get("/v1/params/latest").json()["version"] == again["version"]
+
 
 def test_train_needs_enough_data(client, record):
     client.post("/v1/nights", json={"nights": [record]}, headers=GAME)

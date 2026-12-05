@@ -30,7 +30,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import analysis as an
@@ -225,6 +225,17 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     @app.post("/v1/train", dependencies=[Depends(require(admin_key))])
     def post_train(session=Depends(get_session)):
         return run_training(session)
+
+    @app.post("/v1/models/{version}/activate", dependencies=[Depends(require(admin_key))])
+    def activate_model(version: str, session=Depends(get_session)):
+        """Make a trained version the one Roblox servers download (e.g. a clean-data model that tied)."""
+        row = session.scalar(select(ModelVersion).where(ModelVersion.version == version))
+        if row is None:
+            raise HTTPException(404, f"no model version {version}")
+        session.execute(update(ModelVersion).where(ModelVersion.id != row.id).values(active=False))
+        row.active = True
+        session.commit()
+        return {"active": row.version}
 
     def player_summary(nights) -> dict:
         """Who played, from run.roster pseudonyms (logs from 2026-12-06 on). A player-night is one
