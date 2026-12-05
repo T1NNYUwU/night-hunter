@@ -56,6 +56,7 @@ const C = [];
 const add = (...xs) => C.push(...xs);
 
 add(
+  figure("kmutt-logo.png", 72, 77),
   center("แบบเสนอหัวข้อโครงงาน", { bold: true, size: 36 }),
   center("ภาคเรียนที่ 1/2569", { bold: true, size: 36 }),
   center("สาขาวิชาวิทยาการคอมพิวเตอร์ประยุกต์ ภาควิชาคณิตศาสตร์ คณะวิทยาศาสตร์"),
@@ -70,7 +71,7 @@ add(
   head("2. ชื่อผู้จัดทำโครงงาน"),
   member("2.1 นางสาวญาณิศา คล่องแคล่ว", "66090500429"),
   member("2.2 นายทินภัทร ตาคะนานันท์", "66090500432"),
-  member("2.3 นายณัฏฐ์นม์ ชัยมะณี", "66090500405"),
+  member("2.3 นายณัฏฐชนม์ ชัยมะณี", "66090500405"),
 
   head("3. ชื่ออาจารย์ที่ปรึกษาโครงงาน"),
   item("3.1 ดร.พีระศักดิ์ อินทรไพบูลย์"),
@@ -79,7 +80,7 @@ add(
   item("Partial Observability, Particle Filter, Monte Carlo Tree Search, POMCP, Opponent Modeling, Game AI, Simulation-to-Real Gap"),
 
   head("5. ที่มาและความสำคัญของโครงงาน"),
-  para("ปัญหาการตัดสินใจในโลกจริงจำนวนมากเกิดขึ้นภายใต้ข้อมูลที่ไม่สมบูรณ์ ผู้ตัดสินใจไม่สามารถสังเกตสถานะจริงของสภาพแวดล้อมได้ทั้งหมด แต่ต้องอนุมานจากหลักฐานที่ได้รับทีละน้อย เช่น หุ่นยนต์กู้ภัยที่ค้นหาผู้ประสบภัยในอาคาร ระบบติดตามเป้าหมายจากเซนเซอร์ที่มีสัญญาณรบกวน หรือการค้นหาเป้าหมายที่เคลื่อนที่และพยายามหลบหนี ปัญหาลักษณะนี้ถูกจัดเป็นกระบวนการตัดสินใจแบบมาร์คอฟที่สังเกตได้บางส่วน (Partially Observable Markov Decision Process: POMDP) [1] และปัญหาการค้นหาและไล่ล่า (Search and Pursuit-Evasion) [2] ซึ่งเป็นปัญหาที่ยากทั้งในเชิงทฤษฎีและเชิงคำนวณ"),
+  para("ปัญหาการตัดสินใจในโลกจริงจำนวนมากเกิดขึ้นภายใต้ข้อมูลที่ไม่สมบูรณ์ ผู้ตัดสินใจไม่สามารถสังเกตสถานะจริงของสภาพแวดล้อมได้ทั้งหมด แต่ต้องอนุมานจากหลักฐานที่ได้รับทีละน้อย เช่น หุ่นยนต์กู้ภัยที่ค้นหาผู้ประสบภัยในอาคาร ระบบติดตามเป้าหมายจากเซนเซอร์ที่มีสัญญาณรบกวน หรือการค้นหาเป้าหมายที่เคลื่อนที่และพยายามหลบหนี ปัญหาลักษณะนี้ถูกจัดเป็นกระบวนการตัดสินใจแบบมาร์คอฟที่สังเกตได้บางส่วน (Partially Observable Markov Decision Process: POMDP) [1], [26] และปัญหาการค้นหาและไล่ล่า (Search and Pursuit-Evasion) [2] ซึ่งเป็นปัญหาที่ยากทั้งในเชิงทฤษฎีและเชิงคำนวณ ความก้าวหน้าล่าสุดในเกมที่มีข้อมูลซ่อน เช่น โป๊กเกอร์หลายผู้เล่น [35] แสดงว่า AI สามารถตัดสินใจได้ดีแม้ไม่เห็นข้อมูลทั้งหมด"),
   para("เกมคอมพิวเตอร์เป็นสภาพแวดล้อมที่เหมาะสำหรับศึกษาปัญหานี้ เพราะควบคุมกติกาได้ วัดผลได้ซ้ำ และมีผู้เล่นที่เป็นมนุษย์จริงให้ทดสอบ อย่างไรก็ตาม ศัตรูในเกมเชิงพาณิชย์ส่วนใหญ่ “โกง” กล่าวคือ รู้ตำแหน่งของผู้เล่นตลอดเวลาแล้วแสร้งทำเป็นไม่รู้ ซึ่งผู้เล่นมักรับรู้ได้และรู้สึกว่าไม่ยุติธรรม [3] แม้แต่เกมที่ได้รับการยกย่องด้าน AI ของศัตรูอย่าง Alien: Isolation ก็ยังใช้ระบบ “ผู้กำกับ” ที่รู้ตำแหน่งผู้เล่นคอยชี้ทางให้ศัตรู [4] งานวิจัยด้านเกมจึงเสนอให้ศัตรูอนุมานตำแหน่งของผู้เล่นจากข้อมูลที่ตนรับรู้ได้จริง เช่น การใช้ particle filter ทำนายตำแหน่งคู่ต่อสู้ในเกมยิงมุมมองบุคคลที่หนึ่ง [3] และในเกมวางแผนแบบเรียลไทม์ [5]"),
   para("โครงงานนี้ใช้เกมสยองขวัญแบบร่วมมือ (co-op) ชื่อ 7 Nights Hunter บนแพลตฟอร์ม Roblox เป็นกรณีศึกษา ผู้เล่น 1–4 คนต้องเอาชีวิตรอดในคฤหาสน์ 3 ชั้น 25 ห้องเป็นเวลา 7 คืน โดยมี “ปีศาจตาบอด” เป็นผู้ไล่ล่า ปีศาจมองไม่เห็นผู้เล่นเลย รับรู้ได้เพียง (1) เสียงที่ผู้เล่นทำและห้องที่เสียงนั้นเกิด (2) ห้องที่ตนฟังแล้วเงียบ และ (3) ตู้ที่ตนเปิดแล้วว่าง ปีศาจจึงต้องแก้ปัญหาการตัดสินใจภายใต้ข้อมูลไม่สมบูรณ์จริง ไม่ใช่การแสดงละคร ทำให้เกมนี้เป็นกรณีศึกษาที่ตรงกับปัญหา POMDP และยังมีผู้เล่นจริงให้ประเมินผลได้"),
   para("การประเมินกับผู้เล่นจริงจะมีความหมายก็ต่อเมื่อผู้เล่นตั้งใจเล่นจริง เกมจึงต้องมีคุณภาพเพียงพอทั้งด้านภาพ แสง เสียง และบรรยากาศ เพื่อให้ผู้เล่นอยากเล่นต่อหลายคืนและแสดงพฤติกรรมตามธรรมชาติ นอกจากนี้ การเปรียบเทียบวิธีของ AI ต้องอาศัยข้อมูลการเล่นที่ละเอียดพอ ได้แก่ บันทึก (log) ตำแหน่งและการตัดสินใจของทั้งปีศาจและผู้เล่นตลอดคืน ซึ่งนำมาเล่นซ้ำและเปรียบเทียบกันได้"),
@@ -104,23 +105,23 @@ add(
 add(head("8. ทฤษฎีและงานวิจัยที่เกี่ยวข้อง"), sub("8.1 ทฤษฎี", 0));
 const theory = [
   ["8.1.1 กระบวนการตัดสินใจแบบมาร์คอฟที่สังเกตได้บางส่วน (POMDP)",
-    "POMDP เป็นแบบจำลองทางคณิตศาสตร์ของการตัดสินใจเมื่อผู้ตัดสินใจไม่เห็นสถานะจริง ประกอบด้วยเซตของสถานะ (S) การกระทำ (A) การสังเกต (O) ฟังก์ชันการเปลี่ยนสถานะ T(s′|s,a) ฟังก์ชันการสังเกต Z(o|s′,a) และฟังก์ชันรางวัล R(s,a) ผู้ตัดสินใจเก็บ “ความเชื่อ” (belief) ซึ่งเป็นการแจกแจงความน่าจะเป็นบนสถานะ แล้วเลือกการกระทำจากความเชื่อนั้น [1] ในโครงงานนี้ สถานะคือตำแหน่งของผู้เล่นทุกคนบนกราฟของบ้าน การกระทำคือห้องที่ปีศาจจะเดินไป และการสังเกตคือเสียงที่ได้ยิน ห้องที่เงียบ และตู้ที่ว่าง"],
+    "POMDP เป็นแบบจำลองทางคณิตศาสตร์ของการตัดสินใจเมื่อผู้ตัดสินใจไม่เห็นสถานะจริง ประกอบด้วยเซตของสถานะ (S) การกระทำ (A) การสังเกต (O) ฟังก์ชันการเปลี่ยนสถานะ T(s′|s,a) ฟังก์ชันการสังเกต Z(o|s′,a) และฟังก์ชันรางวัล R(s,a) ผู้ตัดสินใจเก็บ “ความเชื่อ” (belief) ซึ่งเป็นการแจกแจงความน่าจะเป็นบนสถานะ แล้วเลือกการกระทำจากความเชื่อนั้น [1] การหานโยบายที่ดีที่สุดแบบออฟไลน์ เช่น point-based value iteration [22] และ SARSOP [23] ใช้ได้กับปัญหาขนาดเล็กถึงกลาง แต่ไม่เหมาะกับปัญหาที่มีสถานะจำนวนมากอย่างเกมนี้ โครงงานจึงเลือกการวางแผนแบบออนไลน์ ในโครงงานนี้ สถานะคือตำแหน่งของผู้เล่นทุกคนบนกราฟของบ้าน การกระทำคือห้องที่ปีศาจจะเดินไป และการสังเกตคือเสียงที่ได้ยิน ห้องที่เงียบ และตู้ที่ว่าง"],
   ["8.1.2 การกรองแบบเบย์และตัวกรองอนุภาค (Bayesian Filtering and Particle Filter)",
-    "การกรองแบบเบย์ปรับความเชื่อเป็น 2 ขั้นทุกครั้งที่เวลาผ่านไป คือ ขั้นทำนาย (ย้ายความเชื่อตามแบบจำลองการเคลื่อนที่) และขั้นปรับแก้ (ให้น้ำหนักตามหลักฐานที่สังเกตได้) ตัวกรองอนุภาค (particle filter) ประมาณความเชื่อด้วย “อนุภาค” จำนวนมาก แต่ละอนุภาคคือสมมติฐานหนึ่งข้อของสถานะ แล้วสุ่มเลือกใหม่ตามน้ำหนัก (resampling) [6] เหมาะกับปัญหาที่การแจกแจงมีหลายยอดและไม่เป็นเส้นตรง โครงงานนี้ใช้อนุภาค 300 ตัวต่อผู้เล่นหนึ่งคน"],
+    "การกรองแบบเบย์ปรับความเชื่อเป็น 2 ขั้นทุกครั้งที่เวลาผ่านไป คือ ขั้นทำนาย (ย้ายความเชื่อตามแบบจำลองการเคลื่อนที่) และขั้นปรับแก้ (ให้น้ำหนักตามหลักฐานที่สังเกตได้) ตัวกรองอนุภาค (particle filter) ประมาณความเชื่อด้วย “อนุภาค” จำนวนมาก แต่ละอนุภาคคือสมมติฐานหนึ่งข้อของสถานะ แล้วสุ่มเลือกใหม่ตามน้ำหนัก (resampling) [6], [20], [21] เหมาะกับปัญหาที่การแจกแจงมีหลายยอดและไม่เป็นเส้นตรง โครงงานนี้ใช้อนุภาค 300 ตัวต่อผู้เล่นหนึ่งคน"],
   ["8.1.3 การค้นหาแบบต้นไม้มอนติคาร์โล (Monte Carlo Tree Search: MCTS)",
-    "MCTS เป็นวิธีวางแผนที่สร้างต้นไม้การตัดสินใจทีละน้อยด้วยการจำลองแบบสุ่ม แต่ละรอบมี 4 ขั้น คือ เลือก (selection) ขยาย (expansion) จำลอง (simulation/rollout) และย้อนกลับ (backpropagation) [10] การเลือกโหนดมักใช้สูตร UCB1 ที่สมดุลระหว่างการใช้ทางเลือกที่ดีอยู่แล้ว (exploitation) กับการลองทางเลือกใหม่ (exploration) MCTS เป็นอัลกอริทึมแบบ anytime คือหยุดเมื่อใดก็ได้และให้คำตอบที่ดีที่สุดเท่าที่คำนวณได้ จึงเหมาะกับเกมที่มีงบเวลาจำกัดต่อเฟรม"],
+    "MCTS เป็นวิธีวางแผนที่สร้างต้นไม้การตัดสินใจทีละน้อยด้วยการจำลองแบบสุ่ม แต่ละรอบมี 4 ขั้น คือ เลือก (selection) ขยาย (expansion) จำลอง (simulation/rollout) และย้อนกลับ (backpropagation) [10], [18] การเลือกโหนดมักใช้สูตร UCB1 ที่สมดุลระหว่างการใช้ทางเลือกที่ดีอยู่แล้ว (exploitation) กับการลองทางเลือกใหม่ (exploration) [27] MCTS เป็นอัลกอริทึมแบบ anytime คือหยุดเมื่อใดก็ได้และให้คำตอบที่ดีที่สุดเท่าที่คำนวณได้ จึงเหมาะกับเกมที่มีงบเวลาจำกัดต่อเฟรม MCTS เป็นส่วนสำคัญของระบบที่เอาชนะมนุษย์ในเกมโกะได้ [19]"],
   ["8.1.4 การวางแผนมอนติคาร์โลบน POMDP (Partially Observable Monte Carlo Planning: POMCP)",
     "POMCP [7] นำ MCTS มาใช้กับ POMDP โดยแต่ละรอบการจำลองจะสุ่มสถานะเริ่มต้นจากอนุภาคในความเชื่อ แล้วจำลองไปข้างหน้าด้วยแบบจำลองของสภาพแวดล้อม ไม่ต้องคำนวณความเชื่อทุกโหนดของต้นไม้ จึงขยายไปใช้กับปัญหาที่มีสถานะจำนวนมากได้ ในโครงงานนี้ POMCP จำลอง 200 รอบต่อการตัดสินใจ (จำกัดเวลาไม่เกิน 4 มิลลิวินาที) มองไปข้างหน้า 30 วินาที ลึก 4 การกระทำระดับมหภาค (macro-action) ค่าส่วนลด γ = 0.97 และค่าคงที่ UCB c = 0.5"],
   ["8.1.5 การสร้างแบบจำลองคู่ต่อสู้ (Opponent Modeling)",
-    "การสร้างแบบจำลองคู่ต่อสู้คือการทำนายการกระทำของตัวแทนอื่นจากข้อมูลที่สังเกตได้ [8] แบบจำลองที่แม่นยำช่วยให้การติดตามและการวางแผนดีขึ้น เพราะแทนสมมติฐานว่า “คู่ต่อสู้เคลื่อนที่แบบสุ่ม” ด้วยพฤติกรรมที่เป็นไปได้จริง โครงงานนี้ใช้แบบจำลองเชิงสถิติแบบแบ่งตามบริบท (ผู้เล่นอยู่ในห้องหรือในที่ซ่อน × ระยะห่างจากปีศาจ 0, 1, 2, 3+ ห้อง รวม 8 บริบท) และทำนายความน่าจะเป็นของการกระทำ 6 แบบ ได้แก่ อยู่นิ่ง เข้าหา หนีออก เดินออกด้านข้าง เข้าซ่อน และออกจากที่ซ่อน ประเมินด้วยค่า log-likelihood เฉลี่ยบนข้อมูลที่ไม่ได้ใช้ฝึก (holdout)"],
+    "การสร้างแบบจำลองคู่ต่อสู้คือการทำนายการกระทำของตัวแทนอื่นจากข้อมูลที่สังเกตได้ [8] เช่น การเรียนรู้แบบเบย์ของรูปแบบการเล่นของคู่ต่อสู้ในโป๊กเกอร์ [32] แบบจำลองที่แม่นยำช่วยให้การติดตามและการวางแผนดีขึ้น เพราะแทนสมมติฐานว่า “คู่ต่อสู้เคลื่อนที่แบบสุ่ม” ด้วยพฤติกรรมที่เป็นไปได้จริง โครงงานนี้ใช้แบบจำลองเชิงสถิติแบบแบ่งตามบริบท (ผู้เล่นอยู่ในห้องหรือในที่ซ่อน × ระยะห่างจากปีศาจ 0, 1, 2, 3+ ห้อง รวม 8 บริบท) และทำนายความน่าจะเป็นของการกระทำ 6 แบบ ได้แก่ อยู่นิ่ง เข้าหา หนีออก เดินออกด้านข้าง เข้าซ่อน และออกจากที่ซ่อน ประเมินด้วยค่า log-likelihood เฉลี่ยบนข้อมูลที่ไม่ได้ใช้ฝึก (holdout)"],
   ["8.1.6 ปัญหาการค้นหาและไล่ล่า (Search and Pursuit-Evasion)",
-    "ปัญหาการค้นหาและไล่ล่าศึกษาการที่ผู้ไล่ (pursuer) ค้นหาหรือจับเป้าหมาย (evader) บนกราฟหรือพื้นที่ต่อเนื่อง แบ่งได้เป็นการค้นหาเป้าหมายที่ไม่หลบ (เคลื่อนที่ตามแบบจำลองความน่าจะเป็น) และการค้นหาเป้าหมายที่หลบอย่างมีเจตนา [2] เกมของโครงงานเป็นกรณีกึ่งกลาง เพราะผู้เล่นเป็นมนุษย์ที่หลบอย่างมีเจตนา แต่ปีศาจรู้เพียงพฤติกรรมเฉลี่ยจากข้อมูล"],
+    "ปัญหาการค้นหาและไล่ล่าศึกษาการที่ผู้ไล่ (pursuer) ค้นหาหรือจับเป้าหมาย (evader) บนกราฟหรือพื้นที่ต่อเนื่อง ปัญหานี้บนกราฟเริ่มศึกษาโดย Parsons [24] และในรูปเกม cops and robbers [25] แบ่งได้เป็นการค้นหาเป้าหมายที่ไม่หลบ (เคลื่อนที่ตามแบบจำลองความน่าจะเป็น) และการค้นหาเป้าหมายที่หลบอย่างมีเจตนา [2] เกมของโครงงานเป็นกรณีกึ่งกลาง เพราะผู้เล่นเป็นมนุษย์ที่หลบอย่างมีเจตนา แต่ปีศาจรู้เพียงพฤติกรรมเฉลี่ยจากข้อมูล"],
   ["8.1.7 ปัญญาประดิษฐ์ในเกมและปัญหาศัตรูที่ “โกง”",
-    "AI ในเกมมีเป้าหมายต่างจาก AI ทั่วไป คือต้องสร้างประสบการณ์ที่ดีให้ผู้เล่น ไม่ใช่ชนะให้ได้มากที่สุด [11] ศัตรูที่เข้าถึงข้อมูลที่ผู้เล่นคิดว่าศัตรูไม่ควรรู้ (เช่น ตำแหน่งที่ซ่อน) ทำให้ผู้เล่นรู้สึกไม่ยุติธรรม แม้จะสร้างความท้าทายได้ [3], [4] แนวทางของโครงงานคือให้ศัตรูใช้เฉพาะข้อมูลที่รับรู้ได้จริง และให้ “ความฉลาด” มาจากการอนุมานและการวางแผน"],
+    "AI ในเกมมีเป้าหมายต่างจาก AI ทั่วไป คือต้องสร้างประสบการณ์ที่ดีให้ผู้เล่น ไม่ใช่ชนะให้ได้มากที่สุด [11] ศัตรูในเกมเชิงพาณิชย์จึงมักใช้กฎตายตัว เครื่องสถานะ (finite state machine) หรือการวางแผนตามเป้าหมายแบบง่าย [28] ศัตรูที่เข้าถึงข้อมูลที่ผู้เล่นคิดว่าศัตรูไม่ควรรู้ (เช่น ตำแหน่งที่ซ่อน) ทำให้ผู้เล่นรู้สึกไม่ยุติธรรม แม้จะสร้างความท้าทายได้ [3], [4] แนวทางของโครงงานคือให้ศัตรูใช้เฉพาะข้อมูลที่รับรู้ได้จริง และให้ “ความฉลาด” มาจากการอนุมานและการวางแผน"],
   ["8.1.8 ช่องว่างระหว่างตัวจำลองกับโลกจริง (Simulation-to-Real Gap)",
-    "ช่องว่างระหว่างตัวจำลองกับโลกจริงคือความต่างของผลลัพธ์เมื่อนำวิธีที่พัฒนาและประเมินในตัวจำลองไปใช้ในสภาพแวดล้อมจริง เป็นปัญหาที่รู้จักกันดีในวิทยาการหุ่นยนต์ [9] ในโครงงานนี้ “ตัวจำลอง” คือผู้เล่นบอท 4 แบบที่มีพฤติกรรมตายตัว และ “โลกจริง” คือผู้เล่นที่เป็นมนุษย์ ช่องว่างนี้วัดได้โดยเทียบอัตราการจับและความแม่นของแบบจำลองผู้เล่นระหว่างสองกลุ่ม"],
+    "ช่องว่างระหว่างตัวจำลองกับโลกจริงคือความต่างของผลลัพธ์เมื่อนำวิธีที่พัฒนาและประเมินในตัวจำลองไปใช้ในสภาพแวดล้อมจริง เป็นปัญหาที่รู้จักกันดีในวิทยาการหุ่นยนต์ เรียกว่า reality gap [9], [34] แนวทางลดช่องว่าง เช่น การสุ่มพารามิเตอร์ของตัวจำลองให้หลากหลาย (domain randomization) [33] ในโครงงานนี้ “ตัวจำลอง” คือผู้เล่นบอท 4 แบบที่มีพฤติกรรมตายตัว และ “โลกจริง” คือผู้เล่นที่เป็นมนุษย์ ช่องว่างนี้วัดได้โดยเทียบอัตราการจับและความแม่นของแบบจำลองผู้เล่นระหว่างสองกลุ่ม"],
   ["8.1.9 การประเมินผลเชิงสถิติ",
-    "การเปรียบเทียบวิธีแก้ปัญหาใช้ตัวชี้วัดหลักคืออัตราการจับ (catch rate) ต่อคืน และตัวชี้วัดรองคือเวลารอดจนถูกจับครั้งแรก การทดลองในตัวจำลองใช้ค่า seed เดียวกันทุกวิธี (paired design) ความต่างจึงมาจากวิธี ไม่ใช่ความบังเอิญ จึงวิเคราะห์ด้วยการทดสอบแบบจับคู่ เช่น McNemar’s test หรือ bootstrap ระดับคืน และรายงานช่วงความเชื่อมั่นแบบ Wilson สำหรับสัดส่วน ข้อมูลจากผู้เล่นจริงวิเคราะห์ด้วยแบบจำลองผลกระทบผสม (mixed-effects model) โดยให้ผู้เล่นเป็นผลกระทบสุ่ม และวิเคราะห์เวลารอดด้วย Kaplan–Meier และ log-rank test"],
+    "การเปรียบเทียบวิธีแก้ปัญหาใช้ตัวชี้วัดหลักคืออัตราการจับ (catch rate) ต่อคืน และตัวชี้วัดรองคือเวลารอดจนถูกจับครั้งแรก การทดลองในตัวจำลองใช้ค่า seed เดียวกันทุกวิธี (paired design) ความต่างจึงมาจากวิธี ไม่ใช่ความบังเอิญ จึงวิเคราะห์ด้วยการทดสอบแบบจับคู่ เช่น McNemar’s test [29] หรือ bootstrap ระดับคืน และรายงานช่วงความเชื่อมั่นแบบ Wilson [30] สำหรับสัดส่วน ข้อมูลจากผู้เล่นจริงวิเคราะห์ด้วยแบบจำลองผลกระทบผสม (mixed-effects model) โดยให้ผู้เล่นเป็นผลกระทบสุ่ม และวิเคราะห์เวลารอดด้วย Kaplan–Meier [31] และ log-rank test"],
   ["8.1.10 เอนโทรปีและความแม่นของความเชื่อ (Belief Entropy and Truth Mass)",
     "ค่าเอนโทรปี (entropy) วัดความไม่แน่นอนของความเชื่อ ค่าสูงหมายถึงความเชื่อกระจายไปหลายห้อง (ผู้ไล่ล่าไม่แน่ใจ) ค่าต่ำหมายถึงความเชื่อกระจุกอยู่ไม่กี่ห้อง (ผู้ไล่ล่ามั่นใจ) แต่ความมั่นใจไม่ได้แปลว่าถูก โครงงานจึงวัดเพิ่มอีกค่าหนึ่งคือ ความแม่นของความเชื่อ (truth mass) ซึ่งคือความน่าจะเป็นที่ผู้ไล่ล่าให้กับตำแหน่งที่ผู้เล่นอยู่จริง ณ เวลานั้น ค่านี้คำนวณหลังจบคืนเท่านั้น เพราะต้องใช้ตำแหน่งจริงของผู้เล่น ผู้ไล่ล่าจึงไม่เคยรู้ค่านี้ระหว่างเล่น เมื่อดูสองค่าคู่กันจะแยกได้ว่าผู้ไล่ล่า “มั่นใจและถูก” “มั่นใจแต่ผิด (ถูกหลอก)” หรือ “ไม่แน่ใจ”"],
   ["8.1.11 การเทียบกับขอบล่างและขอบบน (Baseline Ladder)",
@@ -375,60 +376,88 @@ for (const [h, subs] of method) {
 }
 
 // ---------------------------------------------------------------- 11 gantt
-add(head("11. แผนการดำเนินงานตลอดโครงงาน"));
-const months = ["", "", "", ""]; // month names left blank on purpose
-// [label, isGroup, startWeek(1-16), endWeek]
+add(new Paragraph({ children: [new (require("docx").PageBreak)()] }), head("11. แผนการดำเนินงานตลอดโครงงาน"));
+// Weeks are counted from November 2569 (week 1) to May 2570 (week 28); 4 weeks a month, like the seniors' plan.
+// Weeks up to DONE are blue (done), later weeks green (not done yet).
+const MONTHS = ["พฤศจิกายน", "ธันวาคม", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม"];
+const DONE = 5; // up to ธันวาคม ส.1 (proposal date 5 Dec 2569)
+const BLUE = "0070C0", GREEN = "00B050", GREY = "E7E6E6";
+// [label, isGroup, startWeek, endWeek]
 const acts = [
   ["1. การศึกษาวิจัยและวางแผนเบื้องต้น", true],
   ["1.1 ศึกษางานวิจัยที่เกี่ยวข้อง", false, 1, 3],
-  ["1.2 ศึกษาการใช้งานเครื่องมือและซอฟต์แวร์", false, 2, 4],
+  ["1.2 ศึกษาการใช้งานเครื่องมือและซอฟต์แวร์", false, 1, 2],
   ["2. การนิยามปัญหาและเตรียมสภาพแวดล้อม", true],
-  ["2.1 นิยามปัญหาในรูปแบบ POMDP", false, 3, 4],
-  ["2.2 พัฒนาคุณภาพของเกม", false, 2, 8],
+  ["2.1 นิยามปัญหาในรูปแบบ POMDP", false, 2, 3],
+  ["2.2 พัฒนาคุณภาพของเกม", false, 1, 10],
   ["3. การออกแบบและพัฒนาวิธีแก้ปัญหา", true],
-  ["3.1 ออกแบบวิธีแก้ปัญหาแบบเพิ่มทีละขั้น", false, 4, 6],
-  ["3.2 พัฒนาส่วนต่อยอด", false, 6, 10],
+  ["3.1 ออกแบบวิธีแก้ปัญหาแบบเพิ่มทีละขั้น", false, 2, 3],
+  ["3.2 พัฒนาส่วนต่อยอด", false, 3, 12],
   ["4. การทดลองในตัวจำลอง", true],
-  ["4.1 พัฒนาตัวจำลอง", false, 3, 5],
-  ["4.2 รันการทดลองรอบแรกและวิเคราะห์ผล", false, 8, 9],
-  ["4.3 รันชุดจำลองรอบสุดท้าย", false, 12, 13],
+  ["4.1 พัฒนาตัวจำลอง", false, 2, 4],
+  ["4.2 รันการทดลองรอบแรกและวิเคราะห์ผล", false, 4, 5],
+  ["4.3 รันชุดจำลองรอบสุดท้าย", false, 19, 21],
   ["5. การพัฒนาระบบเก็บข้อมูลและแสดงผล", true],
-  ["5.1 ออกแบบรูปแบบบันทึก (log)", false, 3, 4],
-  ["5.2 พัฒนาระบบหลังบ้าน", false, 4, 6],
-  ["5.3 พัฒนาหน้าเว็บแสดงผล", false, 5, 8],
+  ["5.1 ออกแบบรูปแบบบันทึก (log)", false, 2, 2],
+  ["5.2 พัฒนาระบบหลังบ้าน", false, 2, 4],
+  ["5.3 พัฒนาหน้าเว็บแสดงผล", false, 3, 8],
   ["6. การทดลองกับผู้เล่นจริง", true],
-  ["6.1 เตรียมการทดลอง ทดลองนำร่อง และ closed playtest", false, 7, 8],
-  ["6.2 ดำเนินการทดลองและวิเคราะห์ผล", false, 9, 13],
-  ["6.3 ฝึก opponent model รุ่นใหม่", false, 10, 12],
+  ["6.1 เตรียมการทดลอง ทดลองนำร่อง และ closed playtest", false, 4, 5],
+  ["6.2 ดำเนินการทดลองและวิเคราะห์ผล", false, 9, 18],
+  ["6.3 ฝึก opponent model รุ่นใหม่", false, 13, 19],
   ["7. การทดสอบและปรับปรุงระบบ", true],
-  ["7.1 ทดสอบระบบ", false, 7, 9],
-  ["7.2 ปรับปรุงระบบตามผลการทดสอบ", false, 9, 10],
+  ["7.1 ทดสอบระบบ", false, 5, 12],
+  ["7.2 ปรับปรุงระบบตามผลการทดสอบ", false, 6, 14],
   ["8. การสรุปผลและจัดทำรายงาน", true],
-  ["8.1 ประเมินความสำเร็จ", false, 13, 14],
-  ["8.2 วิเคราะห์ข้อดีและข้อจำกัด", false, 14, 15],
-  ["8.3 ข้อเสนอแนะในการพัฒนาต่อ", false, 15, 15],
-  ["8.4 จัดทำรายงานและนำเสนอ", false, 13, 16],
+  ["8.1 ประเมินความสำเร็จ", false, 21, 23],
+  ["8.2 วิเคราะห์ข้อดีและข้อจำกัด", false, 22, 24],
+  ["8.3 ข้อเสนอแนะในการพัฒนาต่อ", false, 24, 25],
+  ["8.4 จัดทำรายงานและนำเสนอ", false, 21, 28],
 ];
-{
-  const wAct = 3300, wWk = 335; // 3300 + 16*335 = 8660 (text width 8666)
-  const widths = [wAct, ...Array(16).fill(wWk)];
-  const hdrCell = (t, span) => new TableCell({ columnSpan: span, borders, shading: { type: ShadingType.CLEAR, color: "auto", fill: "E7E6E6" }, verticalAlign: VerticalAlign.CENTER, width: { size: span ? wWk * span : wAct, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(t, { size: 24, bold: true })] })] });
+const fill = (c) => ({ type: ShadingType.CLEAR, color: "auto", fill: c });
+const legend = () => {
+  const box = (c) => new TableCell({ borders, width: { size: 300, type: WidthType.DXA }, shading: fill(c), children: [new Paragraph({ children: [run("", { size: 20 })] })] });
+  const lab = (t) => new TableCell({ borders, width: { size: 1400, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(t, { size: 20, bold: true })] })] });
+  return new Table({ alignment: AlignmentType.RIGHT, width: { size: 3400, type: WidthType.DXA }, columnWidths: [300, 1400, 300, 1400],
+    rows: [new TableRow({ children: [box(BLUE), lab("ดำเนินการแล้ว"), box(GREEN), lab("ยังไม่ดำเนินการ")] })] });
+};
+function gantt(m0, nMonths) {
+  const w0 = m0 * 4 + 1, w1 = (m0 + nMonths) * 4, nW = nMonths * 4;
+  const wWk = 290, wAct = 8660 - nW * wWk;
+  const hdr = (t, span, w, o = {}) => new TableCell({ columnSpan: span, rowSpan: o.rowSpan, borders, verticalAlign: VerticalAlign.CENTER, width: { size: w, type: WidthType.DXA },
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(t, { size: o.size || 24, bold: o.bold })] })] });
   const rows = [
-    new TableRow({ tableHeader: true, children: [new TableCell({ rowSpan: 2, borders, shading: { type: ShadingType.CLEAR, color: "auto", fill: "E7E6E6" }, verticalAlign: VerticalAlign.CENTER, width: { size: wAct, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run("กิจกรรม", { size: 26, bold: true })] })] }), ...months.map(m => hdrCell(m, 4))] }),
-    new TableRow({ tableHeader: true, children: Array.from({ length: 16 }, (_, i) => new TableCell({ borders, shading: { type: ShadingType.CLEAR, color: "auto", fill: "E7E6E6" }, width: { size: wWk, type: WidthType.DXA }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(`ส.${(i % 4) + 1}`, { size: 20, bold: true })] })] })) }),
+    new TableRow({ tableHeader: true, children: [hdr("กิจกรรม", 1, wAct, { rowSpan: 2, bold: true, size: 26 }), ...MONTHS.slice(m0, m0 + nMonths).map(m => hdr(m, 4, 4 * wWk))] }),
+    new TableRow({ tableHeader: true, children: Array.from({ length: nW }, (_, i) => hdr(`ส.${(i % 4) + 1}`, 1, wWk, { size: 20 })) }),
   ];
-  for (const [label, group, s, e] of acts) {
+  // keep groups that have at least one activity in range
+  const inRange = (a) => !a[1] && a[3] >= w0 && a[2] <= w1;
+  acts.forEach((a, k) => {
+    const [label, group] = a;
+    if (group) {
+      let n = k + 1, any = false;
+      while (n < acts.length && !acts[n][1]) { if (inRange(acts[n])) any = true; n++; }
+      if (any) rows.push(new TableRow({ children: [new TableCell({ columnSpan: nW + 1, borders, shading: fill(GREY), margins: { left: 60 }, children: [new Paragraph({ children: [run(label, { size: 24 })] })] })] }));
+      return;
+    }
+    if (!inRange(a)) return;
+    const [, , s, e] = a;
     rows.push(new TableRow({ children: [
-      new TableCell({ borders, width: { size: wAct, type: WidthType.DXA }, margins: { left: 60 }, children: [new Paragraph({ children: [run(label, { size: 24, bold: group })] })] }),
-      ...Array.from({ length: 16 }, (_, i) => new TableCell({ borders, width: { size: wWk, type: WidthType.DXA }, shading: (!group && i + 1 >= s && i + 1 <= e) ? { type: ShadingType.CLEAR, color: "auto", fill: "5B9BD5" } : undefined, children: [new Paragraph({ children: [run("", { size: 20 })] })] })),
+      new TableCell({ borders, width: { size: wAct, type: WidthType.DXA }, margins: { left: 60 }, children: [new Paragraph({ children: [run(label.replace(" ", " "), { size: 24 })] })] }),
+      ...Array.from({ length: nW }, (_, i) => { const w = w0 + i; const on = w >= s && w <= e;
+        return new TableCell({ borders, width: { size: wWk, type: WidthType.DXA }, shading: on ? fill(w <= DONE ? BLUE : GREEN) : undefined, children: [new Paragraph({ children: [run("", { size: 20 })] })] }); }),
     ] }));
-  }
-  add(new Table({ width: { size: wAct + 16 * wWk, type: WidthType.DXA }, columnWidths: widths, rows }));
-  add(note("หมายเหตุ: ส. = สัปดาห์ ระยะเวลารวม 16 สัปดาห์"));
+  });
+  add(legend(), new Paragraph({ children: [run("", { size: 12 })] }),
+    new Table({ width: { size: wAct + nW * wWk, type: WidthType.DXA }, columnWidths: [wAct, ...Array(nW).fill(wWk)], rows }),
+    note("หมายเหตุ  ส. คือ สัปดาห์ ระยะเวลาพฤศจิกายน 2569 – พฤษภาคม 2570"));
 }
+gantt(0, 4);
+add(new Paragraph({ children: [new (require("docx").PageBreak)()] }));
+gantt(4, 3);
 
 // ---------------------------------------------------------------- 12 refs
-add(head("12. เอกสารอ้างอิง"));
+add(new Paragraph({ children: [new (require("docx").PageBreak)()] }), head("12. เอกสารอ้างอิง"));
 const refs = [
   "L. P. Kaelbling, M. L. Littman, and A. R. Cassandra, “Planning and acting in partially observable stochastic domains,” Artificial Intelligence, vol. 101, no. 1–2, pp. 99–134, 1998.",
   "T. H. Chung, G. A. Hollinger, and V. Isler, “Search and pursuit-evasion in mobile robotics: A survey,” Autonomous Robots, vol. 31, no. 4, pp. 299–316, 2011, doi: 10.1007/s10514-011-9241-4.",
@@ -447,6 +476,24 @@ const refs = [
   "A. Somani, N. Ye, D. Hsu, and W. S. Lee, “DESPOT: Online POMDP planning with regularization,” in Advances in Neural Information Processing Systems 26 (NIPS), 2013.",
   "B. Baker, I. Kanitscheider, T. Markov, Y. Wu, G. Powell, B. McGrew, and I. Mordatch, “Emergent tool use from multi-agent autocurricula,” in Proc. Int. Conf. Learning Representations (ICLR), 2020.",
   "D. Isla, “Third Eye Crime: Building a stealth game around occupancy maps,” in Proc. 9th AAAI Conf. Artificial Intelligence and Interactive Digital Entertainment (AIIDE), 2013. [Online]. Available: https://ojs.aaai.org/index.php/AIIDE/article/view/12663",
+  "R. Coulom, “Efficient selectivity and backup operators in Monte-Carlo tree search,” in Computers and Games (CG 2006), LNCS vol. 4630. Berlin, Germany: Springer, 2007, pp. 72–83, doi: 10.1007/978-3-540-75538-8_7.",
+  "D. Silver et al., “Mastering the game of Go with deep neural networks and tree search,” Nature, vol. 529, no. 7587, pp. 484–489, 2016, doi: 10.1038/nature16961.",
+  "N. J. Gordon, D. J. Salmond, and A. F. M. Smith, “Novel approach to nonlinear/non-Gaussian Bayesian state estimation,” IEE Proceedings F (Radar and Signal Processing), vol. 140, no. 2, pp. 107–113, 1993, doi: 10.1049/ip-f-2.1993.0015.",
+  "M. S. Arulampalam, S. Maskell, N. Gordon, and T. Clapp, “A tutorial on particle filters for online nonlinear/non-Gaussian Bayesian tracking,” IEEE Trans. Signal Processing, vol. 50, no. 2, pp. 174–188, 2002, doi: 10.1109/78.978374.",
+  "J. Pineau, G. Gordon, and S. Thrun, “Point-based value iteration: An anytime algorithm for POMDPs,” in Proc. 18th Int. Joint Conf. Artificial Intelligence (IJCAI), 2003, pp. 1025–1032.",
+  "H. Kurniawati, D. Hsu, and W. S. Lee, “SARSOP: Efficient point-based POMDP planning by approximating optimally reachable belief spaces,” in Proc. Robotics: Science and Systems (RSS), 2008.",
+  "T. D. Parsons, “Pursuit-evasion in a graph,” in Theory and Applications of Graphs, Lecture Notes in Mathematics vol. 642. Berlin, Germany: Springer, 1978, pp. 426–441.",
+  "M. Aigner and M. Fromme, “A game of cops and robbers,” Discrete Applied Mathematics, vol. 8, no. 1, pp. 1–12, 1984.",
+  "S. Russell and P. Norvig, Artificial Intelligence: A Modern Approach, 4th ed. Hoboken, NJ, USA: Pearson, 2020.",
+  "R. S. Sutton and A. G. Barto, Reinforcement Learning: An Introduction, 2nd ed. Cambridge, MA, USA: MIT Press, 2018.",
+  "J. Orkin, “Three states and a plan: The A.I. of F.E.A.R.,” in Proc. Game Developers Conf. (GDC), San Jose, CA, USA, 2006.",
+  "Q. McNemar, “Note on the sampling error of the difference between correlated proportions or percentages,” Psychometrika, vol. 12, no. 2, pp. 153–157, 1947, doi: 10.1007/BF02295996.",
+  "E. B. Wilson, “Probable inference, the law of succession, and statistical inference,” J. American Statistical Association, vol. 22, no. 158, pp. 209–212, 1927, doi: 10.1080/01621459.1927.10502953.",
+  "E. L. Kaplan and P. Meier, “Nonparametric estimation from incomplete observations,” J. American Statistical Association, vol. 53, no. 282, pp. 457–481, 1958, doi: 10.1080/01621459.1958.10501452.",
+  "F. Southey, M. Bowling, B. Larson, C. Piccione, N. Burch, D. Billings, and C. Rayner, “Bayes’ bluff: Opponent modelling in poker,” in Proc. 21st Conf. Uncertainty in Artificial Intelligence (UAI), 2005, pp. 550–558.",
+  "J. Tobin, R. Fong, A. Ray, J. Schneider, W. Zaremba, and P. Abbeel, “Domain randomization for transferring deep neural networks from simulation to the real world,” in Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems (IROS), 2017, pp. 23–30, doi: 10.1109/IROS.2017.8202133.",
+  "N. Jakobi, P. Husbands, and I. Harvey, “Noise and the reality gap: The use of simulation in evolutionary robotics,” in Advances in Artificial Life (ECAL 1995), LNCS vol. 929. Berlin, Germany: Springer, 1995, pp. 704–720.",
+  "N. Brown and T. Sandholm, “Superhuman AI for multiplayer poker,” Science, vol. 365, no. 6456, pp. 885–890, 2019, doi: 10.1126/science.aay2400.",
 ];
 refs.forEach((r, i) => add(new Paragraph({ children: [run(`[${i + 1}] `), run(r)], indent: { left: 540, hanging: 540 }, spacing: { after: 60 } })));
 
@@ -460,7 +507,7 @@ refs.forEach((r, i) => add(new Paragraph({ children: [run(`[${i + 1}] `), run(r)
     new Paragraph({ children: [run(role)], indent: { left: 4200 }, alignment: AlignmentType.CENTER }),
   ];
   add(new Paragraph({ children: [new PageBreak()] }));
-  for (const name of ["นางสาวญาณิศา คล่องแคล่ว", "นายทินภัทร ตาคะนานันท์", "นายณัฏฐ์นม์ ชัยมะณี"]) add(...sig(name, "(นักศึกษาผู้เสนอโครงงาน)"));
+  for (const name of ["นางสาวญาณิศา คล่องแคล่ว", "นายทินภัทร ตาคะนานันท์", "นายณัฏฐชนม์ ชัยมะณี"]) add(...sig(name, "(นักศึกษาผู้เสนอโครงงาน)"));
   add(...sig(null, "(วัน เดือน ปี)"));
   add(...sig("ดร.พีระศักดิ์ อินทรไพบูลย์", "(อาจารย์ที่ปรึกษาโครงงาน)"));
   add(...sig(null, "(วัน เดือน ปี)"));
