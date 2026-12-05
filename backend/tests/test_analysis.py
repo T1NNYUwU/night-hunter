@@ -170,12 +170,17 @@ def test_human_survival_uses_first_down_event(client):
     assert body["meta"]["survival_human_excluded_untimed"] == 0
 
 
-def test_human_v1_nights_excluded_from_survival(client):
+def test_human_v1_nights_excluded_from_survival(client, tmp_path):
     import json
+    import sqlite3
     from pathlib import Path
 
     record = json.loads((Path(__file__).parent / "fixtures" / "night_record.json").read_text())
     assert client.post("/v1/nights", json={"nights": [record]}, headers={"X-Api-Key": "g"}).status_code == 200
+    con = sqlite3.connect(tmp_path / "t.db")  # only closed-playtest nights count as human play
+    con.execute("UPDATE nights SET source = 'closed'")
+    con.commit()
+    con.close()
     body = client.get("/v1/report").json()
     assert body["survival"]["human"] == {}
     assert body["meta"]["survival_human_excluded_untimed"] == 1

@@ -65,8 +65,10 @@ class Night(Base):
     mean_truth_mass: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
-# Nights that count as human play for stats and training: no simulator bots, no aborted nights.
-HUMAN_NIGHTS = (Night.source != "sim", Night.outcome != "aborted")
+# Nights that count as human play for stats and training: closed playtest only, no aborted nights.
+# "public" nights before the closed playtest (2026-12-04) were the team testing the game and the logs,
+# so they are kept in the database but never used for results or training.
+HUMAN_NIGHTS = (Night.source == "closed", Night.outcome != "aborted")
 
 
 class NightLog(Base):

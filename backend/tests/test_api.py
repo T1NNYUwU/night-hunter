@@ -12,6 +12,16 @@ GAME = {"X-Api-Key": "game-key"}
 ADMIN = {"X-Api-Key": "admin-key"}
 
 
+def as_closed(db):
+    """v1 posts are stored as "public" (team tests); only closed-playtest nights count, so relabel them."""
+    import sqlite3
+
+    con = sqlite3.connect(db)
+    con.execute("UPDATE nights SET source = 'closed'")
+    con.commit()
+    con.close()
+
+
 @pytest.fixture
 def client(tmp_path):
     app = create_app(f"sqlite:///{tmp_path / 'test.db'}", game_key="game-key", admin_key="admin-key")
@@ -108,11 +118,13 @@ def test_rejects_huge_body(client):
     assert r.status_code == 413
 
 
-def test_train_then_serve_model(client):
+def test_train_then_serve_model(client, tmp_path):
     assert client.get("/v1/params/latest").status_code == 404
     nights = golden_nights(count_per_traj=4)
     for i in range(0, len(nights), 50):
         assert client.post("/v1/nights", json={"nights": nights[i : i + 50]}, headers=GAME).status_code == 200
+    assert client.post("/v1/train", headers=ADMIN).json()["trained"] is False  # public nights never train
+    as_closed(tmp_path / "test.db")
 
     result = client.post("/v1/train", headers=ADMIN).json()
     assert result["trained"] is True
@@ -135,8 +147,10 @@ def test_train_needs_enough_data(client, record):
     assert result["trained"] is False
 
 
-def test_stats_and_dashboard(client):
+def test_stats_and_dashboard(client, tmp_path):
     client.post("/v1/nights", json={"nights": golden_nights()}, headers=GAME)
+    assert client.get("/v1/stats").json()["totalNights"] == 0  # public nights are not counted
+    as_closed(tmp_path / "test.db")
     s = client.get("/v1/stats").json()
     assert s["totalNights"] == 12
     assert set(s["conditions"]) == {"rule", "pomcp"}
