@@ -1,8 +1,8 @@
 """Fit a new OpponentModel from every stored night and decide whether the game should use it.
 
 Runs from the API (POST /v1/train) or as a daily job:  python -m app.train
-Runs are split 80/20 by a hash of their run id (so all nights of one run land on the same
-side). The new model is fitted on the 80% and scored on the 20% it never saw; it becomes the
+Trajectories are split 80/20 by a hash of the player's pseudonym (run.roster pid), so every
+night of one person lands on the same side; logs without a roster fall back to the run id. The new model is fitted on the 80% and scored on the 20% it never saw; it becomes the
 ACTIVE model (the one Roblox servers download) only if it predicts the held-out players better
 than the model in use now (or the uniform walk if there is none).
 """
@@ -39,6 +39,10 @@ GRAPH_MAPS = (None, "mansion-25")  # the backend's house graph; other maps' node
 
 
 def trajectories_v2(log: dict, graph) -> list[om.Trajectory]:
+    return [traj for _, traj in slot_trajectories_v2(log, graph)]
+
+
+def slot_trajectories_v2(log: dict, graph) -> list[tuple[str, om.Trajectory]]:
     """Schema-2 log to the same 0.5 s (node, hunter_room) ticks as v1: per player slot, its node at
     each tick (0 when down or not logged in the last tick), the hunter's room from its newest row."""
     def known(n) -> bool:
@@ -53,7 +57,7 @@ def trajectories_v2(log: dict, graph) -> list[om.Trajectory]:
         slots.setdefault(p.get("slot"), []).append(p)
     end = max([(log.get("outcome") or {}).get("duration") or 0] + [p["t"] for rows in slots.values() for p in rows])
     out = []
-    for rows in slots.values():
+    for slot, rows in slots.items():
         rows.sort(key=lambda r: r["t"])
         ts = [r["t"] for r in rows]
         traj, t = [], hunter[0]["t"]
@@ -64,12 +68,19 @@ def trajectories_v2(log: dict, graph) -> list[om.Trajectory]:
             node = r["node"] if r and r.get("state") != "down" and known(r.get("node")) else 0
             traj.append((node, room))
             t += TICK_S
-        out.append(traj)
+        out.append((slot, traj))
     return out
 
 
-def is_holdout(run_id: str) -> bool:
-    return hashlib.sha256(run_id.encode()).digest()[0] < 256 * HOLDOUT_SHARE
+def is_holdout(key: str) -> bool:
+    return hashlib.sha256(key.encode()).digest()[0] < 256 * HOLDOUT_SHARE
+
+
+def split_key(log: dict, slot: str, run_id: str) -> str:
+    """The player's pseudonym when the log has one for this slot, else the run id."""
+    entry = ((log.get("run") or {}).get("roster") or {}).get(slot)
+    pid = entry.get("pid") if isinstance(entry, dict) else None
+    return f"pid:{pid}" if isinstance(pid, str) and pid else run_id
 
 
 def train(session: Session, min_steps: int = MIN_STEPS) -> dict:
@@ -80,10 +91,13 @@ def train(session: Session, min_steps: int = MIN_STEPS) -> dict:
     nights = [n for n, _ in rows]
     for night, gz in rows:
         if night.schema == 2:
-            trajs = trajectories_v2(lg.decompress(gz), graph) if gz is not None and night.map_id in GRAPH_MAPS else []
+            if gz is None or night.map_id not in GRAPH_MAPS:
+                continue
+            log = lg.decompress(gz)
+            for slot, traj in slot_trajectories_v2(log, graph):
+                (holdout_set if is_holdout(split_key(log, slot, night.run_id)) else train_set).append(traj)
         else:
-            trajs = trajectories_of(night.payload)
-        (holdout_set if is_holdout(night.run_id) else train_set).extend(trajs)
+            (holdout_set if is_holdout(night.run_id) else train_set).extend(trajectories_of(night.payload))
 
     count = session.scalar(select(func.count()).select_from(ModelVersion)) or 0
     version = f"v{count + 1}-{datetime.now(timezone.utc):%Y%m%d-%H%M}"

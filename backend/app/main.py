@@ -226,6 +226,23 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
     def post_train(session=Depends(get_session)):
         return run_training(session)
 
+    def player_summary(nights) -> dict:
+        """Who played, from run.roster pseudonyms (logs from 2026-12-06 on). A player-night is one
+        logged player in one night; it is a repeat when that player had begun a logged night before."""
+        pids, first, repeat, tracked = set(), 0, 0, 0
+        for n in nights:
+            roster = ((n.payload or {}).get("run") or {}).get("roster") or {}
+            if roster:
+                tracked += 1
+            for entry in roster.values():
+                if isinstance(entry, dict) and isinstance(entry.get("pid"), str):
+                    pids.add(entry["pid"])
+                    if (entry.get("prior") or 0) > 0:
+                        repeat += 1
+                    else:
+                        first += 1
+        return {"trackedNights": tracked, "uniquePlayers": len(pids), "firstNights": first, "repeatNights": repeat}
+
     def compute_stats(session) -> dict:
         nights = session.scalars(select(Night).where(*HUMAN_NIGHTS)).all()
         groups: dict[str, list[Night]] = defaultdict(list)
@@ -262,6 +279,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
             "totalNights": len(nights),
             "conditions": conditions,
             "winRateTests": tests,
+            "players": player_summary(nights),
             "activeModel": {"version": active.version, "samples": active.samples, "metrics": active.metrics} if active else None,
         }
 

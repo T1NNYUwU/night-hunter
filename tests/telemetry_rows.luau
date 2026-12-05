@@ -115,6 +115,10 @@ do
 	assert(#long.runId == 64, "runId is capped at 64 chars")
 	local f = TelemetryRows.header({ runId = "r", source = "public", mode = "story", condition = "rule", night = 2.4, players = 1, startedAt = 0 })
 	assert(f.night == 2, "night is an integer")
+	assert(f.roster == nil, "no roster when none given")
+	assert(TelemetryRows.header({ runId = "r", source = "closed", mode = "experiment", condition = "rule", night = 1, players = 1, startedAt = 0, roster = {} }).roster == nil, "empty roster is dropped")
+	local ro = TelemetryRows.header({ runId = "r", source = "closed", mode = "experiment", condition = "rule", night = 1, players = 1, startedAt = 0, roster = { p1 = { pid = "abc", prior = 2 } } }).roster
+	assert(ro and ro.p1.pid == "abc" and ro.p1.prior == 2, "roster passes through")
 end
 
 ---------------------------------------------------------------- events

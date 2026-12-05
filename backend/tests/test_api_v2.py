@@ -246,3 +246,23 @@ def test_v2_log_becomes_training_trajectories():
     assert traj == [(a.id, a.room), (a.id, a.room), (b.id, a.room)]
     log["players"][1]["state"] = "down"
     assert trajectories_v2(log, g)[0][-1] == (0, a.room)
+
+
+def test_holdout_split_follows_player_pseudonym():
+    from app.train import split_key
+
+    log = make_log()
+    assert split_key(log, "p1", "run-x") == "run-x", "no roster: split by run"
+    log["run"]["roster"] = {"p1": {"pid": "abc", "prior": 3}}
+    assert split_key(log, "p1", "run-x") == "pid:abc"
+    assert split_key(log, "p2", "run-x") == "run-x", "slot without a pid falls back to the run"
+
+
+def test_stats_count_first_time_and_repeat_players(client):
+    a = make_log("run-a-00001")
+    a["run"]["roster"] = {"p1": {"pid": "abc", "prior": 0}}
+    b = make_log("run-b-00001")
+    b["run"]["roster"] = {"p1": {"pid": "abc", "prior": 1}}
+    post_v2(client, {"nights": [a, b, make_log("run-c-00001")]})
+    players = client.get("/v1/stats").json()["players"]
+    assert players == {"trackedNights": 2, "uniquePlayers": 1, "firstNights": 1, "repeatNights": 1}

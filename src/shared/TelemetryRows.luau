@@ -67,6 +67,7 @@ function TelemetryRows.header(info: { [string]: any }): { [string]: any }
 		placeVersion = info.placeVersion,
 		items = info.items,
 		surveyCode = if type(info.surveyCode) == "string" and info.surveyCode ~= "" then info.surveyCode else nil,
+		roster = if type(info.roster) == "table" and next(info.roster) then info.roster else nil,
 	}
 end
 

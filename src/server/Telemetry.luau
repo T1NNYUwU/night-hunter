@@ -16,6 +16,9 @@
 -- The hunter never reads any of this while hunting (it only hears), so it still does not cheat.
 -- Truth mass (how much belief sat on the real positions) is computed by the backend, not here.
 -- Privacy: no user ids or names leave the server. Players are "p1".."p4" within one run.
+-- run.roster maps each logged slot to { pid, prior }: pid is a random pseudonym kept in the
+-- player's DataStore record (Progress), prior = logged nights they began before this one. It lets
+-- the analysis group nights by person and split first-time from repeat players.
 -- Closed mode (ServerStorage DataSource = "closed", a supervised playtest): a player is logged only
 -- after pressing Accept on the consent screen (player attribute NoLog = false). Declined or not yet
 -- answered (NoLog true / nil): their own player rows and the events they cause (events with them as
@@ -42,6 +45,7 @@ local RunLog = require(Shared:WaitForChild("RunLog"))
 local Research = require(Shared:WaitForChild("Research"))
 local TelemetryRows = require(Shared:WaitForChild("TelemetryRows"))
 local Config = require(script.Parent.Config)
+local Progress = require(script.Parent.Progress)
 
 local SECRET_NAME = "nighthunter_api_key"
 local SAMPLE_SECONDS = 0.2 -- player rows at 5 Hz (RunLog BASE_HZ)
@@ -298,10 +302,15 @@ function Telemetry.start(status: Instance?, ctx)
 		tel.abortNight() -- a night left open (debug jump, everyone left) is recorded, not lost
 		runStarted = true
 		local players = 0 -- logged players only
+		local roster = {}
 		for _, player in Players:GetPlayers() do
-			slotOf(player)
+			local slot = slotOf(player)
 			if isLogged(player) then
 				players += 1
+				local pid, prior = Progress.countNight(player)
+				if pid then
+					roster[slot] = { pid = pid, prior = prior }
+				end
 			end
 		end
 		current = {
@@ -319,6 +328,7 @@ function Telemetry.start(status: Instance?, ctx)
 				goal = info.goal,
 				placeVersion = game.PlaceVersion,
 				items = info.items,
+				roster = roster,
 			})),
 			startClock = os.clock(),
 			goal = info.goal or 0,
