@@ -379,40 +379,38 @@ for (const [h, subs] of method) {
 add(new Paragraph({ children: [new (require("docx").PageBreak)()] }), head("11. แผนการดำเนินงานตลอดโครงงาน"));
 // Weeks are counted from November 2569 (week 1) to May 2570 (week 28); 4 weeks a month, like the seniors' plan.
 // Weeks up to DONE are blue (done), later weeks green (not done yet).
-const MONTHS = ["พฤศจิกายน", "ธันวาคม", "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม"];
+const MONTHS = ["พ.ย. 69", "ธ.ค. 69", "ม.ค. 70", "ก.พ. 70", "มี.ค. 70", "เม.ย. 70", "พ.ค. 70"];
 const DONE = 5; // up to ธันวาคม ส.1 (proposal date 5 Dec 2569)
 const BLUE = "0070C0", GREEN = "00B050", GREY = "E7E6E6";
-// [label, isGroup, startWeek, endWeek]
+// [label, isGroup, startWeek, endWeek]; groups and their items run in time order
 const acts = [
-  ["1. การศึกษาวิจัยและวางแผนเบื้องต้น", true],
+  ["1. การศึกษาและวางแผน", true],
   ["1.1 ศึกษางานวิจัยที่เกี่ยวข้อง", false, 1, 3],
-  ["1.2 ศึกษาการใช้งานเครื่องมือและซอฟต์แวร์", false, 1, 2],
-  ["2. การนิยามปัญหาและเตรียมสภาพแวดล้อม", true],
-  ["2.1 นิยามปัญหาในรูปแบบ POMDP", false, 2, 3],
-  ["2.2 พัฒนาคุณภาพของเกม", false, 1, 10],
-  ["3. การออกแบบและพัฒนาวิธีแก้ปัญหา", true],
-  ["3.1 ออกแบบวิธีแก้ปัญหาแบบเพิ่มทีละขั้น", false, 2, 3],
-  ["3.2 พัฒนาส่วนต่อยอด", false, 3, 12],
-  ["4. การทดลองในตัวจำลอง", true],
-  ["4.1 พัฒนาตัวจำลอง", false, 2, 4],
-  ["4.2 รันการทดลองรอบแรกและวิเคราะห์ผล", false, 4, 5],
-  ["4.3 รันชุดจำลองรอบสุดท้าย", false, 19, 21],
-  ["5. การพัฒนาระบบเก็บข้อมูลและแสดงผล", true],
-  ["5.1 ออกแบบรูปแบบบันทึก (log)", false, 2, 2],
-  ["5.2 พัฒนาระบบหลังบ้าน", false, 2, 4],
-  ["5.3 พัฒนาหน้าเว็บแสดงผล", false, 3, 8],
-  ["6. การทดลองกับผู้เล่นจริง", true],
-  ["6.1 เตรียมการทดลอง ทดลองนำร่อง และ closed playtest", false, 4, 5],
-  ["6.2 ดำเนินการทดลองและวิเคราะห์ผล", false, 9, 18],
-  ["6.3 ฝึก opponent model รุ่นใหม่", false, 13, 19],
-  ["7. การทดสอบและปรับปรุงระบบ", true],
-  ["7.1 ทดสอบระบบ", false, 5, 12],
-  ["7.2 ปรับปรุงระบบตามผลการทดสอบ", false, 6, 14],
-  ["8. การสรุปผลและจัดทำรายงาน", true],
-  ["8.1 ประเมินความสำเร็จ", false, 21, 23],
-  ["8.2 วิเคราะห์ข้อดีและข้อจำกัด", false, 22, 24],
-  ["8.3 ข้อเสนอแนะในการพัฒนาต่อ", false, 24, 25],
-  ["8.4 จัดทำรายงานและนำเสนอ", false, 21, 28],
+  ["1.2 ศึกษาเครื่องมือและซอฟต์แวร์", false, 1, 2],
+  ["1.3 นิยามปัญหาในรูปแบบ POMDP", false, 2, 3],
+  ["1.4 ออกแบบวิธีแก้ปัญหาแบบเพิ่มทีละขั้น", false, 2, 3],
+  ["2. การพัฒนาระบบ", true],
+  ["2.1 พัฒนาคุณภาพของเกม", false, 1, 10],
+  ["2.2 ออกแบบรูปแบบบันทึก (log)", false, 2, 2],
+  ["2.3 พัฒนาตัวจำลอง", false, 2, 4],
+  ["2.4 พัฒนาระบบหลังบ้าน", false, 2, 4],
+  ["2.5 พัฒนาหน้าเว็บแสดงผล", false, 3, 8],
+  ["2.6 พัฒนาส่วนต่อยอด", false, 3, 12],
+  ["3. การทดลองรอบแรก", true],
+  ["3.1 ทดลองในตัวจำลองรอบแรก", false, 4, 5],
+  ["3.2 ทดลองนำร่องและ closed playtest", false, 4, 5],
+  ["4. การทดสอบและปรับปรุงระบบ", true],
+  ["4.1 ทดสอบระบบ", false, 5, 12],
+  ["4.2 ปรับปรุงระบบตามผลการทดสอบ", false, 6, 14],
+  ["5. การทดลองกับผู้เล่นจริง", true],
+  ["5.1 ทดลองกับผู้เล่นและวิเคราะห์ผล", false, 9, 18],
+  ["5.2 ฝึก opponent model รุ่นใหม่", false, 13, 19],
+  ["5.3 รันชุดจำลองรอบสุดท้าย", false, 19, 21],
+  ["6. การสรุปผลและจัดทำรายงาน", true],
+  ["6.1 ประเมินความสำเร็จ", false, 21, 23],
+  ["6.2 วิเคราะห์ข้อดีและข้อจำกัด", false, 22, 24],
+  ["6.3 ข้อเสนอแนะในการพัฒนาต่อ", false, 24, 25],
+  ["6.4 จัดทำรายงานและนำเสนอ", false, 21, 28],
 ];
 const fill = (c) => ({ type: ShadingType.CLEAR, color: "auto", fill: c });
 const legend = () => {
@@ -423,12 +421,12 @@ const legend = () => {
 };
 function gantt(m0, nMonths) {
   const w0 = m0 * 4 + 1, w1 = (m0 + nMonths) * 4, nW = nMonths * 4;
-  const wWk = 290, wAct = 8660 - nW * wWk;
-  const hdr = (t, span, w, o = {}) => new TableCell({ columnSpan: span, rowSpan: o.rowSpan, borders, verticalAlign: VerticalAlign.CENTER, width: { size: w, type: WidthType.DXA },
+  const wWk = 170, wAct = 8660 - nW * wWk;
+  const hdr = (t, span, w, o = {}) => new TableCell({ columnSpan: span, rowSpan: o.rowSpan, borders, margins: { left: 0, right: 0 }, verticalAlign: VerticalAlign.CENTER, width: { size: w, type: WidthType.DXA },
     children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(t, { size: o.size || 24, bold: o.bold })] })] });
   const rows = [
-    new TableRow({ tableHeader: true, children: [hdr("กิจกรรม", 1, wAct, { rowSpan: 2, bold: true, size: 26 }), ...MONTHS.slice(m0, m0 + nMonths).map(m => hdr(m, 4, 4 * wWk))] }),
-    new TableRow({ tableHeader: true, children: Array.from({ length: nW }, (_, i) => hdr(`ส.${(i % 4) + 1}`, 1, wWk, { size: 20 })) }),
+    new TableRow({ tableHeader: true, children: [hdr("กิจกรรม", 1, wAct, { rowSpan: 2, bold: true, size: 26 }), ...MONTHS.slice(m0, m0 + nMonths).map(m => hdr(m, 4, 4 * wWk, { size: 20 }))] }),
+    new TableRow({ tableHeader: true, children: Array.from({ length: nW }, (_, i) => hdr(`${(i % 4) + 1}`, 1, wWk, { size: 18 })) }),
   ];
   // keep groups that have at least one activity in range
   const inRange = (a) => !a[1] && a[3] >= w0 && a[2] <= w1;
@@ -437,7 +435,7 @@ function gantt(m0, nMonths) {
     if (group) {
       let n = k + 1, any = false;
       while (n < acts.length && !acts[n][1]) { if (inRange(acts[n])) any = true; n++; }
-      if (any) rows.push(new TableRow({ children: [new TableCell({ columnSpan: nW + 1, borders, shading: fill(GREY), margins: { left: 60 }, children: [new Paragraph({ children: [run(label, { size: 24 })] })] })] }));
+      if (any) rows.push(new TableRow({ children: [new TableCell({ columnSpan: nW + 1, borders, shading: fill(GREY), margins: { left: 60 }, children: [new Paragraph({ children: [run(label, { size: 22, bold: true })] })] })] }));
       return;
     }
     if (!inRange(a)) return;
@@ -445,16 +443,14 @@ function gantt(m0, nMonths) {
     rows.push(new TableRow({ children: [
       new TableCell({ borders, width: { size: wAct, type: WidthType.DXA }, margins: { left: 60 }, children: [new Paragraph({ children: [run(label.replace(" ", " "), { size: 24 })] })] }),
       ...Array.from({ length: nW }, (_, i) => { const w = w0 + i; const on = w >= s && w <= e;
-        return new TableCell({ borders, width: { size: wWk, type: WidthType.DXA }, shading: on ? fill(w <= DONE ? BLUE : GREEN) : undefined, children: [new Paragraph({ children: [run("", { size: 20 })] })] }); }),
+        return new TableCell({ borders, margins: { left: 0, right: 0 }, width: { size: wWk, type: WidthType.DXA }, shading: on ? fill(w <= DONE ? BLUE : GREEN) : undefined, children: [new Paragraph({ children: [run("", { size: 20 })] })] }); }),
     ] }));
   });
   add(legend(), new Paragraph({ children: [run("", { size: 12 })] }),
-    new Table({ width: { size: wAct + nW * wWk, type: WidthType.DXA }, columnWidths: [wAct, ...Array(nW).fill(wWk)], rows }),
-    note("หมายเหตุ  ส. คือ สัปดาห์ ระยะเวลาพฤศจิกายน 2569 – พฤษภาคม 2570"));
+    new Table({ layout: require("docx").TableLayoutType.FIXED, width: { size: wAct + nW * wWk, type: WidthType.DXA }, columnWidths: [wAct, ...Array(nW).fill(wWk)], rows }),
+    note("หมายเหตุ  ตัวเลข 1–4 ใต้ชื่อเดือนคือสัปดาห์ที่ของเดือน ระยะเวลาพฤศจิกายน 2569 – พฤษภาคม 2570"));
 }
-gantt(0, 4);
-add(new Paragraph({ children: [new (require("docx").PageBreak)()] }));
-gantt(4, 3);
+gantt(0, 7);
 
 // ---------------------------------------------------------------- 12 refs
 add(new Paragraph({ children: [new (require("docx").PageBreak)()] }), head("12. เอกสารอ้างอิง"));
