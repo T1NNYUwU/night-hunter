@@ -178,7 +178,7 @@ def main() -> None:
     fold_of = {k: hashlib.sha256(k.encode()).digest()[0] % FOLDS for k in keys}
     print(f"players/runs: {len(keys)}  ticks: {sum(len(v) for v in by_key.values())}")
 
-    res = defaultdict(list)
+    res, hits = defaultdict(list), defaultdict(list)
     for f in range(FOLDS):
         train = [r for k in keys if fold_of[k] != f for r in by_key[k]]
         test = [r for k in keys if fold_of[k] == f for r in by_key[k]]
@@ -201,6 +201,7 @@ def main() -> None:
 
         for name, fn in (("uniform", uni_p), ("v2 table", table_p), ("logit", lambda r: logit_probs(theta, r[5]))):
             res[name].append((*score(fn, test), len(test)))
+            hits[name] += [int(np.argmax(fn(r)[1:]) + 1 == r[4]) for r in test if r[1] != r[0]]
 
     print(f"{'model':10} {'LL/tick':>8} {'e^LL':>6} {'move top-1':>10}  (pooled over {FOLDS} player folds)")
     for name, rows in res.items():
@@ -209,6 +210,11 @@ def main() -> None:
         ll = sum(r[0] * r[3] for r in rows) / n
         acc = sum(r[1] * r[2] for r in rows) / max(m, 1)
         print(f"{name:10} {ll:8.3f} {math.exp(ll):6.3f} {acc:10.1%}  moves={m}")
+
+    from app.analysis import mcnemar_detail
+    for a, b in (("logit", "v2 table"), ("logit", "uniform")):
+        d = mcnemar_detail(hits[a], hits[b])
+        print(f"McNemar {a} vs {b} (move top-1): only {a} right {d['n10']}, only {b} right {d['n01']}, p = {d['p']:.4f}")
 
     theta = fit_logit([r for k in keys for r in by_key[k]])
     print("\nweights fitted on all players (log-odds; + = more likely):")
