@@ -80,7 +80,7 @@ add(
   member("2.3 นายทินภัทร ตาคะนานันท์", "66090500432"),
 
   head("3. ชื่ออาจารย์ที่ปรึกษาโครงงาน"),
-  item("3.1 ดร.พีระศักดิ์ อินทรไพบูลย์"),
+  item("3.1 ผศ. ดร. พีระศักดิ์ อินทรไพบูลย์"),
 
   head("4. คำสำคัญ"),
   item("AI Framework, Partial Observability, Particle Filter, Monte Carlo Tree Search, POMCP, Opponent Modeling, Game AI, Simulation-to-Real Gap"),
@@ -570,7 +570,7 @@ refs.forEach((r, i) => add(new Paragraph({ children: [run(`[${i + 1}] `), run(r)
   add(new Paragraph({ children: [new PageBreak()] }));
   for (const name of ["นายณัฏฐชนม์ ชัยมะณี", "นางสาวญาณิศา คล่องแคล่ว", "นายทินภัทร ตาคะนานันท์"]) add(...sig(name, "(นักศึกษาผู้เสนอโครงงาน)"));
   add(...sig(null, "(วัน เดือน ปี)"));
-  add(...sig("ดร.พีระศักดิ์ อินทรไพบูลย์", "(อาจารย์ที่ปรึกษาโครงงาน)"));
+  add(...sig("ผศ. ดร. พีระศักดิ์ อินทรไพบูลย์", "(อาจารย์ที่ปรึกษาโครงงาน)"));
   add(...sig(null, "(วัน เดือน ปี)"));
 }
 
