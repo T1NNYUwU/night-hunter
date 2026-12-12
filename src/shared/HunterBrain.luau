@@ -28,7 +28,7 @@ local Pomcp = require(script.Parent.Pomcp)
 local HouseGraph = require(script.Parent.HouseGraph)
 
 local PARTICLES = 300
-local NOISE_TRUST = 0.6 -- a heard sound might be another player or a decoy
+local NOISE_TRUST = 0.9 -- a heard sound might be another player or a decoy
 local QUIET_LIKELIHOOD = 0.55 -- "heard nothing here" barely rules a quiet player out
 local DISTANCE_PENALTY = 0.6
 local SWEEP_WEIGHT = 0.03 -- how much "not listened to for a while" is worth

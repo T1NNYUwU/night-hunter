@@ -43,7 +43,7 @@ local CATCH_RADIUS = 3.5
 local PLAN_BUDGET_MS = 4
 local CLOSET_RADIUS = 2.6
 local DECOY_COOLDOWN = 4
-local SPAWN_ROOM, HUNTER_START = HouseGraph.SPAWN_ROOM, HouseGraph.DEFAULT_LAIR
+local HUNTER_START = HouseGraph.DEFAULT_LAIR
 
 local HunterService = {}
 
@@ -161,7 +161,7 @@ function HunterService.start(house, hooks)
 	local function brainLabel(): string
 		return brainKind .. (if useModel and opponentModel and brainKind ~= "rule" then "+model" else "")
 	end
-	local brain = makeBrain(SPAWN_ROOM)
+	local brain = makeBrain(nil)
 	local perf = { decisions = 0, msSum = 0, plans = 0, planMsSum = 0, planMsMax = 0 }
 	local active = false
 	local patrolSpeed, chargeSpeed = 10, 15
@@ -204,6 +204,7 @@ function HunterService.start(house, hooks)
 		hunter.dwell = 0
 		hunter.mode = "asleep"
 		hunter.route = nil
+		hunter.rethoughtFor = nil
 		if model and model.PrimaryPart and model.PrimaryPart:FindFirstChild("Steps") then
 			model.PrimaryPart.Steps:Stop()
 		end
@@ -316,7 +317,16 @@ function HunterService.start(house, hooks)
 			obs.quiet[room] = true -- stood here listening and heard nothing
 		end
 
-		obs.idle = not hunter.charge and not hunter.path and hunter.dwell <= 0
+		-- A sound too far away to rush at, from a room it is not already heading to: drop the current walk and
+		-- choose again now that the belief has changed (opening a closet or rushing is always finished first).
+		-- Once per room heard, so a run of sounds from one room does not turn it around every tick.
+		local rethink = best ~= nil and not lure and bestHops >= 2 and not hunter.charge
+			and not (hunter.dwell > 0 and hunter.dwellIsSearch) and best.room ~= hunter.rethoughtFor
+			and not (hunter.path and graph.nodes[hunter.path].room == best.room)
+		if rethink then
+			hunter.rethoughtFor = best.room
+		end
+		obs.idle = rethink or (not hunter.charge and not hunter.path and hunter.dwell <= 0)
 		obs.patrolSpeed = patrolSpeed
 		local plansBefore = brain.plans or 0
 		local target = brain.decide(obs)
@@ -393,8 +403,15 @@ function HunterService.start(house, hooks)
 			}
 			hunter.dwell = 0
 			hunter.path = nil
-		elseif not hunter.charge and not hunter.path and hunter.dwell <= 0 then
-			hunter.path = suspiciousSpot(room) or target
+		elseif obs.idle then
+			local goal = suspiciousSpot(room) or target
+			if rethink and goal ~= hunter.path then
+				hunter.dwell = 0
+				if hunter.route and hunter.route.kind == "door" then
+					hunter.route = nil -- it led to the old goal (a flight of stairs is finished first)
+				end
+			end
+			hunter.path = goal
 		end
 
 		drawBelief()
@@ -529,6 +546,7 @@ function HunterService.start(house, hooks)
 			if arrived then
 				hunter.node = hunter.path
 				hunter.path = nil
+				hunter.rethoughtFor = nil
 				hunter.dwellIsSearch = node.kind == "hide"
 				hunter.dwell = if hunter.dwellIsSearch then SEARCH_SECONDS else LISTEN_SECONDS
 			end
@@ -622,6 +640,7 @@ function HunterService.start(house, hooks)
 
 	function handle.setActive(on: boolean)
 		active = on
+		table.clear(pendingSounds) -- nothing made before it woke up (or after it stopped) is heard later
 		if not on then
 			placeAtStart()
 		end
@@ -629,9 +648,9 @@ function HunterService.start(house, hooks)
 		pushState()
 	end
 
-	-- Fresh night: everyone starts in the spawn room and the hunter knows it.
+	-- Fresh night: after the day and the head start, players can be anywhere, so it starts with no idea where.
 	function handle.newNight()
-		brain = makeBrain(SPAWN_ROOM)
+		brain = makeBrain(nil)
 		perf = { decisions = 0, msSum = 0, plans = 0, planMsSum = 0, planMsMax = 0 }
 		placeAtStart()
 		pushState()
@@ -680,7 +699,11 @@ function HunterService.start(house, hooks)
 	-- A sound made by the game (crate, revive, flashlight click...). kind = key in Acoustics.LOUDNESS.
 	-- `node` (optional): the hiding spot the sound came from (heard from the same room, the
 	-- hunter knows exactly which spot). `player` (optional): who made it (telemetry only).
+	-- While the hunter is asleep or between nights nobody hears it.
 	function handle.emitSound(room: number, position: Vector3?, kind: string, node: number?, player: Player?)
+		if not active then
+			return
+		end
 		table.insert(pendingSounds, { room = room, pos = position, loudness = Acoustics.LOUDNESS[kind] or 0.5, kind = kind, node = node, player = player })
 	end
 

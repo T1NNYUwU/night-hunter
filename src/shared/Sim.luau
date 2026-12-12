@@ -391,6 +391,7 @@ end
 --   bots notice the hunter as players do: in their room, or hearing it walk within BOT_HEAR_STUDS,
 --   collector bots know a crate only once the team has been in its room (no markers: they search the
 --     nearest unseen room; the 30 s day before the night is not simulated, so they start from the spawn).
+--   the hunter does not know where the team starts, and hears nothing while asleep (wakeTicks),
 --   result.caught = players downed at least once, result.downs = every down, result.revives.
 function Sim.runEpisode(opts)
 	assert(opts.world == nil or opts.world == "game", "Sim: unknown world " .. tostring(opts.world))
@@ -436,7 +437,7 @@ function Sim.runEpisode(opts)
 	local brainRng = Rng.new(opts.seed + 7919)
 	local brain = if opts.brain == "random" or opts.brain == "oracle"
 		then newBaseline(opts.brain, graph, brainRng, players)
-		else HunterBrain.new(opts.brain, graph, brainRng, SPAWN_ROOM, { model = opts.model, planner = opts.planner })
+		else HunterBrain.new(opts.brain, graph, brainRng, if opts.world == "game" then nil else SPAWN_ROOM, { model = opts.model, planner = opts.planner })
 
 	local log = nil
 	if opts.keepLog then
@@ -579,6 +580,9 @@ function Sim.runEpisode(opts)
 		end
 		local closest, closestHops = nil, math.huge
 		local heardHere = false
+		if game and not awake then
+			sounds = {} -- asleep: it hears nothing, and nothing is kept for later
+		end
 		for _, sound in sounds do
 			local hops = graph.dist[hunterRoom][sound.room]
 			if rng:NextNumber() < Acoustics.hearChance(sound.loudness, hops, hearing) then
