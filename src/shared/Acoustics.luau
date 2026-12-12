@@ -15,14 +15,32 @@ Acoustics.LOUDNESS = {
 	revive = 0.6,
 	click = 0.15, -- flashlight switch
 	-- Hiding. Diving into a spot at a run slams it; a walk creaks; sneaking in is almost silent.
-	-- Heard from the SAME room, these tell the hunter WHICH spot (not just which room).
+	-- Heard from the SAME room, these tell the hunter WHICH spot (breathing gives away only the room).
 	hideSlam = 1.0,
-	hideCreak = 0.35,
+	hideCreak = 0.2,
 	hideSoft = 0.06,
-	unhide = 0.25,
-	breath = 0.12, -- breathing while hidden with the hunter in the room (unless holding breath)
+	unhide = 0.1,
+	breath = 0.06, -- breathing while hidden with the hunter in the room (unless holding breath)
 	gasp = 0.6, -- held the breath too long
 }
+
+-- Holding the breath while hidden: seconds a full breath lasts, seconds from empty to full, and how much
+-- air (0..1) it takes to start holding again.
+Acoustics.BREATH = { hold = 8, recover = 3, resume = 0.35 }
+
+-- One step of `dt` seconds. `wants` = the player is pressing the button. Returns the air left, whether the
+-- breath is held now, and whether it just ran out (a gasp).
+function Acoustics.breathStep(air: number, holding: boolean, wants: boolean, dt: number): (number, boolean, boolean)
+	holding = wants and (holding or air >= Acoustics.BREATH.resume)
+	if not holding then
+		return math.min(1, air + dt / Acoustics.BREATH.recover), false, false
+	end
+	air -= dt / Acoustics.BREATH.hold
+	if air <= 1e-6 then
+		return 0, false, true
+	end
+	return air, true, false
+end
 
 -- The entry sound for a player diving into a hiding spot at `stance` (nil = standing still).
 function Acoustics.hideEntry(stance: string?): string

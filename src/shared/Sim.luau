@@ -22,7 +22,7 @@ local LISTEN_TICKS = 2 -- the hunter stops to listen when it reaches a room
 local SEARCH_TICKS = 2 -- ...and takes a second to open a closet
 local CATCH_BUMP = 0.3 -- walked into a room with someone in it (blind, so it may miss)
 local CATCH_CHARGE = 0.8 -- rushed at a sound made in this very room
-local BREATH_TICKS = 12 -- a hidden bot holds its breath 6 s when the hunter is in its room
+local BREATH_TICKS = Acoustics.BREATH.hold / DT -- a hidden bot holds its breath this long when the hunter is in its room
 local REVIVE_TICKS = 6 -- world "game": 3 s holding the revive prompt (NightCycle REVIVE_SECONDS)
 -- World "game": how far a bot hears the hunter walk. Its footsteps (HunterService: InverseTapered roll-off,
 -- 16 to 130 studs) are at a quarter of full volume at 64 studs; it is seen when in the same room.
@@ -263,9 +263,9 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 			end
 		else
 			if sameRoom then
-				table.insert(sounds, { room = myNode.room, node = p.node, loudness = Acoustics.LOUDNESS.breath })
+				table.insert(sounds, { room = myNode.room, loudness = Acoustics.LOUDNESS.breath })
 			end
-			p.breath = math.min(1, p.breath + 1 / 8)
+			p.breath = math.min(1, p.breath + DT / Acoustics.BREATH.recover)
 		end
 	end
 
