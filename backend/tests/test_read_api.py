@@ -83,7 +83,7 @@ def test_csv_headers_and_rows(client):
     assert rows[0] == [
         "id", "run_id", "night", "started_at", "server", "place_version", "objective", "condition", "hunter_mode",
         "outcome", "won", "duration_s", "progress", "goal", "downs", "players", "avg_plan_ms", "max_plan_ms",
-        "received_at", "schema", "source", "map_id", "git_commit", "mean_truth_mass",
+        "received_at", "schema", "source", "map_id", "git_commit", "mean_truth_mass", "afk",
     ]
     assert len(rows) == 2 and rows[1][1] == "run-v2-0001"
     s = client.get("/v1/export/sim_results.csv")

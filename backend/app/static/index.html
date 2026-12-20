@@ -44,7 +44,8 @@
     <h4>เรื่องของเกม</h4><span class="stamp">7 Nights Hunter, เกม co-op บน Roblox</span>
     <p>ผู้เล่น 1 ถึง 4 คนต้องอยู่รอดในคฤหาสน์ให้ครบ 7 คืน ในบ้านมีปีศาจที่มองไม่เห็น มันได้ยินเสียงที่ผู้เล่นทำ แล้วเดาว่าผู้เล่นอยู่ห้องไหน</p>
     <p>ผู้เล่นจึงต้องย่อง ซ่อนในตู้ เก็บของ และปาของล่อให้มันหลงทาง ช่วยเพื่อนที่ล้มก่อนปีศาจจะกลับมา</p>
-    <p>คำถามของโครงงาน: ถ้าได้ยินแค่เสียง สมองแบบไหนเดาตำแหน่งผู้เล่นแม่นที่สุดและจับได้บ่อยที่สุด สมองชุดเดียวกันทำงานทั้งในเกมจริงและในตัวจำลอง และทุกคืนถูกบันทึกไว้ดูย้อนหลังได้</p>
+    <p>เกมนี้เป็นกรณีศึกษาของโครงงาน <b>การพัฒนา Framework สำหรับ AI ผู้ไล่ล่าที่ไม่รู้ตำแหน่งผู้เล่นในเกมสยองขวัญ โดยใช้การอนุมานตำแหน่งจากเสียงและการวางแผนแบบ POMCP</b></p>
+    <p>Framework มี AI 4 ระดับ ใช้โค้ดชุดเดียวกันทั้งในเกมจริงและในตัวจำลอง แล้ววัดว่าการเดาตำแหน่ง การวางแผน และการรู้พฤติกรรมผู้เล่น แต่ละอย่างช่วยให้จับได้มากขึ้นเท่าใด ทุกคืนถูกบันทึกไว้ดูย้อนหลังได้</p>
     <p class="links" style="margin-top:16px"><a href="https://www.roblox.com/games/137354108090781" target="_blank" rel="noopener">เปิดเกมใน Roblox</a><a href="/static/report.html">รายงานสถิติเต็ม</a></p>
   </div>
   <div class="card">
@@ -65,7 +66,7 @@ const ABOUT = {
   "pomcp+model": "เหมือน POMCP แต่เดาการเคลื่อนที่ของผู้เล่นจากโมเดลที่เรียนจากบอท แทนการเดินสุ่ม",
 };
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-let cells = {}, map = null, pick = "pomcp+model";
+let setLabel = "", cells = {}, map = null, pick = "pomcp+model";
 
 function slotBox() {
   const m = cells[map] || {};
@@ -81,7 +82,7 @@ function slotBox() {
     const e = cells[mp][pick];
     return e ? `<dt>${esc(label(MAP, mp))}</dt><dd>ปิดระยะ ${pct(e.gap, 0)}, จับได้ ${pct(e.catch, 0)} ของผู้เล่น</dd>` : "";
   }).join("");
-  $("#file").innerHTML = `<h4>${esc(label(BRAIN, pick))}</h4><span class="stamp">ผลจากตัวจำลอง เฉลี่ยบอท 3 แบบ แบบละ 200 คืน</span>
+  $("#file").innerHTML = `<h4>${esc(label(BRAIN, pick))}</h4><span class="stamp">ผลจากตัวจำลอง${setLabel ? ` ชุด${esc(setLabel)}` : ""} เฉลี่ยบอท 3 แบบ แบบละ 200 คืน</span>
     <p>${esc(ABOUT[pick])}</p><dl>${rows}</dl>`;
   document.querySelectorAll("#maps button").forEach((b) => b.classList.toggle("on", b.dataset.m === map));
 }
@@ -155,7 +156,7 @@ function render(cv, t) {
 }
 
 async function loadNight(human, graphP) {
-  const nights = human.filter((r) => r.schema === 2).sort((a, b) => b.duration - a.duration);
+  const nights = human.filter((r) => r.schema === 2 && !r.afk).sort((a, b) => b.duration - a.duration);
   for (const r of nights.slice(0, 4)) {
     try {
       const l = await getJSON(`/v1/runs/${encodeURIComponent(r.id)}/log`);
@@ -211,10 +212,11 @@ async function loadNight(human, graphP) {
   catch (e) { return showError($("#msg"), "โหลดข้อมูลไม่สำเร็จ: " + e.message); }
   $("#stats").innerHTML = [
     ["คืนที่คนเล่นจริง", rep.meta.human_nights],
-    ["รอบการเล่นของคนจริง", new Set(human.map((r) => r.runId)).size],
+    ["ผู้เล่นจริงที่มีรหัส (คน)", rep.meta.human_players],
     ["คืนในตัวจำลอง", rep.meta.sim_rows.toLocaleString("en-US")],
   ].map(([t, v]) => `<div><span>${t}</span><b>${v}</b></div>`).join("");
 
+  setLabel = (SETS[setName(rep.meta.sim_selected || "@")] || [""])[0];
   // per map, per brain: mean over bots (wanderer excluded: random and oracle catch it equally)
   for (const [mp, bots] of Object.entries(Object.values(rep.sim)[0] || {})) {
     const acc = {};
@@ -235,7 +237,7 @@ async function loadNight(human, graphP) {
   }
 
   $("#latest").innerHTML = human.slice(0, 6).map((r) => `<tr><td class="cell">${esc(label(BRAIN, r.condition))}<small>คืนที่ ${r.night}, ${num(r.duration, 0)} วิ</small></td>
-    <td>${result(r.result)}</td>
+    <td>${result(r.result, r.afk)}</td>
     <td class="num">${r.schema === 2 ? `<a href="/static/replay.html?id=${r.id}">ดูย้อนหลัง</a>` : ""}</td></tr>`).join("")
     || '<tr><td class="muted">ยังไม่มีใครเล่น เปิดเกมใน Roblox แล้วเล่นสักคืน ข้อมูลจะขึ้นที่นี่</td></tr>';
   loadNight(human, graphP);

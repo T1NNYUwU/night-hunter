@@ -99,7 +99,7 @@ async function load() {
   if (ml) hu += `<h3 style="margin-top:24px">โอกาสถูกจับ เมื่อคิดว่าแต่ละรอบเล่นเก่งไม่เท่ากัน (mixed logit)</h3>` + (ml.effects ? `<p class="what">odds ratio มากกว่า 1 = สมองนี้จับได้บ่อยกว่า ${esc(label(BRAIN, ml.reference))} ช่วง CI ที่ไม่คร่อม 0 = ต่างกันจริง</p>` +
     tbl(["สมองปีศาจ", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
       `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio, 2), "num")}${td(num(e.log_odds, 2), "num")}${td(num(e.ci95[0], 2) + " ถึง " + num(e.ci95[1], 2), "num")}</tr>`), "", [1, 2, 3]) : `<p class="muted">${esc(ml.note)}</p>`);
-  parts.push(sec("human", "5. คนเล่นจริง", "คืนจากเกมจริงใน Roblox ไม่นับคืนที่ออกกลางคืน ตัวเลขในวงเล็บเล็กคือช่วงความเชื่อมั่น 95%", hu));
+  parts.push(sec("human", "5. คนเล่นจริง", `จาก <b>${r.meta.human_nights}</b> คืนใน Roblox ในนี้มีรหัสผู้เล่น ${r.meta.human_nights_tracked} คืน มาจาก <b>${r.meta.human_players}</b> คน ไม่นับคืนที่ออกกลางคืน และคืนที่ไม่มีคนเล่น (AFK) ${r.meta.human_nights_afk} คืน ตัวเลขเล็กคือช่วงความเชื่อมั่น 95%`, hu));
 
   // 6. sim vs real
   const s2r = r.sim_to_real;
@@ -122,7 +122,7 @@ async function load() {
 
   // 9. method notes
   parts.push(sec("notes", "9. วิธีคำนวณ", "", "<ul>" + r.meta.notes.map((n) => `<li><small>${esc(n)}</small></li>`).join("") + "</ul>" +
-    `<p><small>ตัวจำลอง ${r.meta.sim_rows} คืน, คนจริง ${r.meta.human_nights} คืน, ตัด seed ซ้ำ ${r.meta.sim_duplicate_seeds_dropped} คืน, ชุดผล <code>${esc(chosen)}</code>, สร้างเมื่อ ${esc(new Date(r.meta.generated_at).toLocaleString("th-TH"))}</small></p>`));
+    `<p><small>ตัวจำลอง ${r.meta.sim_rows} คืน, คนจริง ${r.meta.human_nights} คืน (ตัด AFK ${r.meta.human_nights_afk} คืน), ตัด seed ซ้ำ ${r.meta.sim_duplicate_seeds_dropped} คืน, ชุดผล <code>${esc(chosen)}</code>, สร้างเมื่อ ${esc(new Date(r.meta.generated_at).toLocaleString("th-TH"))}</small></p>`));
 
   $("#out").innerHTML = parts.join("");
   $("#toc").innerHTML = [...document.querySelectorAll("#out .rsec")].map((x) => `<a href="#${x.id}">${esc(x.querySelector("h2").textContent)}</a>`).join("");
