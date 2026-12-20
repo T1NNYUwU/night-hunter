@@ -8,6 +8,7 @@ local shim = require("../sim/shim")
 local HouseGraph = shim.load("HouseGraph")
 
 local now = 0
+shim.clock = function() return now end -- Pomcp's planning budget reads the same clock, so a night replays exactly
 local heartbeat = {}
 
 local methods = {}
@@ -169,4 +170,60 @@ for _, brain in { "belief", "pomcp" } do
 	step(0.6)
 	assert(trace.belief.entropy > 3, brain .. " woke up sure of where the player is: entropy " .. trace.belief.entropy)
 end
+
+-- 6. no cheating, in the real service: the same sounds with the player standing still in another room give the
+-- same hunter, tick for tick. A fresh service per house, so both start from the same random numbers.
+local function night(brain, playerNode, speed)
+	table.clear(heartbeat)
+	now = 0
+	local service = HunterService.start(house, {
+		onTick = function(_, getTrace)
+			trace = getTrace()
+		end,
+	})
+	player.Character = {
+		FindFirstChildOfClass = function() return { Health = 100 } end,
+		FindFirstChild = function()
+			return { Position = graph.nodes[playerNode].pos, AssemblyLinearVelocity = roblox.Vector3.new(speed, 0, 0) }
+		end,
+	}
+	service.setHearing(1)
+	service.setBrain(brain)
+	service.newNight()
+	service.setActive(true)
+	local ticks = {}
+	for second = 1, 40 do
+		if second % 4 == 0 then
+			service.emitSound(far, nil, "crate") -- the same sounds in both houses
+		end
+		step(1)
+		if service.hunterRoom() == graph.nodes[playerNode].room then
+			break -- from here on it may bump into the player, which the game is allowed to use
+		end
+		table.insert(ticks, { target = trace.decision.target, noises = table.concat(trace.obs.noises, ","),
+			top = if trace.belief then `{trace.belief.top[1][1]}:{trace.belief.top[1][2]}` else "" })
+	end
+	return ticks
+end
+local function same(a, b)
+	for i = 1, math.min(#a, #b) do
+		if a[i].target ~= b[i].target or a[i].noises ~= b[i].noises or a[i].top ~= b[i].top then
+			return false
+		end
+	end
+	return math.min(#a, #b) >= 10
+end
+local quietA, quietB
+for room = 1, graph.roomCount do
+	if graph.dist[lair][room] >= 3 and room ~= far then
+		quietA, quietB = quietA or room, room
+	end
+end
+assert(quietA ~= quietB, "need two far rooms for the player")
+for _, brain in { "rule", "belief", "pomcp" } do
+	assert(same(night(brain, quietA, 0), night(brain, quietB, 0)), brain .. ": a player standing still elsewhere changed the hunter")
+end
+-- control: a walking player makes sounds, so where they walk must matter
+assert(not same(night("belief", quietA, 8), night("belief", quietB, 8)), "the check cannot tell two different houses apart")
+
 print("ok: hunter service")

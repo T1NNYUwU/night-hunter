@@ -32,6 +32,8 @@ function Random:NextInteger(min: number, max: number): number
 	return min + math.floor(self:_next() * (max - min + 1))
 end
 
+-- shim.clock: a test may set its own clock (os.clock for the shared modules), so time budgets replay exactly.
+local shim = { Random = Random, clock = nil }
 local handles = {} -- name -> { name = ... }
 local cache = {} -- name -> module value
 local load
@@ -48,6 +50,7 @@ local function env(): { [string]: any }
 		Vector3 = roblox.Vector3,
 		Random = Random,
 		task = { wait = function() end },
+		os = setmetatable({ clock = function() return if shim.clock then shim.clock() else os.clock() end }, { __index = os }),
 		require = function(h)
 			return load(h.__module)
 		end,
@@ -63,4 +66,5 @@ function load(name: string)
 	return cache[name]
 end
 
-return { load = load, Random = Random }
+shim.load = load
+return shim
