@@ -92,6 +92,39 @@ def truth_mass(log: dict) -> float | None:
     return sum(masses) / len(masses) if masses else None
 
 
+def roster_entries(payload: dict | None) -> list[dict]:
+    """{pid, prior} of each logged player (random pseudonyms, logs from 2026-12-06 on), in slot order."""
+    run = (payload or {}).get("run")
+    roster = run.get("roster") if isinstance(run, dict) else None
+    if not isinstance(roster, dict):
+        return []
+    return [e for _, e in sorted(roster.items()) if isinstance(e, dict) and isinstance(e.get("pid"), str)]
+
+
+AFK_STILL_S = 90.0
+NOT_PLAYING = {"noise", "down", "catch", "catch_try", "search"}  # events that happen without the player acting
+
+
+def is_afk(log: dict) -> bool:
+    """Nobody played this night: every player stood still for AFK_STILL_S in a row (time hidden or down
+    does not count) and nobody picked up, hid, revived or used anything all night."""
+    if any(e.get("kind") not in NOT_PLAYING for e in log.get("events") or []):
+        return False
+    by_slot: dict[str, list[dict]] = {}
+    for p in log.get("players") or []:
+        by_slot.setdefault(p.get("slot"), []).append(p)
+    for rows in by_slot.values():
+        rows.sort(key=lambda r: r["t"])
+        still = longest = 0.0
+        for a, b in zip(rows, rows[1:]):
+            moved = abs(a["x"] - b["x"]) + abs(a["z"] - b["z"]) > 0.05
+            still = 0.0 if moved or b.get("state") in ("hidden", "down") else still + b["t"] - a["t"]
+            longest = max(longest, still)
+        if longest < AFK_STILL_S:
+            return False
+    return bool(by_slot)
+
+
 def compress(log: dict) -> bytes:
     return gzip.compress(json.dumps(log, separators=(",", ":")).encode(), mtime=0)
 

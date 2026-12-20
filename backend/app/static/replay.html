@@ -88,7 +88,7 @@ async function init() {
   const run = log.run || {};
   $("#title").textContent = `คืนที่ ${run.night}: ${label(BRAIN, run.condition)}`;
   $("#meta").innerHTML = `${esc(label(SOURCE, run.source))}, ${esc(label(MAP, run.mapId))}, ผู้เล่น ${run.players ?? "-"} คน` +
-    "";
+    (Object.values(run.roster || {}).some((e) => e && e.pid) ? `, รหัส ${Object.entries(run.roster).sort().filter(([, e]) => e && e.pid).map(([s, e]) => `${esc(s)} = ${playerLink(e.pid)}`).join(", ")}` : run.source === "sim" ? "" : ", ไม่มีรหัสผู้เล่น");
   $("#runid").textContent = `run ${run.runId}${run.gitCommit && run.gitCommit !== "unknown" ? ", โค้ด " + run.gitCommit : ""}`;
   const hunter = (log.hunter = (log.hunter || []).slice().sort((a, b) => a.t - b.t));
   const players = (log.players || []).slice().sort((a, b) => a.t - b.t);

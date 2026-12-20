@@ -41,6 +41,12 @@ Daily training job (cron, Render cron, GitHub Action…): `uv run python -m app.
 4. Set the ServerStorage attribute `TelemetryUrl` to the deployed URL.
 5. Optional: ServerStorage attribute `HunterMode = "experiment"` for the A/B playtest.
 
+## Which nights count
+
+`HUMAN_NIGHTS` in `app/db.py`: closed playtest, not aborted, not AFK. A night is AFK (`logs.is_afk`) when every
+player stood still for 90 s in a row (hidden or down time excluded) and nobody did anything all night.
+Left-out nights stay in the database and on the runs page.
+
 ## Data and privacy
 
 No Roblox user ids or names are sent. Players are `p1`..`p4` inside one run; a run id is a

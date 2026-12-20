@@ -242,16 +242,14 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         logged player in one night; it is a repeat when that player had begun a logged night before."""
         pids, first, repeat, tracked = set(), 0, 0, 0
         for n in nights:
-            roster = ((n.payload or {}).get("run") or {}).get("roster") or {}
-            if roster:
-                tracked += 1
-            for entry in roster.values():
-                if isinstance(entry, dict) and isinstance(entry.get("pid"), str):
-                    pids.add(entry["pid"])
-                    if (entry.get("prior") or 0) > 0:
-                        repeat += 1
-                    else:
-                        first += 1
+            entries = lg.roster_entries(n.payload)
+            tracked += bool(entries)
+            for entry in entries:
+                pids.add(entry["pid"])
+                if (entry.get("prior") or 0) > 0:
+                    repeat += 1
+                else:
+                    first += 1
         return {"trackedNights": tracked, "uniquePlayers": len(pids), "firstNights": first, "repeatNights": repeat}
 
     def compute_stats(session) -> dict:
@@ -331,7 +329,8 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
                 "result": n.outcome, "duration": n.duration_s, "players": n.players, "schema": n.schema,
                 "meanTruthMass": n.mean_truth_mass, "mapId": n.map_id,
                 "progress": n.progress or out(n).get("progress") or 0, "goal": n.goal or out(n).get("goal") or 0,
-                "downs": n.downs, "gitCommit": n.git_commit, "receivedAt": n.received_at.isoformat() if n.received_at else None,
+                "downs": n.downs, "afk": bool(n.afk), "pids": [e["pid"] for e in lg.roster_entries(n.payload)],
+                "gitCommit": n.git_commit, "receivedAt": n.received_at.isoformat() if n.received_at else None,
             }
             for n in session.scalars(q)
         ]

@@ -17,9 +17,11 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     inspect,
+    select,
     text,
+    update,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 
 class Base(DeclarativeBase):
@@ -63,12 +65,14 @@ class Night(Base):
     map_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     git_commit: Mapped[str | None] = mapped_column(String(64), nullable=True)
     mean_truth_mass: Mapped[float | None] = mapped_column(Float, nullable=True)
+    afk: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # logs.is_afk; None = not a detailed log
 
 
-# Nights that count as human play for stats and training: closed playtest only, no aborted nights.
+# Nights that count as human play for stats and training: closed playtest only, no aborted nights,
+# no nights that nobody played (AFK). The logs of left-out nights stay in the database.
 # "public" nights before the closed playtest (2026-12-04) were the team testing the game and the logs,
 # so they are kept in the database but never used for results or training.
-HUMAN_NIGHTS = (Night.source == "closed", Night.outcome != "aborted")
+HUMAN_NIGHTS = (Night.source == "closed", Night.outcome != "aborted", Night.afk.isnot(True))
 
 
 class NightLog(Base):
@@ -130,6 +134,7 @@ NEW_NIGHT_COLUMNS = {
     "map_id": "VARCHAR(32)",
     "git_commit": "VARCHAR(64)",
     "mean_truth_mass": "FLOAT",
+    "afk": "BOOLEAN",
 }
 
 
@@ -151,6 +156,22 @@ def migrate(engine) -> None:
                     conn.execute(text(f'ALTER TABLE {table} ADD COLUMN "{name}" {ddl}'))
 
 
+def backfill_afk(engine) -> None:
+    """Judge detailed real-player nights stored before the `afk` column existed (once: judged rows are not None)."""
+    from . import logs as lg
+
+    with Session(engine) as session:
+        rows = session.execute(select(Night.id, NightLog.gz).join(NightLog, NightLog.night_id == Night.id)
+                               .where(Night.source != "sim", Night.afk.is_(None))).all()
+        for night_id, gz in rows:
+            try:
+                afk = lg.is_afk(lg.decompress(gz))
+            except (KeyError, TypeError, AttributeError, ValueError):  # an odd old log must not stop the server
+                afk = False
+            session.execute(update(Night).where(Night.id == night_id).values(afk=afk))
+        session.commit()
+
+
 def normalize_url(url: str) -> str:
     """Neon / Render hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the driver."""
     for prefix in ("postgres://", "postgresql://"):
@@ -165,4 +186,5 @@ def make_sessionmaker(database_url: str):
     # pool_pre_ping: Neon closes idle connections when it scales to zero.
     engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
     migrate(engine)
+    backfill_afk(engine)
     return sessionmaker(bind=engine, expire_on_commit=False)

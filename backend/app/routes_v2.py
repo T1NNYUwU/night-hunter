@@ -47,6 +47,7 @@ def _night_row(log: dict) -> Night:
             map_id=str(run["mapId"])[:32] if run.get("mapId") is not None else None,
             git_commit=str(run["gitCommit"])[:64] if run.get("gitCommit") is not None else None,
             mean_truth_mass=lg.truth_mass(log),
+            afk=lg.is_afk(log),
         )
     except Exception as e:  # bad input must be a 422 the game drops, never a 500 it retries forever
         raise lg.LogError(422, f"malformed log ({type(e).__name__}: {str(e)[:120]})")

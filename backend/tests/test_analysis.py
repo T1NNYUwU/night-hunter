@@ -244,6 +244,9 @@ def test_main_experiment_is_the_default(client):
     meta = client.get("/v1/report").json()["meta"]
     assert meta["sim_selected"] == "main@c1"  # the newer heldout rows do not replace it
     assert client.get("/v1/report?experiment=heldout").json()["meta"]["sim_selected"] == "heldout@c2"
+    game = dict(_sim("rule", 1, 1, 5.0), experiment="game-n1", gitCommit="c0")
+    assert client.post("/v1/sim", json={"rows": [game]}, headers={"X-Api-Key": "a"}).status_code == 200
+    assert client.get("/v1/report").json()["meta"]["sim_selected"] == "game-n1@c0"  # the game's own rules come first
 
 
 def test_report_is_gzipped(client):

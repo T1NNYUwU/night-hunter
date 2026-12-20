@@ -10,7 +10,9 @@
   <div class="seg" id="who" role="group" aria-label="แหล่งข้อมูล"><button data-s="human" class="on">ผู้เล่นจริง</button><button data-s="sim">ตัวจำลอง</button></div>
   <label>สมองปีศาจ <select id="f-condition"><option value="">ทั้งหมด</option></select></label>
   <label>คืนที่ <select id="f-night"><option value="">ทั้งหมด</option></select></label>
-  <label>ผล <select id="f-result"><option value="">ทั้งหมด</option><option value="survived">รอด</option><option value="caught">ปีศาจชนะ</option><option value="left">ออกกลางคืน</option></select></label>
+  <label>ผล <select id="f-result"><option value="">ทั้งหมด</option><option value="survived">รอด</option><option value="caught">ปีศาจชนะ</option><option value="left">ออกกลางคืน</option><option value="afk">ไม่ได้เล่น (AFK)</option></select></label>
+  <label>ผู้เล่น <select id="f-player"><option value="">ทั้งหมด</option></select></label>
+  <label>รุ่นโค้ด <select id="f-code"><option value="">ทั้งหมด</option></select></label>
   <label>แผนที่ <select id="f-map"><option value="">ทั้งหมด</option></select></label>
 </div>
 <div class="row">
@@ -22,10 +24,11 @@
 <p id="summary" class="summary" aria-live="polite"></p>
 <div id="msg"></div>
 <div class="wrap"><table class="sortable"><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
-<p><small>กดหัวคอลัมน์เพื่อเรียง กดซ้ำเพื่อสลับมากไปน้อย ชี้ที่เลข # เพื่อดูรหัสคืน ความแม่น = ปีศาจให้น้ำหนักกับที่ที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้) ภารกิจ = ของที่เก็บได้ / ที่ต้องเก็บ</small></p>
+<p><small>กดหัวคอลัมน์เพื่อเรียง กดซ้ำเพื่อสลับมากไปน้อย ชี้ที่เลข # เพื่อดูรหัสคืน ความแม่น = ปีศาจให้น้ำหนักกับที่ที่ผู้เล่นอยู่จริงกี่เปอร์เซ็นต์ เฉลี่ยทั้งคืน (คืนแบบเก่าไม่มีค่านี้) ภารกิจ = ของที่เก็บได้ / ที่ต้องเก็บ รหัสผู้เล่นเป็นรหัสสุ่ม ไม่ใช่ชื่อใน Roblox มีตั้งแต่ log วันที่ 6 ธ.ค. 2569 กดที่รหัสเพื่อดูเฉพาะคืนของคนนั้น</small></p>
 <script src="/static/app.js"></script>
 <script>
 nav("รอบที่เล่น");
+const OUT = (r) => (r.afk ? "afk" : OUTCOME(r.result));
 const OUTCOME = (r) => (r === "aborted" ? "left" : ["Win", "Survived", "Complete"].includes(r) ? "survived" : "caught");
 // simulator run ids read sim-<commit>-<map>-<brain>-<bot>-<seed>: the bot is the second-to-last part
 const simBot = (r) => (r.source === "sim" ? String(r.runId).split("-").slice(-2, -1)[0] : null);
@@ -38,14 +41,14 @@ const COLS = [
   ["condition", "สมองปีศาจ", (r) => r.condition, (r) => `<span class="dot" style="background:${BRAIN_COLOR[r.condition] || "var(--text-3)"}"></span>${esc(label(BRAIN, r.condition))}`, false],
   ["mapId", "แผนที่", (r) => r.mapId, (r) => esc(label(MAP, r.mapId)), false],
   ["night", "คืน", (r) => r.night, (r) => r.night, true],
-  ["result", "ผล", (r) => OUTCOME(r.result), (r) => result(r.result), false],
+  ["result", "ผล", (r) => OUT(r), (r) => result(r.result, r.afk), false],
   ["progress", "ภารกิจ", (r) => (r.goal ? r.progress / r.goal : null), (r) => (r.goal ? `${r.progress} / ${r.goal}` : "-"), true],
   ["downs", "ล้ม", (r) => r.downs, (r) => r.downs ?? "-", true],
   ["duration", "เวลา", (r) => r.duration, (r) => `${num(r.duration, 0)} วิ`, true],
-  ["players", "ผู้เล่น", (r) => r.players, (r) => r.players, true],
+  ["players", "ผู้เล่น", (r) => r.players, (r) => (r.source === "sim" ? r.players : r.pids.length ? r.pids.map(playerLink).join(" ") : "<small>ไม่มีรหัส</small>"), false],
   ["meanTruthMass", "ความแม่น", (r) => r.meanTruthMass, (r) => (r.meanTruthMass == null ? "-" : `${pct(r.meanTruthMass, 0)}<span class="meter"><i style="width:${Math.min(100, r.meanTruthMass * 100)}%"></i></span>`), true],
 ];
-const F = { condition: $("#f-condition"), night: $("#f-night"), result: $("#f-result"), map: $("#f-map"), log: $("#f-log"), q: $("#f-q") };
+const F = { condition: $("#f-condition"), night: $("#f-night"), result: $("#f-result"), map: $("#f-map"), player: $("#f-player"), code: $("#f-code"), log: $("#f-log"), q: $("#f-q") };
 const url = new URLSearchParams(location.search);
 let who = url.get("who") === "sim" ? "sim" : "human", all = [], shown = [];
 let sortKey = url.get("sort") || "id", sortDir = url.get("dir") === "asc" ? 1 : -1;
@@ -65,20 +68,20 @@ function options(sel, values, text) {
 function render() {
   const q = F.q.value.trim().toLowerCase();
   shown = all.filter((r) => (!F.condition.value || r.condition === F.condition.value) && (!F.night.value || String(r.night) === F.night.value)
-    && (!F.result.value || OUTCOME(r.result) === F.result.value) && (!F.map.value || r.mapId === F.map.value)
+    && (!F.result.value || OUT(r) === F.result.value) && (!F.player.value || r.pids.includes(F.player.value)) && (!F.code.value || r.gitCommit === F.code.value) && (!F.map.value || r.mapId === F.map.value)
     && (!F.log.checked || r.schema === 2) && (!q || String(r.runId).toLowerCase().includes(q)));
   const col = COLS.find((c) => c[0] === sortKey) || COLS[0], get = col[2];
   shown.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return y == null ? 0 : 1; if (y == null) return -1;
     return (x < y ? -1 : x > y ? 1 : 0) * sortDir || b.id - a.id; });
   // fixed column widths (%), so filtering never makes the table jump
-  const WID = { id: 5, receivedAt: 10, source: 11, condition: 13, mapId: 11, night: 4, result: 10, progress: 6, downs: 4, duration: 6, players: 5, meanTruthMass: 8 };
+  const WID = { id: 5, receivedAt: 10, source: 11, condition: 13, mapId: 11, night: 4, result: 11, progress: 6, downs: 4, duration: 6, players: 7, meanTruthMass: 8 };
   $("#head").innerHTML = COLS.map(([k, t, , , n]) => `<th style="width:${WID[k]}%" class="${n ? "num" : ""}" aria-sort="${k === sortKey ? (sortDir > 0 ? "ascending" : "descending") : "none"}"><button class="sort" data-k="${k}">${t}<span aria-hidden="true">${k === sortKey ? (sortDir > 0 ? "▲" : "▼") : ""}</span></button></th>`).join("") + "<th style=\"width:7%\"></th>";
   $("#rows").innerHTML = shown.map((r) => `<tr>${COLS.map(([, , , cell, n]) => `<td class="${n ? "num" : ""}">${cell(r)}</td>`).join("")}
     <td>${r.schema === 2 ? `<a href="/static/replay.html?id=${r.id}">ดูย้อนหลัง</a>` : "<small>ไม่มี log ละเอียด</small>"}</td></tr>`).join("");
-  const n = shown.length, done = shown.filter((r) => r.result !== "aborted"), mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const n = shown.length, done = shown.filter((r) => r.result !== "aborted" && !r.afk), who_ = new Set(shown.flatMap((r) => r.pids)), mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   const tm = shown.map((r) => r.meanTruthMass).filter((v) => v != null);
-  $("#summary").innerHTML = n ? `<b>${n}</b> คืน จาก ${all.length}, รอด <b>${pct(done.length ? done.filter((r) => OUTCOME(r.result) === "survived").length / done.length : null, 0)}</b> (ไม่นับคืนที่ออกกลางคืน),
-    ล้มเฉลี่ย <b>${num(mean(shown.map((r) => r.downs || 0)), 1)}</b> ครั้ง, อยู่ได้เฉลี่ย <b>${num(mean(shown.map((r) => r.duration || 0)), 0)}</b> วิ${tm.length ? `, ความแม่นเฉลี่ย <b>${pct(mean(tm), 0)}</b>` : ""}` : "";
+  $("#summary").innerHTML = n ? `<b>${n}</b> คืน จาก ${all.length}, รอด <b>${pct(done.length ? done.filter((r) => OUTCOME(r.result) === "survived").length / done.length : null, 0)}</b> (ไม่นับคืนที่ออกกลางคืนหรือ AFK),
+    ล้มเฉลี่ย <b>${num(mean(shown.map((r) => r.downs || 0)), 1)}</b> ครั้ง, อยู่ได้เฉลี่ย <b>${num(mean(shown.map((r) => r.duration || 0)), 0)}</b> วิ${tm.length ? `, ความแม่นเฉลี่ย <b>${pct(mean(tm), 0)}</b>` : ""}${who_.size ? `, ผู้เล่น <b>${who_.size}</b> คน (เฉพาะคืนที่มีรหัส)` : ""}` : "";
   $("#msg").innerHTML = n ? "" : '<div class="notice">ไม่มีคืนที่ตรงกับตัวกรองนี้ กด “ล้างตัวกรอง”</div>';
   state();
 }
@@ -88,6 +91,8 @@ async function load() {
   const uniq = (f) => [...new Set(all.map(f).filter((v) => v != null))].sort((a, b) => (a < b ? -1 : 1));
   options(F.condition, uniq((r) => r.condition), (v) => label(BRAIN, v));
   options(F.night, uniq((r) => r.night), (v) => "คืนที่ " + v);
+  options(F.player, [...new Set(all.flatMap((r) => r.pids))].sort(), (v) => `${v.replace(/-/g, "").slice(0, 6)} (${all.filter((r) => r.pids.includes(v)).length} คืน)`);
+  options(F.code, uniq((r) => r.gitCommit), (v) => String(v).slice(0, 7));
   options(F.map, uniq((r) => r.mapId), (v) => label(MAP, v));
   render();
 }
@@ -107,7 +112,7 @@ $("#head").addEventListener("click", (e) => {
 });
 $("#reset").addEventListener("click", () => { for (const k in F) F[k].type === "checkbox" ? (F[k].checked = false) : (F[k].value = ""); sortKey = "id"; sortDir = -1; render(); });
 $("#csv").addEventListener("click", (e) => {
-  const keys = ["id", "runId", "receivedAt", "source", "condition", "mapId", "night", "result", "progress", "goal", "downs", "duration", "players", "meanTruthMass", "gitCommit"];
+  const keys = ["id", "runId", "receivedAt", "source", "condition", "mapId", "night", "result", "progress", "goal", "downs", "duration", "players", "afk", "pids", "meanTruthMass", "gitCommit"];
   const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const text = [keys.join(","), ...shown.map((r) => keys.map((k) => cell(r[k])).join(","))].join("\n");
   e.currentTarget.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));

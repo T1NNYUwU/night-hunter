@@ -222,8 +222,8 @@ def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) ->
         k = (r["experiment"], r["commit"])
         keys[k] = max(keys.get(k, 0), r["id"])
     available = [f"{e}@{c[:7]}" for (e, c), _ in sorted(keys.items(), key=lambda kv: kv[1])]
-    if experiment is None and commit is None and any(e == MAIN_EXPERIMENT for e, _ in keys):
-        experiment = MAIN_EXPERIMENT  # side experiments (heldout, ...) never replace the headline results
+    if experiment is None and commit is None:
+        experiment = next((d for d in DEFAULT_EXPERIMENTS if any(e == d for e, _ in keys)), None)
     cands = [k for k in keys if (experiment is None or k[0] == experiment) and (commit is None or k[1].startswith(commit))]
     if not cands:
         return [], available
@@ -231,7 +231,7 @@ def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) ->
     return [r for r in rows if (r["experiment"], r["commit"]) == pick], available
 
 
-MAIN_EXPERIMENT = "main"
+DEFAULT_EXPERIMENTS = ("game-n1", "main")  # shown first: the world with the game's own rules, else the simple one
 TM_BIN_S = 15
 TM_MAX_LOGS = 400  # ponytail: decompresses up to this many logs per report; cache per commit if it gets slow
 
@@ -242,13 +242,15 @@ def _truth_mass_over_time(session, sim_commit: str | None) -> dict:
     from sqlalchemy import select
 
     from . import logs as lg
-    from .db import Night, NightLog
+    from sqlalchemy import and_
+
+    from .db import HUMAN_NIGHTS, Night, NightLog
 
     acc = {"sim": defaultdict(lambda: defaultdict(lambda: defaultdict(list))), "human": defaultdict(lambda: defaultdict(list))}
     q = (select(Night.source, Night.map_id, Night.condition, Night.git_commit, NightLog.gz)
          .join(NightLog, NightLog.night_id == Night.id).where(Night.schema == 2, Night.outcome != "aborted")
-         # only the logs used below: human nights and the selected sim commit (skip other commits in SQL)
-         .where((Night.source != "sim") | (Night.git_commit == sim_commit))
+         # only the logs used below: counted human nights and the selected sim commit
+         .where(and_(*HUMAN_NIGHTS) | ((Night.source == "sim") & (Night.git_commit == sim_commit)))
          .order_by(Night.id.desc()).limit(TM_MAX_LOGS))
     for source, map_id, cond, commit, gz in session.execute(q).all():
         if source == "sim" and (sim_commit is None or commit != sim_commit):
@@ -283,9 +285,10 @@ NOTES = [
 
 
 def build_report(session, experiment: str | None = None, commit: str | None = None) -> dict:
-    from sqlalchemy import select
+    from sqlalchemy import func, select
 
     from .db import HUMAN_NIGHTS, Night, NightLog
+    from .logs import roster_entries
 
     sim, available = _select_sim(_sim_rows(session), experiment, commit)
     bad = sum(1 for r in sim if r["bad"])
@@ -304,7 +307,12 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
 
     human = []
     q = select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*HUMAN_NIGHTS)
+    pids: set = set()
+    tracked = 0
     for n, gz in session.execute(q).all():
+        entries = roster_entries(n.payload)
+        tracked += bool(entries)
+        pids.update(e["pid"] for e in entries)
         human.append(_human_row(n, _first_down(gz), gz is not None))
     excluded = sum(1 for r in human if r["surv_t"] is None)
 
@@ -380,7 +388,10 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
         "truth_mass": {b: sum(v) / len(v) for b, v in sorted(tm.items())},
         "truth_mass_over_time": over_time,
         "truth_mass_by_map": {m: {b: sum(v) / len(v) for b, v in sorted(bs.items())} for m, bs in sorted(tm_map.items())},
-        "meta": {"sim_rows": len(sim), "human_nights": len(human), "sim_selected": sim_key,
+        "meta": {"sim_rows": len(sim), "human_nights": len(human), "human_players": len(pids), "human_nights_tracked": tracked,
+                 "human_nights_afk": session.scalar(select(func.count(Night.id)).where(
+                     Night.source == "closed", Night.outcome != "aborted", Night.afk.is_(True))),
+                 "sim_selected": sim_key,
                  "sim_available": available, "sim_duplicate_seeds_dropped": dropped,
                  "sim_rows_catch_gt_players": bad,
                  "survival_human_excluded_untimed": excluded, "notes": NOTES,

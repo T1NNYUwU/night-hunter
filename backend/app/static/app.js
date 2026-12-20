@@ -72,11 +72,14 @@ const SETS = {
 };
 const setName = (k) => k.slice(0, k.lastIndexOf("@"));
 const label = (map, v) => (v == null ? "-" : map[v] || v);
-function result(r) {
+function result(r, afk) {
+  if (afk) return '<span class="res left" title="ทุกคนยืนนิ่งติดกันเกิน 90 วินาที และทั้งคืนไม่มีใครทำอะไร จึงไม่นับในสถิติ">ไม่ได้เล่น (AFK)</span>';
   if (r === "aborted") return '<span class="res left">ออกกลางคืน</span>';
   if (["Win", "Survived", "Complete"].includes(r)) return `<span class="res survived">${r === "Complete" ? "รอดครบ 7 คืน" : "รอด"}</span>`;
   return '<span class="res caught">ปีศาจชนะ</span>';
 }
+// a player is a random pseudonym, never a Roblox name or id; logs before 2026-12-06 have none
+const playerLink = (pid) => `<a class="id" href="/static/runs.html?player=${encodeURIComponent(pid)}" title="ดูทุกคืนของผู้เล่นคนนี้">${esc(String(pid).replace(/-/g, "").slice(0, 6))}</a>`;
 const keyRow = (rows) => `<div class="key">${rows.map(([t, c]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join("")}</div>`;
 
 // ---- small SVG chart helpers: recessive grid, mono ticks, hover via <title> ----------
