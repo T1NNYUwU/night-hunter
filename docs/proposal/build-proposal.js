@@ -91,8 +91,8 @@ add(
   blank(),
 
   head("1. ชื่อโครงงาน"),
-  item("การพัฒนา Framework สำหรับ AI ผู้ไล่ล่าที่ไม่รู้ตำแหน่งผู้เล่นในเกมสยองขวัญ โดยใช้การอนุมานตำแหน่งจากเสียงและการวางแผนแบบ POMCP"),
-  item("Development of a Framework for Pursuer AI without Access to Player Positions in a Horror Game Using Sound-Based Position Inference and POMCP Planning"),
+  item("การออกแบบและพัฒนาปัญญาประดิษฐ์ที่รับรู้ผ่านเสียงสำหรับเกมสยองขวัญแบบร่วมมือบน Roblox"),
+  item("Design and Development of Sound-Based AI for a Cooperative Horror Game on Roblox"),
 
   head("2. ชื่อผู้จัดทำโครงงาน"),
   member("2.1 นายณัฏฐชนม์ ชัยมะณี", "66090500405"),
