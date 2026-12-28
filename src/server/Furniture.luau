@@ -27,7 +27,7 @@ local DIRTY_WHITE, BRASS, METAL, WARM_LIGHT = HouseKit.DIRTY_WHITE, HouseKit.BRA
 local WALL_FACE, WALL_YAW = HouseKit.WALL_FACE, HouseKit.WALL_YAW
 
 local Furniture = {}
-Furniture.VERSION = 24 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
+Furniture.VERSION = 25 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
 Furniture.HIDE_TAG = "NightHunterHideSpot"
 
 local V = Vector3.new
@@ -1265,7 +1265,8 @@ local CATALOG = {
 }
 
 -- Pieces that looked small beside the players: how much bigger than the library model they stand.
-local GROW = { bed = 1.5, childBed = 1.3, fourPoster = 1.35, ironBed = 1.12, armchair = 1.25, rockingHorse = 1.4, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2, piano = 1.25, pianoBench = 1.25, fireplace = 0.81, rockingChair = 1.1, sofa = 1.15 }
+-- (a Vector3 pulls it differently along each side: the double beds are made wide enough for two).
+local GROW = { bed = V(2, 1.55, 1.75), suitOfArmor = 0.85, childBed = 1.3, fourPoster = V(1.75, 1.35, 1.45), ironBed = 1.12, armchair = 1.25, rockingHorse = 1.4, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2, piano = 1.25, pianoBench = 0.95, fireplace = 0.81, rockingChair = 1.1, sofa = 1.15 }
 for kind, k in GROW do
 	CATALOG[kind].size *= k
 end
@@ -1378,6 +1379,91 @@ local function placeAsset(model, template, base, scale, stretch)
 	c:Destroy()
 end
 
+-- Odds and ends on the boards of an empty store-room shelf (NH_shelfEmpty: two bays, six boards): a different
+-- mix on every shelf, and again in every game (Furniture.stockShelves).
+local BOARDS = { { 0.42, 1 }, { 1.52, 0.95 }, { 2.6, 0.95 }, { 3.72, 1.05 }, { 4.95, 1.3 }, { 6.45, 1.3 } } -- { top, room above it }
+local BOOKS = { Color3.fromRGB(84, 24, 24), Color3.fromRGB(32, 50, 34), Color3.fromRGB(70, 48, 28), Color3.fromRGB(28, 34, 58), Color3.fromRGB(24, 20, 18) }
+local JARS = { Color3.fromRGB(70, 90, 74), Color3.fromRGB(104, 72, 38), Color3.fromRGB(74, 84, 92) }
+local SHELF_MODELS = { { "NH_bookPile", 1 }, { "NH_vase", 0.55 }, { "NH_goblets", 0.85 }, { "NH_oilLamp", 0.45 }, { "NH_bust", 0.48 }, { "NH_candle", 0.6 } }
+local function stockShelf(model, rng)
+	local old = model:FindFirstChild("Stock")
+	if old then
+		old:Destroy()
+	end
+	local stock = Instance.new("Model")
+	stock.Name = "Stock"
+	local base = model:GetPivot()
+	local function thing(name, size, x, y, color, material)
+		return box(stock, name, size, base * CFrame.new(x + size.X / 2, y + size.Y / 2, rng:NextNumber(-0.2, 0.2)), color, material, false)
+	end
+	for _, board in BOARDS do
+		local y, room = board[1], board[2]
+		for _, left in { -3.5, 0.35 } do
+			local x, right = left + rng:NextNumber(0, 0.6), left + 3.15
+			while x < right - 0.7 do
+				local roll = rng:NextNumber()
+				if roll < 0.2 then -- a gap
+					x += rng:NextNumber(0.4, 1.2)
+				elseif roll < 0.45 then -- a few books standing up
+					for _ = 1, rng:NextInteger(2, 5) do
+						local w = rng:NextNumber(0.12, 0.22)
+						if x + w < right then
+							thing("Book", V(w, room * rng:NextNumber(0.6, 0.85), 0.8), x, y, BOOKS[rng:NextInteger(1, #BOOKS)], Enum.Material.Fabric)
+							x += w + 0.01
+						end
+					end
+				elseif roll < 0.6 then
+					local h = room * rng:NextNumber(0.5, 0.75)
+					local jar = thing("Jar", V(0.5, h, 0.5), x, y, JARS[rng:NextInteger(1, #JARS)], Enum.Material.Glass)
+					jar.Transparency = 0.25
+					local lid = thing("JarLid", V(0.42, 0.1, 0.42), x + 0.04, y + h, BRASS, Enum.Material.Metal)
+					for _, p in { jar, lid } do -- (Roblox cylinders lie along X)
+						local at = CFrame.new(jar.Position.X, p.Position.Y, jar.Position.Z)
+						p.Size = V(p.Size.Y, p.Size.X, p.Size.X)
+						p.Shape = Enum.PartType.Cylinder
+						p.CFrame = at * CFrame.Angles(0, 0, math.pi / 2)
+					end
+					x += 0.55
+				elseif roll < 0.72 then
+					local w = rng:NextNumber(0.6, 1)
+					if x + w < right then
+						thing("Crate", V(w, room * rng:NextNumber(0.5, 0.75), 1), x, y, Color3.fromRGB(96, 74, 50), Enum.Material.WoodPlanks)
+					end
+					x += w
+				else
+					local spec = SHELF_MODELS[rng:NextInteger(1, #SHELF_MODELS)]
+					local template = HouseKit.libraryModel(spec[1])
+					local w = if template then template:GetAttribute("Size").X * spec[2] else 1
+					if template and x + w < right then
+						placeAsset(stock, template, base * CFrame.new(x + w / 2, y, 0) * CFrame.Angles(0, math.rad(rng:NextNumber(-12, 12)), 0), spec[2])
+					end
+					x += w
+				end
+				x += rng:NextNumber(0.05, 0.35)
+			end
+		end
+	end
+	for _, p in stock:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+		end
+	end
+	stock.Parent = model
+end
+
+function Furniture.stockShelves(furniture: Instance)
+	local rng = Random.new()
+	for _, folder in furniture:GetChildren() do
+		for _, m in folder:GetChildren() do
+			if m:GetAttribute("Kind") == "shelf" and m:GetAttribute("Empty") then
+				stockShelf(m, rng)
+			end
+		end
+	end
+end
+
 local allow = nil -- (Furniture.topUp: which pieces of the layout to build)
 
 local function makePiece(folder, kind: string, room: number, base: CFrame, style: string, opts)
@@ -1398,7 +1484,13 @@ local function makePiece(folder, kind: string, room: number, base: CFrame, style
 	if usedAsset then
 		local assetSize = template:GetAttribute("Size")
 		local at, stretch = base, nil
-		scale *= GROW[kind] or 1
+		local grow = GROW[kind] or 1
+		if typeof(grow) == "Vector3" then
+			stretch = assetSize * grow * scale
+			scale = 1
+		else
+			scale *= grow
+		end
 		if opts.size and assetSize then
 			if entry.wallHung then
 				scale = math.min(opts.size.X / assetSize.X, opts.size.Y / assetSize.Y) -- a picture that fits this space
@@ -1448,6 +1540,9 @@ local function makePiece(folder, kind: string, room: number, base: CFrame, style
 			collider.CanQuery = false
 			collider.CanTouch = false
 		end
+	end
+	if kind == "shelf" and opts.empty and usedAsset then
+		stockShelf(model, Random.new())
 	end
 	-- Neglect: a dust sheet thrown over it, knocked onto its back, or hanging crooked.
 	if opts.tipped then

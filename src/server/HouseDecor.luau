@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 47 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 48 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Pillar and altar: where the last night's relics go. Local to the house, at the hall's floor.
 HouseDecor.PILLAR_POS = V(0, 0, 46)
@@ -49,9 +49,12 @@ local PAPER = {
 
 -- Room themes, by room id. Paper rooms: `paper` texture tinted by `tint` (darker = older). `stone` rooms
 -- have masonry (`wallMat`) and pilasters instead.
+-- Every room has its panelling (or tiles) up to the same line, with a rail on top.
+local WAINSCOT = 3
+local RAIL_TOP = WAINSCOT + 0.35
 local SAND = Enum.Material.Sandstone
 HouseDecor.THEMES = {
-	[1] = { name = "Entrance Hall", paper = PAPER.green, tint = Color3.fromRGB(70, 84, 74), wainscot = 6, floor = Color3.fromRGB(148, 138, 122), floorMat = Enum.Material.Marble },
+	[1] = { name = "Entrance Hall", paper = PAPER.green, tint = Color3.fromRGB(70, 84, 74), floor = Color3.fromRGB(148, 138, 122), floorMat = Enum.Material.Marble },
 	[2] = { name = "Library", paper = PAPER.green, tint = Color3.fromRGB(120, 130, 118), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
 	[3] = { name = "Dining Room", paper = PAPER.maroon, tint = Color3.fromRGB(150, 128, 128), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
 	[4] = { name = "Study", paper = PAPER.grey, tint = Color3.fromRGB(120, 108, 96), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
@@ -60,7 +63,7 @@ HouseDecor.THEMES = {
 	[7] = { name = "Conservatory", stone = true, wall = Color3.fromRGB(70, 84, 78), wallMat = Enum.Material.Glass, floor = Color3.fromRGB(96, 96, 92), floorMat = Enum.Material.Marble },
 	[8] = { name = "Servants' Hall", paper = PAPER.grey, tint = Color3.fromRGB(124, 116, 100), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
 	[9] = { name = "Main Corridor", paper = PAPER.maroon, tint = Color3.fromRGB(120, 100, 100), floor = WOOD_DARK, floorMat = Enum.Material.WoodPlanks },
-	[10] = { name = "Landing", paper = PAPER.green, tint = Color3.fromRGB(70, 84, 74), wainscot = 6, floor = Color3.fromRGB(58, 30, 26), floorMat = Enum.Material.WoodPlanks },
+	[10] = { name = "Landing", paper = PAPER.green, tint = Color3.fromRGB(70, 84, 74), floor = Color3.fromRGB(58, 30, 26), floorMat = Enum.Material.WoodPlanks },
 	[11] = { name = "Upper Corridor", paper = PAPER.grey, tint = Color3.fromRGB(110, 106, 110), floor = WOOD_DARK, floorMat = Enum.Material.WoodPlanks },
 	[12] = { name = "Nursery", paper = PAPER.pink, tint = Color3.fromRGB(150, 128, 130), floor = WOOD_LIGHT, floorMat = Enum.Material.WoodPlanks },
 	[13] = { name = "Lady's Bedroom", paper = PAPER.floral, tint = Color3.fromRGB(128, 110, 100), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
@@ -125,9 +128,9 @@ end
 function HouseDecor.railTop(roomId: number): number
 	local theme = HouseDecor.THEMES[roomId]
 	if theme.stone then
-		return if theme.wallMat == Enum.Material.CeramicTiles then 4.9 else 0
+		return if theme.wallMat == Enum.Material.CeramicTiles then RAIL_TOP else 0
 	end
-	return (theme.wainscot or 4) + 0.35
+	return RAIL_TOP
 end
 
 ---------------------------------------------------------------- walls
@@ -153,7 +156,7 @@ local function finishFace(m, origin, seg, room, theme)
 	end
 	local function paperSpan(from, to, yFrom)
 		local top = y0 + CLEAR
-		local wain = theme.wainscot or 4 -- height of the wooden panelling
+		local wain = WAINSCOT
 		local paper = strip("Wallpaper", from, to, math.max(y0 + wain, yFrom), top - 0.9, 0.1, theme.tint, Enum.Material.SmoothPlastic)
 		if paper then
 			local tex = Instance.new("Texture")
@@ -172,15 +175,12 @@ local function finishFace(m, origin, seg, room, theme)
 		strip("Wainscot", from, to, y0, y0 + wain, 0.25, WOOD_DARK, Enum.Material.Wood)
 		strip("ChairRail", from, to, y0 + wain, y0 + wain + 0.35, 0.45, WOOD, Enum.Material.Wood)
 		strip("Skirting", from, to, y0, y0 + 0.7, 0.4, Color3.fromRGB(34, 24, 18), Enum.Material.Wood)
-		-- raised panels between stiles (two tiers on tall panelling)
+		-- raised panels between stiles
 		local bays = math.max(1, math.floor((to - from) / 3.6))
 		local bay = (to - from) / bays
-		local tiers = if wain > 5 then { { 1.1, wain * 0.42 }, { wain * 0.42 + 0.6, wain - 0.6 } } else { { 1.1, 3.5 } }
 		for i = 0, bays - 1 do
 			local a = from + i * bay
-			for _, tier in tiers do
-				strip("Panel", a + 0.45, a + bay - 0.45, y0 + tier[1], y0 + tier[2], 0.1, Color3.fromRGB(48, 32, 24), Enum.Material.Wood, 0.25)
-			end
+			strip("Panel", a + 0.45, a + bay - 0.45, y0 + 1.05, y0 + wain - 0.4, 0.1, Color3.fromRGB(48, 32, 24), Enum.Material.Wood, 0.25)
 		end
 	end
 
@@ -191,8 +191,8 @@ local function finishFace(m, origin, seg, room, theme)
 		end
 		strip("Plinth", from, to, y0, y0 + 0.8, 0.35, theme.wall:Lerp(Color3.new(0, 0, 0), 0.35), theme.wallMat)
 		if theme.wallMat == Enum.Material.CeramicTiles then
-			strip("TileDado", from, to, y0 + 0.8, y0 + 4.4, 0.16, theme.wall:Lerp(Color3.new(0, 0, 0), 0.4), theme.wallMat)
-			strip("TileBand", from, to, y0 + 4.4, y0 + 4.9, 0.24, Color3.fromRGB(24, 26, 26), theme.wallMat)
+			strip("TileDado", from, to, y0 + 0.8, y0 + WAINSCOT, 0.16, theme.wall:Lerp(Color3.new(0, 0, 0), 0.4), theme.wallMat)
+			strip("TileBand", from, to, y0 + WAINSCOT, y0 + RAIL_TOP, 0.24, Color3.fromRGB(24, 26, 26), theme.wallMat)
 			strip("TileBand", from, to, y0 + CLEAR - 1.2, y0 + CLEAR - 0.8, 0.2, Color3.fromRGB(24, 26, 26), theme.wallMat)
 		end
 		-- pilasters every ~10 studs (not at the very ends, where the corners are)
@@ -633,8 +633,8 @@ function HouseDecor.monument(origin: Vector3): Model
 	-- (Asset_LionStatue) sitting on its capital, facing the front door. Built from parts if the library is missing.
 	local memorial = HouseKit.libraryModel("Asset_MemorialColumn")
 	local COLUMN_SCALE = 1 -- (the library's column is drawn at its size: 9.5 studs high) ...
-	local COLUMN_WIDEN = 1.6 -- ... and set broader than drawn, so it stands thick and solid
-	local STATUE_SCALE = 0.85
+	local COLUMN_WIDEN = 2 -- ... and set broader than drawn, so it stands thick and solid
+	local STATUE_SCALE = 0.9
 	if memorial then
 		local column = memorial:Clone()
 		column:ScaleTo(column:GetScale() * COLUMN_SCALE)
@@ -656,24 +656,11 @@ function HouseDecor.monument(origin: Vector3): Model
 		column.Parent = m
 		-- the asset says where its capital ends and how thick its shaft is (measured when it was added to the library)
 		local capTop = (memorial:GetAttribute("CapitalTop") or 16.5) * COLUMN_SCALE
-		disc("StatuePlinth", 1, 4.8, capTop + 0.5, BRONZE_DARK, Enum.Material.Metal, 0, false)
-		disc("StatuePlinthLip", 0.3, 5.3, capTop + 0.85, BRONZE)
 		local statueTemplate = HouseKit.libraryModel("Asset_LionStatue")
 		if statueTemplate then
 			local statue = statueTemplate:Clone()
 			statue:ScaleTo(statue:GetScale() * STATUE_SCALE)
-			for _, d in statue:GetDescendants() do
-				if d:IsA("MeshPart") and statueTemplate:GetAttribute("KeepTexture") then
-					d.Material = Enum.Material.Metal -- (its own sculpted bronze texture carries the detail)
-					d.Reflectance = 0.12
-				elseif d:IsA("MeshPart") then -- old dark bronze, catching only a little light
-					d.TextureID = ""
-					d.Color = Color3.fromRGB(88, 80, 64)
-					d.Material = Enum.Material.Metal -- (old dull bronze)
-					d.Reflectance = 0.1
-				end
-			end
-			statue:PivotTo(CFrame.new(base + V(0, capTop + 1, 0)) * CFrame.Angles(0, math.pi, 0)) -- (looking toward the door)
+			statue:PivotTo(CFrame.new(base + V(0, capTop, 0)) * CFrame.Angles(0, math.pi, 0)) -- (looking toward the door)
 			for _, d in statue:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.CanCollide = false
@@ -785,17 +772,23 @@ function HouseDecor.monument(origin: Vector3): Model
 		s.Parent = m
 	end
 	-- the lion's medallion on the shaft: smaller on the slim carved column
-	local faceY, faceZ = if memorial then 6.2 else 10.4, if memorial then (memorial:GetAttribute("ShaftRadius") or 1.7) * COLUMN_WIDEN + 0.1 else 3.2
+	local faceY, faceZ = if memorial then 6.7 else 10.4, if memorial then memorial:GetAttribute("ShaftRadius") * COLUMN_WIDEN else 3.2
 	local headH = if memorial then 3 else 5.2
 	local lionSize = lion and lion:GetAttribute("Size") or V(1, 1, 0.34)
 	local haloR = if memorial then 1.7 else 3.1
-	placeLion(headH, at(0, faceY - headH / 2, faceZ + headH * lionSize.Z / lionSize.Y / 2 - 0.12) * CFrame.Angles(0, math.pi, 0), "Great lion") -- (its back plate just sunk into the shaft: the head stands out in deep relief)
-	disc("Halo", 0.3, haloR * 2 + 0.2, 0, BRONZE_DARK).CFrame = at(0, faceY, faceZ - 0.15) * CFrame.Angles(0, math.pi / 2, 0)
-	disc("HaloInner", 0.34, haloR * 2 - 0.8, 0, Color3.fromRGB(14, 11, 11), Enum.Material.Slate).CFrame = at(0, faceY, faceZ - 0.12) * CFrame.Angles(0, math.pi / 2, 0)
-	for i = 1, 16 do -- a short crown of spikes that keeps close to the column, so it reads from behind as well
-		local a = (i / 16) * math.pi * 2
-		local len = if i % 2 == 0 then 1.4 else 0.8
-		box(m, "Spike", V(0.3, len, 0.2), at(math.cos(a) * (haloR + len / 2), faceY + math.sin(a) * (haloR + len / 2), faceZ - 0.3) * CFrame.Angles(0, 0, a - math.pi / 2), Color3.fromRGB(44, 40, 36), Enum.Material.Metal, false)
+	if memorial then
+		-- the medallion brings its own iron ring and thorns; a drum behind it seats it on the round shaft
+		placeLion(2.3, at(0, faceY, faceZ) * CFrame.Angles(0, math.pi, 0), "Great lion")
+		disc("Halo", 0.8, 1.7, 0, BRONZE_DARK).CFrame = at(0, faceY, faceZ - 0.38) * CFrame.Angles(0, math.pi / 2, 0)
+	else
+		placeLion(headH, at(0, faceY - headH / 2, faceZ + headH * lionSize.Z / lionSize.Y / 2 - 0.12) * CFrame.Angles(0, math.pi, 0), "Great lion") -- (its back plate just sunk into the shaft: the head stands out in deep relief)
+		disc("Halo", 0.3, haloR * 2 + 0.2, 0, BRONZE_DARK).CFrame = at(0, faceY, faceZ - 0.15) * CFrame.Angles(0, math.pi / 2, 0)
+		disc("HaloInner", 0.34, haloR * 2 - 0.8, 0, Color3.fromRGB(14, 11, 11), Enum.Material.Slate).CFrame = at(0, faceY, faceZ - 0.12) * CFrame.Angles(0, math.pi / 2, 0)
+		for i = 1, 16 do -- a short crown of spikes that keeps close to the column, so it reads from behind as well
+			local a = (i / 16) * math.pi * 2
+			local len = if i % 2 == 0 then 1.4 else 0.8
+			box(m, "Spike", V(0.3, len, 0.2), at(math.cos(a) * (haloR + len / 2), faceY + math.sin(a) * (haloR + len / 2), faceZ - 0.3) * CFrame.Angles(0, 0, a - math.pi / 2), Color3.fromRGB(44, 40, 36), Enum.Material.Metal, false)
+		end
 	end
 	-- two dim lamps of its own, so the monument reads from the door (and on the title screen)
 	for _, l in { { V(0, faceY + 1, faceZ + 5), 16, 1.1 }, { V(0, faceY + 9, 5), 14, 1.3 } } do
@@ -821,7 +814,7 @@ function HouseDecor.monument(origin: Vector3): Model
 			box(m, "Chain", V(0.2, 0.2, 0.75), CFrame.lookAt(base + dir * 3.25 + V(0, y, 0), base + dir * 3.25 + V(0, y + 0.1, 0) + V(-dir.Z, 0, dir.X)), Color3.fromRGB(38, 36, 36), Enum.Material.CorrodedMetal, false)
 		end
 	end
-	for i, x in { -1.9, -1, 0.7, 1.7 } do
+	for i, x in if memorial then {} else { -1.9, -1, 0.7, 1.7 } do
 		local h = 2.5 + i * 0.9
 		box(m, "RustRun", V(0.2, h, 0.05), at(x * headH / 5.2, faceY - headH * 0.62 - h / 2, faceZ - 0.16 - math.abs(x) * 0.2), Color3.fromRGB(74, 46, 28), Enum.Material.SmoothPlastic, false)
 	end
@@ -1034,59 +1027,18 @@ function HouseDecor.decorate(shell: Instance, graph, origin: Vector3, segments, 
 	CollectionService:AddTag(shell, "NightHunterShell")
 end
 
--- A gothic pier in carved dark wood: an octagonal plinth, a round shaft with four colonnettes, gilt rings and a flared
--- capital under the beam it carries. `size` = the shaft's width, `height` = floor to the underside of the beam.
-local PIER_STONE = Color3.fromRGB(62, 38, 26) -- carved dark wood, like the rest of the hall's joinery
-local PIER_STONE_DARK = Color3.fromRGB(36, 23, 16)
-local PIER_GOLD = Color3.fromRGB(88, 68, 38) -- tarnished brass, barely catching the light
-local function woodPost(parent, name: string, foot: Vector3, size: number, height: number)
-	-- A mansion post: a square shaft of dark panelled wood with beaded corners, a tall sunk panel on every face, a
-	-- moulded base block, and a carved capital with scrolled brackets reaching out under the beam.
-	local m = Instance.new("Model")
+-- A carved wooden post under the bowed landing, `height` = floor to the underside of the beam it carries.
+local function woodPost(parent, name: string, foot: Vector3, height: number)
+	local m = HouseKit.libraryModel("Asset_Landingpost"):Clone()
 	m.Name = name
-	local WOOD_POST = Color3.fromRGB(44, 28, 19)
-	local DARK = Color3.fromRGB(26, 17, 12)
-	local MID = Color3.fromRGB(60, 39, 26)
-	local W = Enum.Material.Wood
-	local function at(x, y, z)
-		return CFrame.new(foot + V(x, y, z))
-	end
-	box(m, "Plinth", V(size + 1.1, 1.6, size + 1.1), at(0, 0.8, 0), DARK, W, false)
-	box(m, "PlinthMould", V(size + 0.7, 0.35, size + 0.7), at(0, 1.78, 0), MID, W, false)
-	box(m, "PlinthMould", V(size + 0.4, 0.25, size + 0.4), at(0, 2.08, 0), DARK, W, false)
-	local shaftH = height - 4.4
-	local shaftY = 2.2 + shaftH / 2
-	local shaft = box(m, "Shaft", V(size, shaftH, size), at(0, shaftY, 0), WOOD_POST, W, true)
-	for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do -- beaded corners
-		local bead = box(m, "CornerBead", V(shaftH, 0.34, 0.34), at(c[1] * size / 2, shaftY, c[2] * size / 2) * CFrame.Angles(0, 0, math.pi / 2), MID, W, false)
-		bead.Shape = Enum.PartType.Cylinder
-	end
-	for _, face in { V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1) } do
-		local out = face * (size / 2)
-		local wide = size - 0.8
-		local function slab(partName, w, h, depth, y, color)
-			local sizeV = if face.X ~= 0 then V(depth, h, w) else V(w, h, depth)
-			box(m, partName, sizeV, at(out.X + face.X * depth / 2, y, out.Z + face.Z * depth / 2), color, W, false)
+	m:ScaleTo(height / m:GetAttribute("Size").Y)
+	m:PivotTo(CFrame.new(foot))
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = true
 		end
-		slab("SunkPanel", wide, shaftH - 1.6, 0.04, shaftY, DARK) -- the recess
-		slab("PanelMould", wide - 0.3, shaftH - 2.2, 0.06, shaftY, WOOD_POST)
-		slab("PanelField", wide - 0.7, shaftH - 2.8, 0.09, shaftY, MID) -- the raised field
-		slab("PanelBoss", 0.5, 0.5, 0.14, shaftY, DARK) -- a carved rosette at its middle
 	end
-	-- capital: astragal, a deep frieze block, cornice; brackets under the beam on the two sides along it
-	box(m, "Astragal", V(size + 0.25, 0.3, size + 0.25), at(0, height - 2.05, 0), MID, W, false)
-	box(m, "Frieze", V(size + 0.15, 0.9, size + 0.15), at(0, height - 1.45, 0), DARK, W, false)
-	box(m, "Fillet", V(size + 0.35, 0.12, size + 0.35), at(0, height - 0.94, 0), PIER_GOLD, Enum.Material.Metal, false)
-	box(m, "Cornice", V(size + 0.9, 0.5, size + 0.9), at(0, height - 0.63, 0), WOOD_POST, W, false)
-	box(m, "CorniceTop", V(size + 1.3, 0.3, size + 1.3), at(0, height - 0.15, 0), DARK, W, false)
-	for _, sz in { -1, 1 } do
-		local z = sz * (size / 2 + 0.55)
-		box(m, "Bracket", V(size * 0.55, 1.9, 1.1), at(0, height - 2.6, z) * CFrame.Angles(math.rad(sz * 16), 0, 0), WOOD_POST, W, false)
-		box(m, "BracketScroll", V(size * 0.62, 0.5, 0.5), at(0, height - 3.5, z - sz * 0.15), MID, W, false)
-	end
-	m.WorldPivot = CFrame.new(foot)
 	m.Parent = parent
-	return m, shaft
 end
 
 -- The pieces of the house a designer moves about: windows, ceiling lights and chandeliers, and the posts in the hall.
@@ -1133,7 +1085,7 @@ function HouseDecor.fixtures(graph, origin: Vector3, segments, wallSpans)
 			HouseDecor.monument(origin).Parent = holder
 			for _, sx in { -1, 1 } do
 				-- the pair that carries the bowed landing
-				woodPost(holder, "Landing post", origin + V(sx * 4.5, 0, 24), 1.6, LEVEL - 1.2)
+				woodPost(holder, "Landing post", origin + V(sx * 4.5, 0, 24), LEVEL - 1.2)
 			end
 		end
 		out[room.id] = holder

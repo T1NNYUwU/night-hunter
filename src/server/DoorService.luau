@@ -1,7 +1,7 @@
 --!nonstrict
 -- The doors of the mansion. Every doorway (HouseBuilder) has a Model "Leaf" tagged NightHunterDoor,
--- pivoting on its hinge. Shut, it blocks you; E swings it into the room and it comes to rest nearly flat
--- against the wall, so an open door is never in the way.
+-- pivoting on its hinge. Shut, it blocks you; E swings it away from whoever opens it, to either side, and it
+-- comes to rest square to the wall against its jamb.
 --
 -- The hunter pushes through any shut door in its path (the creak is your warning). Doors are scenery for
 -- the AI: the graph, the belief model and the simulator are unchanged. All doors are shut again each night.
@@ -13,7 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
 
-local OPEN_ANGLE = math.rad(158)
+local OPEN_ANGLE = math.rad(90)
 local SWING_TIME = 0.32
 local CREAK_VOLUME = 0.9
 local HUNTER_REACH = 11
@@ -55,11 +55,12 @@ local function swing(door, target: number)
 	end)
 end
 
--- Swings to the side it is hung on (local +Z), clear of its frame.
-local function open(door)
+-- Swings away from `from`, the position of whoever pushes it.
+local function open(door, from: Vector3)
 	door.isOpen = true
 	door.prompt.ActionText = "Close"
-	swing(door, door.side * OPEN_ANGLE) -- (the leaf reaches out along -side: a yaw of +a takes its tip toward local Z = side)
+	local away = if door.hinge:PointToObjectSpace(from).Z > 0 then -1 else 1
+	swing(door, away * door.side * OPEN_ANGLE) -- (the leaf reaches out along -side: a yaw of +a takes its tip toward local Z = side)
 end
 
 local function close(door)
@@ -104,7 +105,7 @@ function DoorService.start(house)
 				if door.isOpen then
 					close(door)
 				elseif player.Character then
-					open(door)
+					open(door, player.Character:GetPivot().Position)
 				end
 			end)
 			table.insert(doors, door)
@@ -140,7 +141,7 @@ function DoorService.start(house)
 				end
 				local pick = near[1] and near[rng:NextInteger(1, #near)]
 				if pick then
-					open(pick)
+					open(pick, pick.at + pick.hinge.LookVector * (if rng:NextNumber() < 0.5 then 1 else -1))
 					task.delay(6, function()
 						if pick.isOpen then
 							close(pick)
@@ -160,7 +161,7 @@ function DoorService.start(house)
 				for _, door in doors do
 					local delta = door.at - pos
 					if not door.isOpen and math.abs(delta.Y) < 8 and delta.Magnitude < HUNTER_REACH then
-						open(door)
+						open(door, pos)
 					end
 				end
 			end

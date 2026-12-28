@@ -115,7 +115,7 @@ rooms[4] = function(f) -- Study. Doors N (corridor, x 0), S (library, x +15), E 
 end
 
 rooms[5] = function(f) -- Ballroom. Archway S (corridor), doors W, E (z 0) · wardrobe N (-14). The floor stays empty but for the piano.
-	f.piece("piano", 6, -7, 160)
+	f.piece("piano", 6.3, -7.8, 160)
 	f.wall("clock", "N", -6)
 	for _, z in { -12, -7, 8 } do
 		f.wall("chair", "W", z, { sheet = z == 8 })
@@ -129,7 +129,7 @@ rooms[5] = function(f) -- Ballroom. Archway S (corridor), doors W, E (z 0) · wa
 	end
 		f.art("S", -14, 3, 5, nil, { kind = "mirror" })
 	f.art("S", 14, 3, 5, nil, { kind = "mirror" })
-	f.piece("pianoBench", 6, -1.1, 180)
+	f.piece("pianoBench", 3.9, -1.3, 160)
 end
 
 rooms[6] = function(f) -- Kitchen. Doors N (corridor), S (dining), both x 0 · table (-4, 1) · pantry W (+5)
@@ -322,7 +322,7 @@ end
 
 rooms[16] = function(f) -- Master Bedroom (50 x 38), the largest room upstairs. Door S (corridor, x 0) · wardrobe W (+7)
 	f.wall("fourPoster", "N", 0, { color = BLUE })
-	for _, x in { -5.5, 5.5 } do
+	for _, x in { -6.3, 6.3 } do
 		f.wall("smallTable", "N", x)
 		f.piece("candle", x, -16.9, 0, { y = 2.42 })
 	end
@@ -346,7 +346,7 @@ rooms[16] = function(f) -- Master Bedroom (50 x 38), the largest room upstairs. 
 	for _, x in { -15, 15 } do
 		f.art("N", x, 4, 5)
 	end
-	f.piece("sofa", 0, -5.8, 180) -- at the foot of the bed
+	f.piece("sofa", 0, -5.1, 180) -- at the foot of the bed
 	f.piece("mantelClock", -22.8, -8, -90, { y = DRAWER_TOP })
 end
 

@@ -120,51 +120,47 @@ local function doorway(parent, wallCF: CFrame, seed: number, width: number, heig
 		trim("Plinth", V(1.2, 0.9, 2.1), V(sx * (width / 2 + 0.5), 0.45, 0), Color3.fromRGB(34, 24, 18))
 	end
 	trim("HeadJamb", V(width, 0.5, 1.5), V(0, height - 0.25, 0))
-	-- the stop the shut leaf rests against: from behind, the frame steps in to the door
-	for _, sx in { -1, 1 } do
-		trim("Stop", V(0.35, height - 0.5, 0.9), V(sx * (width / 2 - 0.67), (height - 0.5) / 2, -0.32))
-	end
-	trim("Stop", V(width - 1, 0.35, 0.9), V(0, height - 0.67, -0.32))
 	trim("Header", V(width + 2, 1, 1.9), V(0, height + 0.5, 0))
 	trim("Pediment", V(width + 3, 0.4, 2.3), V(0, height + 1.2, 0))
 
-	-- The door itself: a Model "Leaf" pivoting on its hinge, shut. DoorService swings it (tag NightHunterDoor).
-	-- It is hung on the frame's +Z face and opens that way only, so an open leaf stands clear of the frame.
+	-- The door itself: a Model "Leaf", shut in the middle of its frame and pivoting on the jamb. It swings either
+	-- way (DoorService, tag NightHunterDoor), always within the width of its own doorway.
 	local rng = Random.new(seed)
-	local side = if rng:NextNumber() < 0.5 then -1 else 1 -- which jamb
-	side = jamb or side
-	local leafW, leafH = width - 0.96, height - 0.5 -- the clear opening, and a hair into the frame all round: no slit of light
-	local hinge = wallCF * CFrame.new(side * (width / 2 - 0.48), 0, 1.07)
+	local side = jamb or if rng:NextNumber() < 0.5 then -1 else 1 -- which jamb
+	local leafW, leafH = width - 0.96, height - 0.52 -- a hair into the frame all round: no slit of light
+	local THICK_LEAF = 0.4
+	local FACE = THICK_LEAF / 2
+	local hinge = wallCF * CFrame.new(side * (width / 2 - 0.48), 0, 0)
 	local leaf = Instance.new("Model")
 	leaf.Name = "Leaf"
 	local function onLeaf(name, size, offset, color, material)
 		local p = part(leaf, name, size, Vector3.zero, color, material)
-		p.CFrame = hinge * CFrame.new(-side * leafW / 2, 0, -0.46) * CFrame.new(offset)
+		p.CFrame = hinge * CFrame.new(-side * leafW / 2, 0, 0) * CFrame.new(offset)
 		p.CanCollide = false
 		return p
 	end
-	local slab = onLeaf("Slab", V(leafW, leafH, 0.9), V(0, leafH / 2 + 0.02, 0), HouseKit.WOOD, Enum.Material.Wood)
+	local slab = onLeaf("Slab", V(leafW, leafH, THICK_LEAF), V(0, leafH / 2 + 0.05, 0), HouseKit.WOOD, Enum.Material.Wood)
 	slab.CanCollide = true
 	local stile = 0.62
 	local rows = { { leafH * 0.25, leafH * 0.3 }, { leafH * 0.68, leafH * 0.42 } } -- { centre, height } of the two panels
 	for _, sz in { -1, 1 } do
 		for _, row in rows do
-			local inset = onLeaf("Panel", V(leafW - stile * 2, row[2], 0.03), V(0, row[1], sz * 0.45), HouseKit.WOOD_DARK, Enum.Material.Wood)
+			local inset = onLeaf("Panel", V(leafW - stile * 2, row[2], 0.03), V(0, row[1], sz * FACE), HouseKit.WOOD_DARK, Enum.Material.Wood)
 			inset.CanCollide = false
-			onLeaf("PanelRaise", V(leafW - stile * 2 - 0.7, row[2] - 0.7, 0.08), V(0, row[1], sz * 0.49), HouseKit.WOOD, Enum.Material.Wood)
+			onLeaf("PanelRaise", V(leafW - stile * 2 - 0.7, row[2] - 0.7, 0.08), V(0, row[1], sz * (FACE + 0.02)), HouseKit.WOOD, Enum.Material.Wood)
 		end
-		local kx, ky = -side * (leafW / 2 - 0.42), 4.6 -- (the knob on the free edge, away from the hinge)
-		onLeaf("KnobPlate", V(0.34, 1.1, 0.04), V(kx, ky, sz * 0.47), HouseKit.BRASS, Enum.Material.Metal)
-		local knob = onLeaf("Knob", V(0.34, 0.34, 0.34), V(kx, ky + 0.18, sz * 0.65), HouseKit.BRASS, Enum.Material.Metal)
+		local kx, ky = -side * (leafW / 2 - 0.42), 3.7 -- (the knob on the free edge, away from the hinge)
+		onLeaf("KnobPlate", V(0.34, 1.1, 0.04), V(kx, ky, sz * (FACE + 0.02)), HouseKit.BRASS, Enum.Material.Metal)
+		local knob = onLeaf("Knob", V(0.34, 0.34, 0.34), V(kx, ky + 0.18, sz * (FACE + 0.2)), HouseKit.BRASS, Enum.Material.Metal)
 		knob.Shape = Enum.PartType.Ball
-		onLeaf("KnobNeck", V(0.14, 0.14, 0.2), V(kx, ky + 0.18, sz * 0.55), HouseKit.BRASS, Enum.Material.Metal)
+		onLeaf("KnobNeck", V(0.14, 0.14, 0.2), V(kx, ky + 0.18, sz * (FACE + 0.1)), HouseKit.BRASS, Enum.Material.Metal)
 	end
 	for _, y in { leafH * 0.14, leafH * 0.5, leafH * 0.86 } do
-		onLeaf("Hinge", V(0.14, 0.6, 0.94), V(side * (leafW / 2 - 0.02), y, 0), HouseKit.BRASS, Enum.Material.Metal)
+		onLeaf("Hinge", V(0.12, 0.45, THICK_LEAF + 0.05), V(side * (leafW / 2 - 0.05), y, 0), HouseKit.BRASS, Enum.Material.Metal)
 	end
 	if rng:NextNumber() < 0.3 then -- something has been at this one
 		for k = -1, 1 do
-			local mark = onLeaf("Scratch", V(0.07, 2.4 - math.abs(k) * 0.5, 0.02), V(k * 0.28, 6.4, 0.465), Color3.fromRGB(12, 9, 8), Enum.Material.SmoothPlastic)
+			local mark = onLeaf("Scratch", V(0.07, 2.4 - math.abs(k) * 0.5, 0.02), V(k * 0.28, 5.4, FACE + 0.015), Color3.fromRGB(12, 9, 8), Enum.Material.SmoothPlastic)
 			mark.CFrame *= CFrame.Angles(0, 0, math.rad(16))
 		end
 	end
@@ -173,7 +169,7 @@ local function doorway(parent, wallCF: CFrame, seed: number, width: number, heig
 	leaf.Parent = m
 	CollectionService:AddTag(leaf, "NightHunterDoor")
 	local prompt = part(m, "DoorPrompt", V(0.4, 0.4, 0.4), Vector3.zero, TRIM_COLOR, Enum.Material.SmoothPlastic, 1)
-	prompt.CFrame = wallCF * CFrame.new(0, 4.6, 0)
+	prompt.CFrame = wallCF * CFrame.new(0, 4, 0)
 	prompt.CanCollide = false
 	prompt.CanQuery = false
 	prompt.CanTouch = false
@@ -213,11 +209,11 @@ local function buildWall(walls, doors, seg, seed: number)
 		if dir < 0 then
 			wallCF *= CFrame.Angles(0, math.pi, 0)
 		end
-		-- hung on the jamb with more wall beside it (an open leaf lies back along that wall)
+		-- hung on the jamb nearest the corner, so an open leaf stands out of the way
 		local before = seg.doorAt - (if seg.axisX then into.x0 else into.z0)
 		local after = (if seg.axisX then into.x1 else into.z1) - seg.doorAt
 		local along = wallCF.RightVector:Dot(if seg.axisX then V(1, 0, 0) else V(0, 0, 1))
-		local jamb = if math.abs(before - after) < 2 then nil elseif (after > before) == (along > 0) then 1 else -1
+		local jamb = if math.abs(before - after) < 2 then nil elseif (after > before) == (along > 0) then -1 else 1
 		doorway(doors, wallCF, seed, width, height, HouseGeometry.isArch(seg), jamb)
 	end
 end
@@ -247,6 +243,8 @@ local RAIL_WOOD = Color3.fromRGB(58, 28, 18)
 local CASTLE_STONE = Color3.fromRGB(62, 38, 26) -- (the hall's polished dark wood)
 local CASTLE_STONE_DARK = Color3.fromRGB(38, 24, 17)
 local CASTLE_GOLD = Color3.fromRGB(88, 68, 38)
+local GUARD_H = 5.2 -- the invisible panel behind a railing
+local RAIL_H = 3 -- top of every handrail: below the eye, so you see over it
 local RAIL = { color = RAIL_WOOD, material = Enum.Material.Wood, stone = false, iron = false }
 -- iron: the hall's galleries get wrought-iron panels (AssetLibrary.Asset_IronPanel) under a dark wooden handrail
 local function railStyle(stone: boolean, iron: boolean?)
@@ -269,7 +267,8 @@ end
 local function turnedPost(parent, newel: boolean, foot: Vector3, height: number)
 	local template = HouseKit.libraryModel(if newel then "Asset_Newel" else "Asset_Baluster")
 	local natural = template and template:GetAttribute("Size") or V(if newel then 1.5 else 0.6, height, if newel then 1.5 else 0.6)
-	local size = V(natural.X, height, natural.Z)
+	local k = height / natural.Y -- (as slim as it is short)
+	local size = natural * k
 	local post
 	if template then
 		post = template:FindFirstChildWhichIsA("BasePart"):Clone()
@@ -295,11 +294,11 @@ local function balustrade(parent, a: Vector3, b: Vector3, height: number, newelS
 	local length = (b - a).Magnitude
 	local cf = if length < 0.01 then CFrame.new(ORIGIN + mid) else CFrame.lookAt(ORIGIN + mid, ORIGIN + b)
 	-- an invisible panel stops anyone falling; what you see is an open row of turned posts
-	local guard = part(parent, "RailGuard", V(0.4, height + 0.8, length), Vector3.zero, WALL_COLOR, Enum.Material.Wood, 1)
-	guard.CFrame = cf + V(0, (height + 0.8) / 2, 0) -- (straight up: on a slope the part's own up axis leans back)
+	local guard = part(parent, "RailGuard", V(0.4, GUARD_H, length), Vector3.zero, WALL_COLOR, Enum.Material.Wood, 1)
+	guard.CFrame = cf + V(0, GUARD_H / 2, 0) -- (straight up: on a slope the part's own up axis leans back)
 	guard.CastShadow = false
-	railBar(parent, "Handrail", cf + V(0, height + 0.28, 0), length + 0.14, 0.62)
-	railBar(parent, "HandrailBead", cf + V(0, height - 0.08, 0), length + 0.14, 0.32)
+	railBar(parent, "Handrail", cf + V(0, height + 0.2, 0), length + 0.14, 0.46)
+	railBar(parent, "HandrailBead", cf + V(0, height - 0.06, 0), length + 0.14, 0.24)
 	if noPost then
 		return -- (a piece of a curved rail: its posts stand on the treads, one a step)
 	end
@@ -321,7 +320,7 @@ local function balustrade(parent, a: Vector3, b: Vector3, height: number, newelS
 			local t = length / 2 - i * each
 			local endPost = (i == 0 and newelStart ~= false) or (i == count and newelEnd ~= false)
 			if endPost then
-				turnedPost(parent, true, (cf * CFrame.new(0, 0, t)).Position, height + 1.8)
+				turnedPost(parent, true, (cf * CFrame.new(0, 0, t)).Position, height + 1)
 			else
 				local bar = part(parent, "IronPost", V(0.22, height + 0.2, 0.22), (cf * CFrame.new(0, 0, t)).Position + V(0, (height + 0.2) / 2, 0), Color3.fromRGB(26, 26, 28), Enum.Material.Metal)
 				bar.CanCollide = false
@@ -335,7 +334,7 @@ local function balustrade(parent, a: Vector3, b: Vector3, height: number, newelS
 		local t = length / 2 - i * length / count -- (i = 0 is end a; a CFrame looks along -Z)
 		local newel = (i == 0 and newelStart ~= false) or (i == count and newelEnd ~= false)
 		-- upright even on a sloping rail: place by position along the rail, then stand it straight
-		turnedPost(parent, newel, (cf * CFrame.new(0, 0, t)).Position, if newel then height + 1.8 else height)
+		turnedPost(parent, newel, (cf * CFrame.new(0, 0, t)).Position, if newel then height + 1 else height)
 	end
 end
 
@@ -381,7 +380,6 @@ local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 	local ri, ro = radius - half, radius + half
 	local arcSteps = n - s.footSteps
 	local da = (a1 - a0) / arcSteps
-	local RAIL_H = 4.4
 	railStyle(true)
 	local function edge(o, t)
 		return HouseGraph.arcEdge(s, o, t)
@@ -438,10 +436,10 @@ local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 			balustrade(parent, edge(o, (k - 1) / 2) + V(0, yLow + (k - 1) / 2, 0), edge(o, k / 2) + V(0, yLow + k / 2, 0), RAIL_H, false, false, true)
 		end
 		for i = 1, n do
-			turnedPost(parent, false, ORIGIN + edge(o, i - 0.5) + V(0, yLow + i, 0), RAIL_H - 0.4)
+			turnedPost(parent, false, ORIGIN + edge(o, i - 0.5) + V(0, yLow + i, 0), RAIL_H - 0.2)
 		end
-		turnedPost(parent, true, ORIGIN + edge(o, 0) + V(0, yLow, 0), RAIL_H + 1.8)
-		turnedPost(parent, true, ORIGIN + edge(o, n) + V(0, yHigh, 0), RAIL_H + 1.8)
+		turnedPost(parent, true, ORIGIN + edge(o, 0) + V(0, yLow, 0), RAIL_H + 1)
+		turnedPost(parent, true, ORIGIN + edge(o, n) + V(0, yHigh, 0), RAIL_H + 1)
 	end
 	railStyle(false)
 end
@@ -471,7 +469,7 @@ local function buildBowLanding(parent)
 		local a0, a1 = math.pi * (j - 1) / pieces, math.pi * j / pieces
 		local p = V(math.cos(a0) * r, LEVEL, 20 + math.sin(a0) * r)
 		local q = V(math.cos(a1) * r, LEVEL, 20 + math.sin(a1) * r)
-		balustrade(parent, p, q, 4.4, false, false)
+		balustrade(parent, p, q, RAIL_H, false, false)
 	end
 	railStyle(false)
 end
@@ -519,13 +517,13 @@ local function buildStairs(parent, graph, s)
 	for _, side in { -1, 1 } do
 		local out = perp * side * (s.width / 2 + 0.1)
 		board("Stringer", side * (s.width / 2 + 0.1), 0.4, -0.2, 2.3, 0.25 * tread, true)
-		local base = part(parent, "NewelBase", V(1.5, STEP + 0.3, 1.5), ORIGIN + first + out + V(0, yLow + (STEP + 0.3) / 2, 0), RAIL_WOOD, Enum.Material.Wood)
+		local base = part(parent, "NewelBase", V(1.2, STEP + 0.3, 1.2), ORIGIN + first + out + V(0, yLow + (STEP + 0.3) / 2, 0), RAIL_WOOD, Enum.Material.Wood)
 		base.CanCollide = false
 		for k = 1, upTo do
 			local ya = yLow + (yHigh - yLow) * (k - 1) / segments + STEP + 0.2 -- (on top of the string)
 			local yb = yLow + (yHigh - yLow) * k / segments + STEP + 0.2
 			local a, b = railPath[k], railPath[k + 1]
-			balustrade(parent, V(a.X, ya, a.Z) + out, V(b.X, yb, b.Z) + out, 4.4, k == 1, k == upTo)
+			balustrade(parent, V(a.X, ya, a.Z) + out, V(b.X, yb, b.Z) + out, RAIL_H, k == 1, k == upTo)
 		end
 	end
 end
@@ -660,7 +658,7 @@ function HouseBuilder.build(graph, opts)
 	for _, r in RAILS do
 		local hallGallery = r[5] == LEVEL and math.max(math.abs(r[1]), math.abs(r[3])) <= 44 and math.min(r[2], r[4]) >= 0
 		railStyle(hallGallery, hallGallery) -- the hall's galleries: wrought iron
-		balustrade(stairs, V(r[1], r[5], r[2]), V(r[3], r[5], r[4]), 4.4)
+		balustrade(stairs, V(r[1], r[5], r[2]), V(r[3], r[5], r[4]), RAIL_H)
 	end
 
 	railStyle(false)
@@ -737,6 +735,7 @@ function HouseBuilder.ensure(graph)
 	if furnitureRoot:GetAttribute("Version") ~= Furniture.VERSION then
 		print(("[NightHunter] Furniture in this place is layout v%s, the code's default is v%s. Yours is kept; reseed it only if you want the new default."):format(tostring(furnitureRoot:GetAttribute("Version")), tostring(Furniture.VERSION)))
 	end
+	Furniture.stockShelves(furnitureRoot) -- other things on the store-room shelves every game
 	local missing = missingHideSpots(house.root, graph)
 	if #missing > 0 then
 		warn("[NightHunter] Hide nodes without a hiding spot in Furniture (they cannot be used): " .. table.concat(missing, ", ") .. ". Reseed the furniture, or put a hiding wardrobe/table back in that room.")
