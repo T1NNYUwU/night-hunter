@@ -99,7 +99,7 @@ def test_graph_layout(client):
     assert len(g["rooms"]) == 25 and len(g["nodes"]) == 52
     hall = g["rooms"][0]
     assert (hall["id"], hall["name"], hall["level"]) == (1, "Entrance Hall", 0)
-    assert (hall["x1"], hall["z1"], hall["x2"], hall["z2"]) == (-44, 0, 44, 92)
+    assert (hall["x1"], hall["z1"], hall["x2"], hall["z2"]) == (-36, 0, 36, 92)
     assert {r["level"] for r in g["rooms"]} == {-1, 0, 1}
     n26 = next(n for n in g["nodes"] if n["id"] == 26)
     assert (n26["kind"], n26["room"], n26["x"], n26["z"]) == ("hide", 1, -22, 1.85)

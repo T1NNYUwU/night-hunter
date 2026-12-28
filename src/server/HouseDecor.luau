@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 45 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 46 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Pillar and altar: where the last night's relics go. Local to the house, at the hall's floor.
 HouseDecor.PILLAR_POS = V(0, 0, 46)
@@ -51,7 +51,7 @@ local PAPER = {
 -- have masonry (`wallMat`) and pilasters instead.
 local SAND = Enum.Material.Sandstone
 HouseDecor.THEMES = {
-	[1] = { name = "Entrance Hall", paper = PAPER.green, tint = Color3.fromRGB(70, 84, 74), wainscot = 8.5, floor = Color3.fromRGB(148, 138, 122), floorMat = Enum.Material.Marble },
+	[1] = { name = "Entrance Hall", paper = PAPER.green, tint = Color3.fromRGB(70, 84, 74), wainscot = 6, floor = Color3.fromRGB(148, 138, 122), floorMat = Enum.Material.Marble },
 	[2] = { name = "Library", paper = PAPER.green, tint = Color3.fromRGB(120, 130, 118), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
 	[3] = { name = "Dining Room", paper = PAPER.maroon, tint = Color3.fromRGB(150, 128, 128), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
 	[4] = { name = "Study", paper = PAPER.grey, tint = Color3.fromRGB(120, 108, 96), floor = WOOD, floorMat = Enum.Material.WoodPlanks },
@@ -105,7 +105,7 @@ local LIT_ROOMS = setmetatable({}, { __index = function() return true end }) -- 
 -- Lights that flicker (picked by hand so the house has a rhythm, not noise).
 local FLICKER_ROOMS = { [6] = true, [11] = true, [17] = true, [19] = true, [20] = true, [22] = true }
 -- Rooms lit by a chandelier instead of a pendant lamp.
-local CHANDELIER_ROOMS = { [10] = true, [3] = true, [5] = true, [16] = true }
+local CHANDELIER_ROOMS = { [10] = true, [3] = true, [5] = true, [16] = true, [17] = true }
 -- Windows that are boarded up (by room): the rest have curtains.
 local BOARDED = { [4] = true, [6] = true, [12] = true, [18] = true }
 
@@ -119,6 +119,15 @@ local function faceId(axisX: boolean, dir: number): Enum.NormalId
 		return if dir > 0 then Enum.NormalId.Back else Enum.NormalId.Front
 	end
 	return if dir > 0 then Enum.NormalId.Right else Enum.NormalId.Left
+end
+
+-- Top of the mouldings that stand out from a room's walls (chair rail, tile band): pictures hang above this.
+function HouseDecor.railTop(roomId: number): number
+	local theme = HouseDecor.THEMES[roomId]
+	if theme.stone then
+		return if theme.wallMat == Enum.Material.CeramicTiles then 4.9 else 0
+	end
+	return (theme.wainscot or 4) + 0.35
 end
 
 ---------------------------------------------------------------- walls
@@ -311,8 +320,14 @@ end
 
 ---------------------------------------------------------------- ceiling, light, air
 
+-- Where a room's ceiling light hangs: the middle of its rectangle (`center` can be a standing point instead).
+local function lightSpot(room): Vector3
+	return V((room.x0 + room.x1) / 2, room.floorY, if room.id == 10 then 70 else (room.z0 + room.z1) / 2) -- (the hall's hangs over the carpet, clear of the monument)
+end
+
 -- Dark beams across the room every ~8 studs (along its shorter side), under the ceiling.
 local function beams(m, origin, room, theme, graph)
+	local hang, half = lightSpot(room), if room.id == 10 then 6 else 4
 	-- not under a hole in the floor above (the hall's void, the stairwells): they would hang in the air
 	for _, other in graph.rooms do
 		if other.level == room.level + 1 and #other.holes > 0 and other.x0 < room.x1 and other.x1 > room.x0 and other.z0 < room.z1 and other.z1 > room.z0 then
@@ -330,17 +345,38 @@ local function beams(m, origin, room, theme, graph)
 		local t = (if acrossX then room.z0 else room.x0) + i * span / (count + 1)
 		local pos = if acrossX then V((room.x0 + room.x1) / 2, top - 0.5, t) else V(t, top - 0.5, (room.z0 + room.z1) / 2)
 		local size = if acrossX then V(length - 1, 1, 1) else V(1, 1, length - 1)
-		box(m, "Beam", size, CFrame.new(origin + pos), color, Enum.Material.Wood, false)
+		if CHANDELIER_ROOMS[room.id] and math.abs(t - (if acrossX then hang.Z else hang.X)) < half + 0.5 then
+			-- this beam would run through the chandelier: it stops at the frame on either side
+			local middle = if acrossX then hang.X - pos.X else hang.Z - pos.Z
+			for _, s in { -1, 1 } do
+				local from, to = middle + s * half, s * (length - 1) / 2
+				local at = if acrossX then V((from + to) / 2, 0, 0) else V(0, 0, (from + to) / 2)
+				local len = math.abs(to - from)
+				box(m, "Beam", if acrossX then V(len, 1, 1) else V(1, 1, len), CFrame.new(origin + pos + at), color, Enum.Material.Wood, false)
+			end
+		else
+			box(m, "Beam", size, CFrame.new(origin + pos), color, Enum.Material.Wood, false)
+		end
+	end
+	if CHANDELIER_ROOMS[room.id] then
+		-- a framed coffer with a plaster rose, made for the chandelier that hangs in it
+		for _, s in { -1, 1 } do
+			box(m, "CofferFrame", V(half * 2 + 1.2, 1.2, 1.2), CFrame.new(origin + V(hang.X, top - 0.6, hang.Z + s * half)), color, Enum.Material.Wood, false)
+			box(m, "CofferFrame", V(1.2, 1.2, half * 2 - 1.2), CFrame.new(origin + V(hang.X + s * half, top - 0.6, hang.Z)), color, Enum.Material.Wood, false)
+		end
+		for i, ring in { { half * 2 - 1.8, 0.16, PLASTER }, { half * 2 - 2.6, 0.22, WOOD_DARK }, { half * 2 - 3, 0.28, PLASTER } } do
+			local disc = box(m, "CofferRose" .. i, V(ring[2], ring[1], ring[1]), CFrame.new(origin + V(hang.X, top - ring[2] / 2, hang.Z)) * CFrame.Angles(0, 0, math.pi / 2), ring[3], if i == 2 then Enum.Material.Wood else Enum.Material.Plaster, false)
+			disc.Shape = Enum.PartType.Cylinder
+		end
 	end
 end
 
--- Ceiling light: a pendant lamp, or (4 grand rooms) the chandelier model.
+-- Ceiling light: a pendant lamp, or (the grand rooms) the chandelier model.
 local function ceilingLight(parent, origin, room)
 	local m = Instance.new("Model")
 	m.Name = "Ceiling light"
 	m.Parent = parent
-	-- the middle of the whole room rectangle (a room's `center` can be a standing point instead)
-	local c = origin + V((room.x0 + room.x1) / 2, room.floorY, if room.id == 10 then 70 else (room.z0 + room.z1) / 2) -- (the hall's hangs over the carpet, clear of the monument)
+	local c = origin + lightSpot(room)
 	local function at(x, y, z)
 		return CFrame.new(c + V(x, y, z))
 	end
@@ -479,7 +515,7 @@ local function stains(m, origin, room)
 	for k = 1, 6 do
 		local p = V(x, y, z) + dir * (1.5 + k * 1.7)
 		if p.X > room.x0 + 2 and p.X < room.x1 - 2 and p.Z > room.z0 + 2 and p.Z < room.z1 - 2 then
-			local streak = box(m, "Stain", V(rng:NextNumber(0.4, 0.9), 0.03, 1.5), CFrame.lookAt(origin + p, origin + p + dir) * CFrame.Angles(0, rng:NextNumber(-0.2, 0.2), 0), blood, Enum.Material.SmoothPlastic, false)
+			local streak = box(m, "Stain", V(rng:NextNumber(0.4, 0.9), 0.03, 1.5), CFrame.lookAt(origin + p, origin + p + dir) * CFrame.Angles(0, rng:NextNumber(-0.2, 0.2), 0), grime, Enum.Material.SmoothPlastic, false)
 			streak.Transparency = 0.15 + k * 0.12
 			streak.CastShadow = false
 		end
@@ -870,7 +906,7 @@ local function hallCentre(shell, origin)
 	words.Text = "FOUR OFFERINGS OPEN THE WAY"
 	words.Parent = gui
 	for _, sx in { -1, 1 } do
-		box(m, "AltarCandle", V(0.45, 1.8, 0.45), onAltar(sx * 4.8, 3.9, 1.3), DIRTY_WHITE, Enum.Material.SmoothPlastic, false)
+		HouseKit.waxCandle(m, onAltar(sx * 4.8, 3, 1.3), 1.8, 0.45).Name = "AltarCandle"
 		local flame = HouseKit.flame(m, onAltar(sx * 4.8, 4.8, 1.3), 0.45, 12)
 		flame.Name = "AltarFlame"
 	end
@@ -886,10 +922,10 @@ local function hallCentre(shell, origin)
 	-- a black and white marble checkerboard over the whole hall floor
 	local tiles = Instance.new("Model")
 	tiles.Name = "Checker floor"
-	for ix = 0, 10 do
+	for ix = 0, 8 do
 		for iz = 0, 11 do
 			if (ix + iz) % 2 == 0 then
-				local tile = box(tiles, "Tile", V(8, 0.03, math.min(8, 92 - iz * 8)), CFrame.new(origin + V(-44 + ix * 8 + 4, 0.015, iz * 8 + math.min(8, 92 - iz * 8) / 2)), Color3.fromRGB(64, 64, 70), Enum.Material.Marble, false)
+				local tile = box(tiles, "Tile", V(8, 0.03, math.min(8, 92 - iz * 8)), CFrame.new(origin + V(-36 + ix * 8 + 4, 0.015, iz * 8 + math.min(8, 92 - iz * 8) / 2)), Color3.fromRGB(64, 64, 70), Enum.Material.Marble, false)
 				tile.CanQuery = false
 				tile.CastShadow = false
 			end
@@ -947,15 +983,15 @@ local function hallCentre(shell, origin)
 	end
 	rose.Parent = shell
 
-	-- the moulded beam along the galleries' edge (the posts that carry it are furniture: HouseDecor.fixtures)
+	-- the moulded beam along the galleries' edge
 	local arcade = Instance.new("Model")
 	arcade.Name = "Gallery beams"
 	for _, sx in { -1, 1 } do
-		box(arcade, "GalleryBeam", V(1, 1.4, 72), CFrame.new(origin + V(sx * 34, LEVEL - 0.9, 48)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
+		box(arcade, "GalleryBeam", V(1, 1.4, 72), CFrame.new(origin + V(sx * 27, LEVEL - 0.9, 48)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
 	end
-	box(arcade, "GalleryBeam", V(69, 1.4, 1), CFrame.new(origin + V(0, LEVEL - 0.9, 84)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
-	box(arcade, "GalleryBeam", V(27, 1.4, 1), CFrame.new(origin + V(-20.5, LEVEL - 0.9, 12)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
-	box(arcade, "GalleryBeam", V(27, 1.4, 1), CFrame.new(origin + V(20.5, LEVEL - 0.9, 12)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
+	box(arcade, "GalleryBeam", V(55, 1.4, 1), CFrame.new(origin + V(0, LEVEL - 0.9, 84)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
+	box(arcade, "GalleryBeam", V(20, 1.4, 1), CFrame.new(origin + V(-17, LEVEL - 0.9, 12)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
+	box(arcade, "GalleryBeam", V(20, 1.4, 1), CFrame.new(origin + V(17, LEVEL - 0.9, 12)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
 	arcade.Parent = shell
 end
 
@@ -1053,44 +1089,6 @@ local function woodPost(parent, name: string, foot: Vector3, size: number, heigh
 	return m, shaft
 end
 
--- A pointed (gothic) arch between two piers, in the plane x = `x`, from z0 to z1, its crown at the beam (`top`). Solid
--- carved wood above the curve, a moulded rib along it, a gilt keystone.
-local function pointedArch(parent, x: number, z0: number, z1: number, spring: number, top: number, origin: Vector3)
-	local m = Instance.new("Model")
-	m.Name = "Gallery arch"
-	local half = (z1 - z0) / 2
-	local mid = (z0 + z1) / 2
-	local rise = half -- a round arch: a half circle from shaft to shaft
-	spring = math.min(spring, top - rise - 0.9) -- (room above the crown for the archivolt)
-	local segments = 16
-	local centre = origin + V(x, spring, mid)
-	local fillTop = top - spring
-	for k = 1, segments do
-		local a0, a1 = math.pi * (k - 1) / segments, math.pi * k / segments
-		local p = V(0, math.sin(a0) * half, -math.cos(a0) * half)
-		local q = V(0, math.sin(a1) * half, -math.cos(a1) * half)
-		local m1 = (p + q) / 2
-		local len = (q - p).Magnitude
-		local fill = box(m, "Spandrel", V(1.1, fillTop - m1.Y, math.abs(q.Z - p.Z) + 0.05), CFrame.new(centre + V(0, m1.Y + (fillTop - m1.Y) / 2, m1.Z)), PIER_STONE, Enum.Material.Wood, false)
-		fill.CastShadow = true
-		-- the archivolt: a broad carved band and a slim bead inside it
-		local band = box(m, "Archivolt", V(1.35, 0.6, len + 0.1), CFrame.lookAt(centre + m1 * 1.06, centre + q * 1.06), PIER_STONE_DARK, Enum.Material.Wood, false)
-		band.CastShadow = false
-		local bead = box(m, "ArchBead", V(1.2, 0.18, len + 0.04), CFrame.lookAt(centre + m1 * 0.98, centre + q * 0.98), PIER_GOLD, Enum.Material.Metal, false)
-		bead.CastShadow = false
-	end
-	local keystone = box(m, "Keystone", V(1.5, 1.2, 0.9), CFrame.new(centre + V(0, rise + 0.2, 0)), PIER_STONE_DARK, Enum.Material.Wood, false)
-	local scroll = box(m, "KeystoneScroll", V(1.6, 0.4, 0.5), CFrame.new(centre + V(0, rise + 0.85, 0)), PIER_STONE, Enum.Material.Wood, false)
-	scroll.Shape = Enum.PartType.Cylinder
-	keystone.CastShadow = false
-	for _, z in { z0 + 0.2, z1 - 0.2 } do -- where the arch meets the post, closed right up to the beam
-		box(m, "ArchJamb", V(1.1, top - spring + 0.6, 0.4), CFrame.new(origin + V(x, spring - 0.6 + (top - spring + 0.6) / 2, z)), PIER_STONE, Enum.Material.Wood, false)
-	end
-	m.WorldPivot = CFrame.new(origin + V(x, spring, mid))
-	m.Parent = parent
-	return m
-end
-
 -- The pieces of the house a designer moves about: windows, ceiling lights and chandeliers, and the posts in the hall.
 -- They are seeded into Furniture (Furniture.seed) like any other piece, so a rebuilt shell leaves them where you put
 -- them. Returns { [roomId] = Folder of Models }.
@@ -1134,14 +1132,8 @@ function HouseDecor.fixtures(graph, origin: Vector3, segments, wallSpans)
 		if room.id == 1 then
 			HouseDecor.monument(origin).Parent = holder
 			for _, sx in { -1, 1 } do
-				for z = 16, 76, 10 do
-					woodPost(holder, "Gallery post", origin + V(sx * 36, 0, z), 2.4, LEVEL - 1.6)
-					if z < 76 then
-						pointedArch(holder, sx * 36, z + 1.2, z + 8.8, 9.8, LEVEL - 1.6, origin) -- (from shaft face to shaft face)
-					end
-				end
 				-- the pair that carries the bowed landing
-				woodPost(holder, "Landing post", origin + V(sx * 4.5, 0, 28), 1.6, LEVEL - 1.2)
+				woodPost(holder, "Landing post", origin + V(sx * 4.5, 0, 24), 1.6, LEVEL - 1.2)
 			end
 		end
 		out[room.id] = holder
@@ -1161,7 +1153,7 @@ function HouseDecor.lair(parent: Instance, origin: Vector3, room: number): Insta
 	for i = 1, 8 do
 		local a = (i / 8) * math.pi * 2
 		local x, z = math.cos(a) * 4.5, math.sin(a) * 4.5
-		box(m, "Candle", V(0.3, 0.8, 0.3), at(x, 0.4, z), DIRTY_WHITE, Enum.Material.SmoothPlastic, false)
+		HouseKit.waxCandle(m, at(x, 0, z), 0.8, 0.3)
 		HouseKit.flame(m, at(x, 0.8, z), 0.3, 6)
 	end
 	for _ = 1, 7 do

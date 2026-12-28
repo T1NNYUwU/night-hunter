@@ -288,6 +288,21 @@ function HouseKit.libraryModel(name: string): Model?
 	return lib and lib:FindFirstChild(name)
 end
 
+-- A bare wax candle (the library candle without its holder), `h` high and `d` thick, standing on `foot`.
+function HouseKit.waxCandle(parent, foot: CFrame, h: number, d: number)
+	local template = HouseKit.libraryModel("NH_candle")
+	local wax = template and template:FindFirstChild("candle_2")
+	if not wax then
+		return HouseKit.box(parent, "Candle", Vector3.new(d, h, d), foot * CFrame.new(0, h / 2, 0), HouseKit.DIRTY_WHITE, Enum.Material.SmoothPlastic, false)
+	end
+	local c = wax:Clone()
+	c.Name = "Candle"
+	c.Size = Vector3.new(d, h, d)
+	c.CFrame = foot * CFrame.new(0, h / 2, 0)
+	c.Parent = parent
+	return c
+end
+
 -- Colours you can set without code: give a model in the AssetLibrary a Color3 attribute "Tint" and every copy of
 -- it under `root` takes that colour (through its SurfaceAppearance, so the sculpted detail stays).
 -- Edit mode only: game scripts may not read SurfaceAppearance.ColorMap (Plugin capability). The tints are saved with

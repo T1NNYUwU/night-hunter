@@ -27,7 +27,7 @@ local DIRTY_WHITE, BRASS, METAL, WARM_LIGHT = HouseKit.DIRTY_WHITE, HouseKit.BRA
 local WALL_FACE, WALL_YAW = HouseKit.WALL_FACE, HouseKit.WALL_YAW
 
 local Furniture = {}
-Furniture.VERSION = 22 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
+Furniture.VERSION = 23 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
 Furniture.HIDE_TAG = "NightHunterHideSpot"
 
 local V = Vector3.new
@@ -1252,6 +1252,12 @@ local CATALOG = {
 	mourner = item(V(4.3, 7.2, 4.5), DIRTY_WHITE, Enum.Material.Slate, nil, "NH_mourner", { assetOnly = true }),
 }
 
+-- Pieces that looked small beside the players: how much bigger than the library model they stand.
+local GROW = { bed = 1.2, childBed = 1.3, fourPoster = 1.12, ironBed = 1.12, armchair = 1.25, rockingHorse = 1.4, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2 }
+for kind, k in GROW do
+	CATALOG[kind].size *= k
+end
+
 function Furniture.size(kind: string): Vector3
 	return CATALOG[kind].size
 end
@@ -1275,6 +1281,11 @@ local function artSize(roomId: number, side: string, along: number, w: number, h
 	end
 	local shape = ART_SHAPES[(roomId * 3 + side:byte() + math.floor(math.abs(along))) % #ART_SHAPES + 1]
 	return math.min(w * shape[1], 9), math.min(h * shape[2], 7.4)
+end
+
+-- Height of a picture's middle: at eye level, but always clear of the chair rail below it.
+function Furniture.artY(roomId: number, h: number, wanted: number?): number
+	return math.max(wanted or 9.3, HouseDecor.railTop(roomId) + 0.3 + h / 2)
 end
 
 -- The fireplace of each room, what hangs over its mantel and what stands on it: { model, position from the
@@ -1375,6 +1386,7 @@ local function makePiece(folder, kind: string, room: number, base: CFrame, style
 	if usedAsset then
 		local assetSize = template:GetAttribute("Size")
 		local at, stretch = base, nil
+		scale *= GROW[kind] or 1
 		if opts.size and assetSize then
 			if entry.wallHung then
 				scale = math.min(opts.size.X / assetSize.X, opts.size.Y / assetSize.Y) -- a picture that fits this space
@@ -1688,7 +1700,7 @@ function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 			local d = faceDist(room, side) - depth / 2 - 0.12 -- (clear of the 0.1-thick wallpaper)
 			local x = if side == "W" then -d elseif side == "E" then d else along
 			local z = if side == "N" then -d elseif side == "S" then d else along
-			return makePiece(roomFolder, opts.kind or "painting", roomId, at(x, opts.y or 9.3, z, WALL_YAW[side]), style, opts)
+			return makePiece(roomFolder, opts.kind or "painting", roomId, at(x, Furniture.artY(roomId, entry.size.Y * fit, opts.y), z, WALL_YAW[side]), style, opts)
 		end
 		function ctx.rug(x, z, w, d, color)
 			return makePiece(roomFolder, "rug", roomId, at(x, 0, z, 0), style, { size = V(w, 0.07, d), color = color })
@@ -1704,7 +1716,7 @@ function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 
 	-- windows, hanging lights and the hall's posts: built by HouseDecor, kept here so they can be moved
 	local fixtures = HouseDecor.fixtures(graph, origin, require(script.Parent.HouseGeometry).segments(graph), Furniture.wallSpans(graph))
-	local KIND_OF = { Window = "window", ["Ceiling light"] = "ceilingLight", ["Gallery post"] = "post", ["Landing post"] = "post", ["Gallery arch"] = "arch", Monument = "monument", ["Wall sconce"] = "sconce" }
+	local KIND_OF = { Window = "window", ["Ceiling light"] = "ceilingLight", ["Landing post"] = "post", Monument = "monument", ["Wall sconce"] = "sconce" }
 	for roomId, holder in fixtures do
 		local roomFolder = folder:FindFirstChild(HouseDecor.THEMES[roomId].name)
 		for _, model in holder:GetChildren() do

@@ -4,7 +4,7 @@
 -- instead of every stud is what keeps the AI cheap enough to run every 0.5 s.
 --
 -- Three floors, 17 studs apart (16 studs of room inside): FLOOR 1 (level 0), FLOOR 2 (level 1) and the
--- BASEMENT (level -1). The plan is a real mansion's: a grand hall at the front (64 wide, reaching 20 studs
+-- BASEMENT (level -1). The plan is a real mansion's: a grand hall at the front (72 wide, reaching 20 studs
 -- out in front of the wings), a wide corridor running the whole width of the house behind it on every
 -- floor, and rooms of different sizes off it. Public rooms are at the front, service rooms on the east
 -- (kitchen, servants' hall, a back stair through all three floors), private rooms upstairs. Every room
@@ -53,35 +53,35 @@ local STEP_RISE = 1
 -- hunter makes its lair in.
 local ROOM_DEFS = {
 	-- floor 1 (level 0)
-	{ name = "Entrance Hall", level = 0, x0 = -44, z0 = 0, x1 = 44, z1 = 92, anchor = { 0, 10 } }, -- (measured from under the balcony: the pillar stands in the middle)
-	{ name = "Library", level = 0, x0 = -80, z0 = 20, x1 = -44, z1 = 48, holes = { { x0 = -72, z0 = 21, x1 = -52, z1 = 29 } } },
-	{ name = "Dining Room", level = 0, x0 = 44, z0 = 20, x1 = 80, z1 = 48 },
-	{ name = "Study", level = 0, x0 = -80, z0 = 0, x1 = -44, z1 = 20 },
+	{ name = "Entrance Hall", level = 0, x0 = -36, z0 = 0, x1 = 36, z1 = 92, anchor = { 0, 10 } }, -- (measured from under the balcony: the pillar stands in the middle)
+	{ name = "Library", level = 0, x0 = -72, z0 = 20, x1 = -36, z1 = 48, holes = { { x0 = -64, z0 = 21, x1 = -44, z1 = 29 } } },
+	{ name = "Dining Room", level = 0, x0 = 36, z0 = 20, x1 = 72, z1 = 48 },
+	{ name = "Study", level = 0, x0 = -72, z0 = 0, x1 = -36, z1 = 20 },
 	{ name = "Ballroom", level = 0, x0 = -22, z0 = -54, x1 = 22, z1 = -16 },
-	{ name = "Kitchen", level = 0, x0 = 44, z0 = 0, x1 = 80, z1 = 20 },
-	{ name = "Conservatory", level = 0, x0 = -80, z0 = -54, x1 = -22, z1 = -16 },
-	{ name = "Servants' Hall", level = 0, x0 = 22, z0 = -54, x1 = 80, z1 = -16, holes = { { x0 = 70, z0 = -45, x1 = 79, z1 = -25 } } },
-	{ name = "Main Corridor", level = 0, x0 = -80, z0 = -16, x1 = 80, z1 = 0, kind = "passage" },
+	{ name = "Kitchen", level = 0, x0 = 36, z0 = 0, x1 = 72, z1 = 20 },
+	{ name = "Conservatory", level = 0, x0 = -72, z0 = -54, x1 = -22, z1 = -16 },
+	{ name = "Servants' Hall", level = 0, x0 = 22, z0 = -54, x1 = 72, z1 = -16, holes = { { x0 = 62, z0 = -45, x1 = 71, z1 = -25 } } },
+	{ name = "Main Corridor", level = 0, x0 = -72, z0 = -16, x1 = 72, z1 = 0, kind = "passage" },
 	-- floor 2 (level 1)
-	{ name = "Landing", level = 1, x0 = -44, z0 = 0, x1 = 44, z1 = 92, anchor = { 0, 7 }, kind = "passage",
+	{ name = "Landing", level = 1, x0 = -36, z0 = 0, x1 = 36, z1 = 92, anchor = { 0, 7 }, kind = "passage",
 		-- the balcony along the back of the hall and a narrow gallery down each side; the rest is open to the hall
-		holes = { { x0 = -34, z0 = 12, x1 = 34, z1 = 84 } } },
-	{ name = "Upper Corridor", level = 1, x0 = -80, z0 = -16, x1 = 80, z1 = 0, kind = "passage" },
-	{ name = "Nursery", level = 1, x0 = -80, z0 = 0, x1 = -44, z1 = 20 }, -- (the small room next to the lady's)
-	{ name = "Lady's Bedroom", level = 1, x0 = -80, z0 = 20, x1 = -44, z1 = 48 },
-	{ name = "Bathroom", level = 1, x0 = 44, z0 = 0, x1 = 80, z1 = 20 },
-	{ name = "Guest Bedroom", level = 1, x0 = 44, z0 = 20, x1 = 80, z1 = 48 },
-	{ name = "Master Bedroom", level = 1, x0 = -80, z0 = -54, x1 = -22, z1 = -16 }, -- (the largest room upstairs)
+		holes = { { x0 = -27, z0 = 12, x1 = 27, z1 = 84 } } },
+	{ name = "Upper Corridor", level = 1, x0 = -72, z0 = -16, x1 = 72, z1 = 0, kind = "passage" },
+	{ name = "Nursery", level = 1, x0 = -72, z0 = 0, x1 = -36, z1 = 20 }, -- (the small room next to the lady's)
+	{ name = "Lady's Bedroom", level = 1, x0 = -72, z0 = 20, x1 = -36, z1 = 48 },
+	{ name = "Bathroom", level = 1, x0 = 36, z0 = 0, x1 = 72, z1 = 20 },
+	{ name = "Guest Bedroom", level = 1, x0 = 36, z0 = 20, x1 = 72, z1 = 48 },
+	{ name = "Master Bedroom", level = 1, x0 = -72, z0 = -54, x1 = -22, z1 = -16 }, -- (the largest room upstairs)
 	{ name = "Portrait Gallery", level = 1, x0 = -22, z0 = -54, x1 = 22, z1 = -16 },
-	{ name = "Maid's Room", level = 1, x0 = 22, z0 = -54, x1 = 80, z1 = -16, holes = { { x0 = 61, z0 = -45, x1 = 70, z1 = -25 } } },
+	{ name = "Maid's Room", level = 1, x0 = 22, z0 = -54, x1 = 72, z1 = -16, holes = { { x0 = 53, z0 = -45, x1 = 62, z1 = -25 } } },
 	-- basement (level -1)
-	{ name = "Service Tunnel", level = -1, x0 = -80, z0 = -16, x1 = 80, z1 = 0, kind = "passage" },
-	{ name = "Boiler Room", level = -1, x0 = -80, z0 = -54, x1 = -22, z1 = -16 },
+	{ name = "Service Tunnel", level = -1, x0 = -72, z0 = -16, x1 = 72, z1 = 0, kind = "passage" },
+	{ name = "Boiler Room", level = -1, x0 = -72, z0 = -54, x1 = -22, z1 = -16 },
 	{ name = "Cellar", level = -1, x0 = -22, z0 = -54, x1 = 22, z1 = -16 },
-	{ name = "Laundry", level = -1, x0 = 22, z0 = -54, x1 = 80, z1 = -16 },
-	{ name = "Catacombs", level = -1, x0 = -80, z0 = 0, x1 = -44, z1 = 48, anchor = { -62, 38 } }, -- (south of the secret stair)
-	{ name = "Crypt", level = -1, x0 = -44, z0 = 0, x1 = 44, z1 = 48 },
-	{ name = "Cold Storage", level = -1, x0 = 44, z0 = 0, x1 = 80, z1 = 20 },
+	{ name = "Laundry", level = -1, x0 = 22, z0 = -54, x1 = 72, z1 = -16 },
+	{ name = "Catacombs", level = -1, x0 = -72, z0 = 0, x1 = -36, z1 = 48, anchor = { -54, 38 } }, -- (south of the secret stair)
+	{ name = "Crypt", level = -1, x0 = -36, z0 = 0, x1 = 36, z1 = 48 },
+	{ name = "Cold Storage", level = -1, x0 = 36, z0 = 0, x1 = 72, z1 = 20 },
 }
 
 -- Doorways between rooms of the same level: { roomA, roomB, position along the shared wall, width }
@@ -89,16 +89,16 @@ local ROOM_DEFS = {
 -- a fifth field "open" = a doorway of that width with a cased arch and no door leaf.
 local DOORS = {
 	-- floor 1: the corridor runs end to end behind the hall; the hall opens to the study, library and dining room
-	{ 9, 7, -51, 6 }, { 9, 5, 0, 12 }, { 9, 8, 51, 6 }, { 5, 8, -35, 6, "open" }, -- (no way from the ballroom into the conservatory)
-	{ 9, 4, -62, 6 }, { 9, 1, 0, 12 }, { 9, 6, 62, 6 }, { 4, 2, -48.5, 6, "open" }, { 6, 3, 62, 6, "open" },
-	{ 1, 4, 8, 8 }, { 1, 2, 41, 6 }, { 1, 3, 41, 6 }, -- (clear of the corner: a doorway's frame needs 2 studs of wall each side)
+	{ 9, 7, -47, 6 }, { 9, 5, 0, 12 }, { 9, 8, 47, 6 }, { 5, 8, -35, 6, "open" }, -- (no way from the ballroom into the conservatory)
+	{ 9, 4, -54, 6 }, { 9, 1, 0, 12 }, { 9, 6, 54, 6 }, { 4, 2, -40.5, 6, "open" }, { 6, 3, 54, 6, "open" },
+	{ 1, 4, 8, 6 }, { 1, 2, 41, 6 }, { 1, 3, 41, 6 }, -- (clear of the corner: a doorway's frame needs 2 studs of wall each side)
 	-- floor 2: the bedrooms open onto the side galleries of the landing as well as their own rooms
-	{ 11, 16, -51, 6 }, { 11, 17, 0, 12 }, { 11, 18, 51, 6 },
-	{ 11, 12, -62, 6 }, { 11, 10, 0, 12 }, { 11, 14, 62, 6 }, { 12, 13, -62, 6 }, { 14, 15, 62, 6 },
-	{ 10, 12, 7, 8 }, { 10, 13, 34, 6 }, { 10, 15, 34, 6 },
+	{ 11, 16, -47, 6 }, { 11, 17, 0, 12 }, { 11, 18, 47, 6 },
+	{ 11, 12, -54, 6 }, { 11, 10, 0, 12 }, { 11, 14, 54, 6 }, { 12, 13, -54, 6 }, { 14, 15, 54, 6 },
+	{ 10, 12, 7, 6 }, { 10, 13, 34, 6 }, { 10, 15, 34, 6 },
 	-- basement
-	{ 19, 20, -51, 6 }, { 19, 21, 0, 12 }, { 19, 22, 51, 6 },
-	{ 19, 23, -62, 6 }, { 19, 24, 0, 12 }, { 19, 25, 62, 6 }, { 23, 24, 30, 8 },
+	{ 19, 20, -47, 6 }, { 19, 21, 0, 12 }, { 19, 22, 47, 6 },
+	{ 19, 23, -54, 6 }, { 19, 24, 0, 12 }, { 19, 25, 54, 6 }, { 23, 24, 30, 6 },
 }
 
 -- Staircases: the foot is in `low`, the top in `high`; width across, 1 stud rise per step.
@@ -113,13 +113,13 @@ local DOORS = {
 local STAIRS = {
 	-- the imperial stair: from the front of the hall each flight runs straight back, then sweeps a quarter circle
 	-- inward, and the two meet on the bowed landing over the archway to the corridor
-	{ low = 1, high = 10, lx = -27, lz = 38, cx = -21.142, cz = 23.858, arc = true, hx = -7, hz = 18, width = 12, footRun = 6, footSteps = 3, steps = 17 }, -- hall, west flight
-	{ low = 1, high = 10, lx = 27, lz = 38, cx = 21.142, cz = 23.858, arc = true, hx = 7, hz = 18, width = 12, footRun = 6, footSteps = 3, steps = 17 }, -- hall, east flight
+	{ low = 1, high = 10, lx = -22.5, lz = 31.5, cx = -17.96, cz = 20.54, arc = true, hx = -7, hz = 16, width = 8, footRun = 10, footSteps = 5, steps = 17 }, -- hall, west flight
+	{ low = 1, high = 10, lx = 22.5, lz = 31.5, cx = 17.96, cz = 20.54, arc = true, hx = 7, hz = 16, width = 8, footRun = 10, footSteps = 5, steps = 17 }, -- hall, east flight
 	-- the servants' back stair in the north-east corner: laundry -> servants' hall -> maid's room
-	{ low = 22, high = 8, lx = 74.5, lz = -25, hx = 74.5, hz = -45, width = 9 }, -- (9 studs of floor at the foot and at the head)
-	{ low = 8, high = 18, lx = 65.5, lz = -45, hx = 65.5, hz = -25, width = 9 },
+	{ low = 22, high = 8, lx = 66.5, lz = -25, hx = 66.5, hz = -45, width = 9 }, -- (9 studs of floor at the foot and at the head)
+	{ low = 8, high = 18, lx = 57.5, lz = -45, hx = 57.5, hz = -25, width = 9 },
 	-- the secret stair behind the library's bookcases, down to the catacombs
-	{ low = 23, high = 2, lx = -52, lz = 25, hx = -72, hz = 25, width = 8, railTo = 0.75 },
+	{ low = 23, high = 2, lx = -44, lz = 25, hx = -64, hz = 25, width = 8, railTo = 0.75 },
 }
 
 -- The front door of the mansion (outer wall of a room): { room, side, position along the wall }.
@@ -404,7 +404,7 @@ end
 -- A fingerprint of the layout. The house saved in the place stores it, so a stale house
 -- (built before the graph changed) is detected and rebuilt instead of silently disagreeing.
 function HouseGraph.signature(graph: Graph): string
-	local parts = { ("mansion v6 rooms %d"):format(#graph.rooms) }
+	local parts = { ("mansion v7 rooms %d"):format(#graph.rooms) }
 	for _, r in graph.rooms do
 		table.insert(parts, ("%s:%d:%g,%g,%g,%g"):format(r.name, r.level, r.x0, r.z0, r.x1, r.z1))
 	end

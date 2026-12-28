@@ -31,10 +31,11 @@ class Adopt:
         self.here = os.path.dirname(os.path.abspath(os.sys.argv[os.sys.argv.index("--python") + 1]))
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None):
+    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False):
         """at: where the middle of its foot goes. only / skip: parts by name. tone: brightness and saturation. cut: z below which it is taken off (source size, 0 to 1).
         whole: size and place it as if every part of the model were taken. drop: materials left out. lamps(size, faces) picks loose pieces that shine.
-        swap: {material: kit picture} puts our own picture there. hinge: the part of the model whose origin becomes the pivot of the open part()."""
+        swap: {material: kit picture} puts our own picture there. hinge: the part of the model whose origin becomes the pivot of the open part().
+        bare: leaves the model's own candles out and prints where they stood (put the kit's candle there)."""
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, source) if source.endswith("glb") else os.path.join(SRC, source, source + ".gltf"))
         new = [o for o in bpy.data.objects if o not in before]
@@ -76,6 +77,8 @@ class Adopt:
         M = Matrix.Translation(at) @ S @ Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])) @ way
         if pin:
             self.pivots[self.now] = tuple(M @ pin)
+        if bare:
+            self.snuff([bm for m, bm in parts if "flame" not in m.name], M)
         solid = sum(len(f.verts) - 2 for m, bm in parts if not self.kind(m) for f in bm.faces)
         for m, bm in parts:
             bm.transform(M)
@@ -124,6 +127,37 @@ class Adopt:
             o.data.materials.clear()
             o.data.materials.append({"glass": self.glass, "lamp": self.lamp}[kind]() if kind else next((self.own(v) for q, v in (swap or {}).items() if q in m.name), None) or self.stuff(m, tone))
             self.meshes.setdefault((self.now, kind or m.name.split(".")[0]), []).append(o)
+
+    def snuff(self, meshes, M):
+        """Takes the candles (tall thin loose pieces) and their wicks out."""
+        loose = []
+        for bm in meshes:
+            seen = set()
+            for v in bm.verts:
+                if v in seen:
+                    continue
+                todo, group = [v], [v]
+                seen.add(v)
+                while todo:
+                    for e in todo.pop().link_edges:
+                        for r in e.verts:
+                            if r not in seen:
+                                seen.add(r)
+                                todo.append(r)
+                                group.append(r)
+                P = np.array([M @ q.co for q in group])
+                loose.append((bm, group, P.min(0), P.max(0)))
+        sticks = [(lo, hi) for _, g, lo, hi in loose if len(g) > 60 and hi[2] - lo[2] > 5 * max(hi[:2] - lo[:2])]
+        gone = {}
+        for bm, g, lo, hi in loose:
+            for a, b in sticks:
+                if np.linalg.norm((lo + hi - a - b)[:2]) / 2 < max(b[:2] - a[:2]) and lo[2] >= a[2] - 1e-4 and hi[2] > b[2] - .1 * (b[2] - a[2]):
+                    gone.setdefault(bm, []).extend(g)
+                    break
+        for bm, g in gone.items():
+            bmesh.ops.delete(bm, geom=list(set(g)), context="VERTS")
+        for a, b in sticks:
+            print("CANDLE %.3f, %.3f, %.3f, h %.3f r %.3f" % ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2], b[2] - a[2], (b[0] - a[0]) / 2))
 
     def shine(self, bm, lamps):
         """Moves the loose pieces that lamps() picks into the part that glows."""

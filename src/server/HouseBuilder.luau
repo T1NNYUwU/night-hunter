@@ -31,7 +31,7 @@ local HouseGeometry = require(script.Parent.HouseGeometry)
 local Furniture = require(script.Parent.Furniture)
 
 local HOUSE_NAME = "NightHunterHouse"
-local LAYOUT = 6 -- house structure version: 6 = 16-wide corridors and real doors (older houses are rebuilt whole)
+local LAYOUT = 6 -- house structure version (a new number throws the furniture away too): 6 = 16-wide corridors and real doors (older houses are rebuilt whole)
 local ORIGIN = Vector3.new(0, 50, 0)
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 local CLEAR = HouseGraph.CLEAR
@@ -49,22 +49,22 @@ local V = Vector3.new
 -- the stairs arrive.
 local RAILS = {
 	-- the rear balcony, open between the flights where the bowed landing joins it
-	{ -34, 12, -7.3, 12, LEVEL },
-	{ 7.3, 12, 34, 12, LEVEL },
+	{ -27, 12, -7.3, 12, LEVEL },
+	{ 7.3, 12, 27, 12, LEVEL },
 	-- the galleries round the hall: both sides and across the front
-	{ -34, 12, -34, 84, LEVEL },
-	{ 34, 12, 34, 84, LEVEL },
-	{ -34, 84, 34, 84, LEVEL },
+	{ -27, 12, -27, 84, LEVEL },
+	{ 27, 12, 27, 84, LEVEL },
+	{ -27, 84, 27, 84, LEVEL },
 	-- the servants' back stair: the hole in the servants' hall (top reached from the north end) ...
-	{ 70, -45, 70, -25, 0 },
-	{ 70, -25, 79, -25, 0 },
+	{ 62, -45, 62, -25, 0 },
+	{ 62, -25, 71, -25, 0 },
 	-- ... and the hole in the maid's room (top reached from the south end)
-	{ 61, -45, 61, -25, LEVEL },
-	{ 70, -45, 70, -25, LEVEL },
-	{ 61, -45, 70, -45, LEVEL },
+	{ 53, -45, 53, -25, LEVEL },
+	{ 62, -45, 62, -25, LEVEL },
+	{ 53, -45, 62, -45, LEVEL },
 	-- the secret stair in the library (reached from the west end, by the bookcases)
-	{ -72, 29, -52, 29, 0 },
-	{ -52, 21, -52, 29, 0 },
+	{ -64, 29, -44, 29, 0 },
+	{ -44, 21, -44, 29, 0 },
 }
 
 local HouseBuilder = {}
@@ -87,7 +87,7 @@ end
 -- A doorway's frame (jambs + header, a little proud of the wall) and a door standing open; a wide
 -- doorway is an open archway instead: heavy pilasters and a deep header, no door.
 -- wallCF: the doorway's floor centre, local X along the wall, local Z through it.
-local function doorway(parent, wallCF: CFrame, seed: number, width: number, height: number, arch: boolean)
+local function doorway(parent, wallCF: CFrame, seed: number, width: number, height: number, arch: boolean, jamb: number?)
 	local m = Instance.new("Model")
 	m.Name = if arch then "Archway" else "Doorway"
 	local function trim(name, size, offset, color, material)
@@ -120,44 +120,51 @@ local function doorway(parent, wallCF: CFrame, seed: number, width: number, heig
 		trim("Plinth", V(1.2, 0.9, 2.1), V(sx * (width / 2 + 0.5), 0.45, 0), Color3.fromRGB(34, 24, 18))
 	end
 	trim("HeadJamb", V(width, 0.5, 1.5), V(0, height - 0.25, 0))
+	-- the stop the shut leaf rests against: from behind, the frame steps in to the door
+	for _, sx in { -1, 1 } do
+		trim("Stop", V(0.35, height - 0.5, 0.9), V(sx * (width / 2 - 0.67), (height - 0.5) / 2, -0.32))
+	end
+	trim("Stop", V(width - 1, 0.35, 0.9), V(0, height - 0.67, -0.32))
 	trim("Header", V(width + 2, 1, 1.9), V(0, height + 0.5, 0))
 	trim("Pediment", V(width + 3, 0.4, 2.3), V(0, height + 1.2, 0))
 
 	-- The door itself: a Model "Leaf" pivoting on its hinge, shut. DoorService swings it (tag NightHunterDoor).
+	-- It is hung on the frame's +Z face and opens that way only, so an open leaf stands clear of the frame.
 	local rng = Random.new(seed)
 	local side = if rng:NextNumber() < 0.5 then -1 else 1 -- which jamb
+	side = jamb or side
 	local leafW, leafH = width - 0.96, height - 0.5 -- the clear opening, and a hair into the frame all round: no slit of light
-	local hinge = wallCF * CFrame.new(side * (width / 2 - 0.48), 0, 0)
+	local hinge = wallCF * CFrame.new(side * (width / 2 - 0.48), 0, 1.07)
 	local leaf = Instance.new("Model")
 	leaf.Name = "Leaf"
 	local function onLeaf(name, size, offset, color, material)
 		local p = part(leaf, name, size, Vector3.zero, color, material)
-		p.CFrame = hinge * CFrame.new(-side * leafW / 2, 0, 0) * CFrame.new(offset)
+		p.CFrame = hinge * CFrame.new(-side * leafW / 2, 0, -0.46) * CFrame.new(offset)
 		p.CanCollide = false
 		return p
 	end
-	local slab = onLeaf("Slab", V(leafW, leafH, 0.72), V(0, leafH / 2 + 0.02, 0), HouseKit.WOOD, Enum.Material.Wood)
+	local slab = onLeaf("Slab", V(leafW, leafH, 0.9), V(0, leafH / 2 + 0.02, 0), HouseKit.WOOD, Enum.Material.Wood)
 	slab.CanCollide = true
 	local stile = 0.62
 	local rows = { { leafH * 0.25, leafH * 0.3 }, { leafH * 0.68, leafH * 0.42 } } -- { centre, height } of the two panels
 	for _, sz in { -1, 1 } do
 		for _, row in rows do
-			local inset = onLeaf("Panel", V(leafW - stile * 2, row[2], 0.03), V(0, row[1], sz * 0.36), HouseKit.WOOD_DARK, Enum.Material.Wood)
+			local inset = onLeaf("Panel", V(leafW - stile * 2, row[2], 0.03), V(0, row[1], sz * 0.45), HouseKit.WOOD_DARK, Enum.Material.Wood)
 			inset.CanCollide = false
-			onLeaf("PanelRaise", V(leafW - stile * 2 - 0.7, row[2] - 0.7, 0.08), V(0, row[1], sz * 0.4), HouseKit.WOOD, Enum.Material.Wood)
+			onLeaf("PanelRaise", V(leafW - stile * 2 - 0.7, row[2] - 0.7, 0.08), V(0, row[1], sz * 0.49), HouseKit.WOOD, Enum.Material.Wood)
 		end
 		local kx, ky = -side * (leafW / 2 - 0.42), 4.6 -- (the knob on the free edge, away from the hinge)
-		onLeaf("KnobPlate", V(0.34, 1.1, 0.04), V(kx, ky, sz * 0.38), HouseKit.BRASS, Enum.Material.Metal)
-		local knob = onLeaf("Knob", V(0.34, 0.34, 0.34), V(kx, ky + 0.18, sz * 0.56), HouseKit.BRASS, Enum.Material.Metal)
+		onLeaf("KnobPlate", V(0.34, 1.1, 0.04), V(kx, ky, sz * 0.47), HouseKit.BRASS, Enum.Material.Metal)
+		local knob = onLeaf("Knob", V(0.34, 0.34, 0.34), V(kx, ky + 0.18, sz * 0.65), HouseKit.BRASS, Enum.Material.Metal)
 		knob.Shape = Enum.PartType.Ball
-		onLeaf("KnobNeck", V(0.14, 0.14, 0.2), V(kx, ky + 0.18, sz * 0.46), HouseKit.BRASS, Enum.Material.Metal)
+		onLeaf("KnobNeck", V(0.14, 0.14, 0.2), V(kx, ky + 0.18, sz * 0.55), HouseKit.BRASS, Enum.Material.Metal)
 	end
 	for _, y in { leafH * 0.14, leafH * 0.5, leafH * 0.86 } do
-		onLeaf("Hinge", V(0.14, 0.6, 0.8), V(side * (leafW / 2 - 0.02), y, 0), HouseKit.BRASS, Enum.Material.Metal)
+		onLeaf("Hinge", V(0.14, 0.6, 0.94), V(side * (leafW / 2 - 0.02), y, 0), HouseKit.BRASS, Enum.Material.Metal)
 	end
 	if rng:NextNumber() < 0.3 then -- something has been at this one
 		for k = -1, 1 do
-			local mark = onLeaf("Scratch", V(0.07, 2.4 - math.abs(k) * 0.5, 0.02), V(k * 0.28, 6.4, 0.372), Color3.fromRGB(12, 9, 8), Enum.Material.SmoothPlastic)
+			local mark = onLeaf("Scratch", V(0.07, 2.4 - math.abs(k) * 0.5, 0.02), V(k * 0.28, 6.4, 0.465), Color3.fromRGB(12, 9, 8), Enum.Material.SmoothPlastic)
 			mark.CFrame *= CFrame.Angles(0, 0, math.rad(16))
 		end
 	end
@@ -197,7 +204,21 @@ local function buildWall(walls, doors, seg, seed: number)
 	if not seg.entrance then
 		local at = if seg.axisX then V(seg.doorAt, seg.floorY, seg.line) else V(seg.line, seg.floorY, seg.doorAt)
 		local wallCF = CFrame.new(ORIGIN + at) * (if seg.axisX then CFrame.new() else CFrame.Angles(0, math.pi / 2, 0))
-		doorway(doors, wallCF, seed, width, height, HouseGeometry.isArch(seg))
+		-- doors open into the room, not into the corridor
+		local into = HouseGraph.ROOMS[seg.a]
+		local dir = seg.aDir
+		if into.kind == "passage" then
+			into, dir = HouseGraph.ROOMS[seg.b], -dir
+		end
+		if dir < 0 then
+			wallCF *= CFrame.Angles(0, math.pi, 0)
+		end
+		-- hung on the jamb with more wall beside it (an open leaf lies back along that wall)
+		local before = seg.doorAt - (if seg.axisX then into.x0 else into.z0)
+		local after = (if seg.axisX then into.x1 else into.z1) - seg.doorAt
+		local along = wallCF.RightVector:Dot(if seg.axisX then V(1, 0, 0) else V(0, 0, 1))
+		local jamb = if math.abs(before - after) < 2 then nil elseif (after > before) == (along > 0) then 1 else -1
+		doorway(doors, wallCF, seed, width, height, HouseGeometry.isArch(seg), jamb)
 	end
 end
 
@@ -429,7 +450,7 @@ end
 -- pair of columns over the way through to the corridor.
 local function buildBowLanding(parent)
 	local top = LEVEL - 0.03
-	local centre = ORIGIN + V(0, 0, 24)
+	local centre = ORIGIN + V(0, 0, 20)
 	local function disc(name, height, diameter, y, color, material)
 		local p = part(parent, name, V(height, diameter, diameter), Vector3.zero, color, material)
 		p.Shape = Enum.PartType.Cylinder
@@ -437,19 +458,19 @@ local function buildBowLanding(parent)
 		return p
 	end
 	railStyle(true)
-	part(parent, "Landing", V(14, 1.2, 12), ORIGIN + V(0, top - 0.6, 18), CASTLE_STONE, Enum.Material.Wood)
+	part(parent, "Landing", V(14, 1.2, 8), ORIGIN + V(0, top - 0.6, 16), CASTLE_STONE, Enum.Material.Wood)
 	disc("Landing", 1.2, 14, top - 0.62, CASTLE_STONE, Enum.Material.Wood)
 	disc("LandingBand", 0.5, 14.5, top - 1, CASTLE_STONE_DARK, Enum.Material.Wood).CanCollide = false
 	disc("LandingBand", 0.2, 15, top - 1.35, CASTLE_GOLD, Enum.Material.Metal).CanCollide = false
-	local rug = part(parent, "Carpet", V(11.4, 0.06, 12), ORIGIN + V(0, top + 0.03, 18), CARPET_COLOR, Enum.Material.Fabric)
+	local rug = part(parent, "Carpet", V(11.4, 0.06, 8), ORIGIN + V(0, top + 0.03, 16), CARPET_COLOR, Enum.Material.Fabric)
 	rug.CanCollide = false
 	disc("Carpet", 0.06, 11.4, top + 0.02, CARPET_COLOR, Enum.Material.Fabric).CanCollide = false
 	railStyle(true, true)
 	local r, pieces = 6.7, 7
 	for j = 1, pieces do
 		local a0, a1 = math.pi * (j - 1) / pieces, math.pi * j / pieces
-		local p = V(math.cos(a0) * r, LEVEL, 24 + math.sin(a0) * r)
-		local q = V(math.cos(a1) * r, LEVEL, 24 + math.sin(a1) * r)
+		local p = V(math.cos(a0) * r, LEVEL, 20 + math.sin(a0) * r)
+		local q = V(math.cos(a1) * r, LEVEL, 20 + math.sin(a1) * r)
 		balustrade(parent, p, q, 4.4, false, false)
 	end
 	railStyle(false)

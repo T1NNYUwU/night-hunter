@@ -1,6 +1,6 @@
 --!nonstrict
 -- The doors of the mansion. Every doorway (HouseBuilder) has a Model "Leaf" tagged NightHunterDoor,
--- pivoting on its hinge. Shut, it blocks you; E swings it away from you and it comes to rest nearly flat
+-- pivoting on its hinge. Shut, it blocks you; E swings it into the room and it comes to rest nearly flat
 -- against the wall, so an open door is never in the way.
 --
 -- The hunter pushes through any shut door in its path (the creak is your warning). Doors are scenery for
@@ -55,14 +55,11 @@ local function swing(door, target: number)
 	end)
 end
 
--- Swings away from whoever stands at `from`.
-local function open(door, from: Vector3)
-	local z = door.hinge:PointToObjectSpace(from).Z
-	-- the leaf reaches out along -side (local X), so a yaw of +a takes its tip toward local Z = side
-	local away = if z >= 0 then -1 else 1
+-- Swings to the side it is hung on (local +Z), clear of its frame.
+local function open(door)
 	door.isOpen = true
 	door.prompt.ActionText = "Close"
-	swing(door, away * door.side * OPEN_ANGLE)
+	swing(door, door.side * OPEN_ANGLE) -- (the leaf reaches out along -side: a yaw of +a takes its tip toward local Z = side)
 end
 
 local function close(door)
@@ -104,11 +101,10 @@ function DoorService.start(house)
 				moving = false,
 			}
 			prompt.Triggered:Connect(function(player)
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if door.isOpen then
 					close(door)
-				elseif root then
-					open(door, root.Position)
+				elseif player.Character then
+					open(door)
 				end
 			end)
 			table.insert(doors, door)
@@ -138,16 +134,16 @@ function DoorService.start(house)
 					for _, door in doors do
 						local d = root and (door.at - root.Position).Magnitude
 						if d and not door.isOpen and d > 12 and d < 60 then
-							table.insert(near, { door = door, from = root.Position })
+							table.insert(near, door)
 						end
 					end
 				end
 				local pick = near[1] and near[rng:NextInteger(1, #near)]
 				if pick then
-					open(pick.door, pick.from)
+					open(pick)
 					task.delay(6, function()
-						if pick.door.isOpen then
-							close(pick.door)
+						if pick.isOpen then
+							close(pick)
 						end
 					end)
 				end
@@ -164,7 +160,7 @@ function DoorService.start(house)
 				for _, door in doors do
 					local delta = door.at - pos
 					if not door.isOpen and math.abs(delta.Y) < 8 and delta.Magnitude < HUNTER_REACH then
-						open(door, pos)
+						open(door)
 					end
 				end
 			end
