@@ -17,3 +17,17 @@ Thumbs.db
 out/
 backend/*.egg-info/
 .impeccable/
+
+# Blender: old saves
+*.blend1
+__pycache__/
+
+# Free models and textures: blender/_kit/fetch.py downloads them again
+blender/_src/
+
+# Blender: only the build scripts and the asset ids are kept here; models and pictures stay on the computer (3 GB)
+blender/**/*.blend
+blender/**/*.fbx
+blender/**/*.png
+blender/**/*.jpg
+blender/**/*.mp4

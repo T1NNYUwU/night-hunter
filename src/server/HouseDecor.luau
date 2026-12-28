@@ -346,7 +346,7 @@ local function ceilingLight(parent, origin, room)
 	end
 	local flicker = FLICKER_ROOMS[room.id]
 	if CHANDELIER_ROOMS[room.id] then
-		local template = HouseKit.libraryModel("Chandelier")
+		local template = HouseKit.libraryModel("NH_Chandelier")
 		local scale = if room.id == 10 then 1.4 else 0.75
 		local drop = if room.id == 10 then 4 else 1.5 -- the hall's chandelier hangs from a long chain
 		local h = 5
@@ -357,32 +357,6 @@ local function ceilingLight(parent, origin, room)
 			chandelier:PivotTo(at(0, CLEAR - drop - h, 0))
 			chandelier.Name = "Chandelier"
 			chandelier.Parent = m
-			-- its bulbs (the model's Neon parts) are slim flame-shaped lamps, alight, with a crystal drop under each;
-			-- the bright glass gold of the rest is old dark gilt
-			for _, d in chandelier:GetDescendants() do
-				if d:IsA("ParticleEmitter") then
-					d.Enabled = false
-				elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then
-					local long = math.max(d.Size.X, d.Size.Y, d.Size.Z)
-					local function slim(v)
-						return if v == long then v else v * 0.55
-					end
-					d.Size = V(slim(d.Size.X), slim(d.Size.Y), slim(d.Size.Z))
-					d.Color = Color3.fromRGB(255, 204, 136)
-					d.Transparency = 0
-					d.CastShadow = false
-					local drop = box(chandelier, "Crystal", V(0.26, 0.62, 0.26) * scale, CFrame.new(d.Position - V(0, long * 0.5 + 0.75 * scale, 0)), Color3.fromRGB(226, 232, 240), Enum.Material.Glass, false)
-					drop.Transparency = 0.25
-					drop.Reflectance = 0.35
-					drop.CastShadow = false
-					local mesh = Instance.new("SpecialMesh")
-					mesh.MeshType = Enum.MeshType.Sphere
-					mesh.Parent = drop
-				elseif d:IsA("BasePart") and d.Transparency < 1 then
-					d.Material = Enum.Material.Metal
-					d.Color = Color3.fromRGB(92, 72, 40)
-				end
-			end
 		end
 		-- a brass chain of real links and a ceiling rose (a plain dark bar read as something hanging there)
 		local links = math.max(2, math.floor(drop / 0.55))
@@ -400,29 +374,20 @@ local function ceilingLight(parent, origin, room)
 		end
 		return
 	end
-	-- the room's ceiling light: a brass fitting with a frosted glass bowl hung on chains (AssetLibrary.Asset_CeilingLight)
+	-- the room's ceiling light: a brass fitting with a frosted glass bowl hung on chains (AssetLibrary.NH_Asset_CeilingLight)
 	local lit = LIT_ROOMS[room.id]
 	local glowAt = at(0, CLEAR - 2.6, 0)
-	local template = HouseKit.libraryModel("Asset_CeilingLight")
+	local template = HouseKit.libraryModel("NH_Asset_CeilingLight")
 	if template then
 		local lamp = template:Clone()
 		lamp:PivotTo(at(0, CLEAR - (template:GetAttribute("Size") or V(3, 3.6, 3)).Y, 0))
 		lamp.Name = "Lamp"
 		for _, d in lamp:GetDescendants() do
-			if d:IsA("MeshPart") and d:GetFullName():lower():find("bowl") then
+			if d.Name == "bowl" then
 				glowAt = d.CFrame
-				if lit then -- the bowl itself glows
-					for _, c in d:GetChildren() do
-						if c:IsA("SurfaceAppearance") then
-							c:Destroy()
-						end
-					end
-					d.TextureID = ""
-					d.Material = Enum.Material.Neon
-					d.Color = Color3.fromRGB(255, 200, 130)
-					d.Transparency = 0.1
-					d.CastShadow = false
-				end
+			elseif d.Name == "Bulbs" and not lit then -- a dead lamp
+				d.Material = Enum.Material.Glass
+				d.Color = Color3.fromRGB(40, 36, 30)
 			end
 		end
 		lamp.Parent = m
@@ -472,28 +437,16 @@ local function sconces(parent, origin, room, segments, takenOn)
 			local face = best.line + dir * 0.62
 			local pos = origin + (if best.axisX then V(along, room.floorY + 7.5, face) else V(face, room.floorY + 7.5, along))
 			local cf = CFrame.lookAt(pos, pos + (if best.axisX then V(0, 0, dir) else V(dir, 0, 0))) -- (-Z = out from the wall)
-			local brass, dark = Color3.fromRGB(96, 76, 42), Color3.fromRGB(60, 46, 26)
-			local function piece(name, size, offset, color, rot)
-				return box(m, name, size, cf * CFrame.new(offset) * (rot or CFrame.new()), color, Enum.Material.Metal, false)
+			local template = HouseKit.libraryModel("NH_Wallsconce")
+			if template then
+				local bracket = template:Clone()
+				bracket:PivotTo(cf)
+				for _, d in bracket:GetChildren() do
+					d.Parent = m
+				end
+				bracket:Destroy()
 			end
-			local function round(name, height, dia, offset, color, material)
-				local p = box(m, name, V(height, dia, dia), cf * CFrame.new(offset) * CFrame.Angles(0, 0, math.pi / 2), color, material or Enum.Material.Metal, false)
-				p.Shape = Enum.PartType.Cylinder
-				return p
-			end
-			piece("SconcePlate", V(0.9, 2.3, 0.12), V(0, 0, 0), dark)
-			piece("SconcePlateBoss", V(0.56, 1.7, 0.1), V(0, 0, -0.1), brass)
-			for _, y in { 1.25, -1.25 } do
-				local knob = piece("SconceFinial", V(0.32, 0.32, 0.32), V(0, y, -0.02), brass)
-				knob.Shape = Enum.PartType.Ball
-			end
-			piece("SconceArm", V(0.12, 0.12, 0.62), V(0, -0.5, -0.42), brass, CFrame.Angles(math.rad(-28), 0, 0))
-			piece("SconceArm", V(0.12, 0.12, 0.5), V(0, -0.66, -0.92), brass)
-			piece("SconceArm", V(0.12, 0.12, 0.42), V(0, -0.52, -1.24), brass, CFrame.Angles(math.rad(62), 0, 0))
-			round("SconcePan", 0.08, 0.72, V(0, -0.3, -1.3), brass)
-			round("SconceCup", 0.24, 0.34, V(0, -0.16, -1.3), dark)
-			round("SconceCandle", 1, 0.24, V(0, 0.44, -1.3), DIRTY_WHITE, Enum.Material.SmoothPlastic)
-			HouseKit.flame(m, cf * CFrame.new(0, 0.94, -1.3), 0.36, 18)
+			HouseKit.flame(m, cf * CFrame.new(0, 1.4, -1.3), 0.36, 18)
 			m.WorldPivot = cf
 		end
 	end
@@ -534,7 +487,7 @@ local function stains(m, origin, room)
 end
 
 local function cobwebs(m, origin, room)
-	local template = HouseKit.libraryModel("Cobwebs")
+	local template = HouseKit.libraryModel("NH_Cobwebs")
 	if not template then
 		return
 	end

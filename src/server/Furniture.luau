@@ -27,7 +27,7 @@ local DIRTY_WHITE, BRASS, METAL, WARM_LIGHT = HouseKit.DIRTY_WHITE, HouseKit.BRA
 local WALL_FACE, WALL_YAW = HouseKit.WALL_FACE, HouseKit.WALL_YAW
 
 local Furniture = {}
-Furniture.VERSION = 21 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
+Furniture.VERSION = 22 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
 Furniture.HIDE_TAG = "NightHunterHideSpot"
 
 local V = Vector3.new
@@ -1192,64 +1192,64 @@ local function item(size, color, material, build, asset, extra)
 end
 
 local CATALOG = {
-	bed = item(V(5.5, 5.6, 8.1), WOOD_DARK, Enum.Material.Wood, builders.bed, "Asset_Bed"),
-	fourPoster = item(V(8.4, 12.5, 11.4), WOOD_DARK, Enum.Material.Wood, builders.fourPoster),
-	ironBed = item(V(3.8, 4.6, 8), METAL, Enum.Material.Metal, builders.ironBed),
-	childBed = item(V(3.4, 3.8, 4.7), WOOD_LIGHT, Enum.Material.Wood, builders.childBed, "Asset_ChildBed"),
-	shelf = item(V(11, 11.5, 2.6), WOOD_DARK, Enum.Material.Wood, builders.shelf),
-	cabinet = item(V(4.6, 9, 2.4), WOOD, Enum.Material.Wood, builders.cabinet),
-	drawer = item(V(6.6, 4, 3), WOOD, Enum.Material.Wood, builders.drawer),
-	chair = item(V(2.7, 5.6, 2.8), WOOD, Enum.Material.Wood, builders.chair),
-	armchair = item(V(3.2, 4.4, 3.2), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.armchair, "Asset_Armchair"),
-	smallTable = item(V(3, 2.6, 2), WOOD, Enum.Material.Wood, builders.smallTable),
-	counter = item(V(14, 3.5, 2.4), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.counter),
-	sink = item(V(2.2, 0.2, 1.6), METAL, Enum.Material.Metal, builders.sink),
-	stove = item(V(2.6, 3.2, 2.4), METAL, Enum.Material.Metal, builders.stove),
-	fridge = item(V(3, 7, 2.6), Color3.fromRGB(200, 205, 200), Enum.Material.SmoothPlastic, builders.fridge),
-	vanity = item(V(4, 3.2, 2), WOOD_DARK, Enum.Material.Wood, builders.vanity),
-	dressingTable = item(V(6.5, 9.1, 2.34), WOOD_DARK, Enum.Material.Wood, builders.dressingTable),
-	toilet = item(V(1.8, 1.8, 2.4), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.toilet),
-	bathtub = item(V(7, 2.6, 3.8), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.bathtub, "Bathtub"),
-	barrel = item(V(2.4, 3, 2.4), WOOD, Enum.Material.Wood, builders.barrel),
-	pedestal = item(V(1.4, 3, 1.4), DIRTY_WHITE, Enum.Material.Marble, builders.pedestal),
-	clock = item(V(2.7, 10, 1.8), WOOD_DARK, Enum.Material.Wood, builders.clock),
-	fireplace = item(V(9.4, 15, 3.4), Color3.fromRGB(110, 100, 96), Enum.Material.Brick, builders.fireplace),
-	crib = item(V(4.1, 3.4, 2.7), WOOD_LIGHT, Enum.Material.Wood, builders.crib, "Asset_Crib"),
-	rockingHorse = item(V(1, 3.4, 4), Color3.fromRGB(180, 150, 120), Enum.Material.Wood, builders.rockingHorse),
-	toyBlocks = item(V(3.6, 0.8, 1.6), BRASS, Enum.Material.SmoothPlastic, builders.toyBlocks),
-	boxPile = item(V(3, 3.4, 4), Color3.fromRGB(150, 120, 80), Enum.Material.Cardboard, builders.boxPile),
-	candle = item(V(0.3, 1.2, 0.3), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.candle),
-	candelabra = item(V(0.9, 3.2, 0.9), BRASS, Enum.Material.Metal, builders.candelabra, "Candelabra"),
-	painting = item(V(3, 4, 0.6), BRASS, Enum.Material.Metal, builders.painting, nil, { wallHung = true }),
-	mirror = item(V(3, 4.8, 0.6), BRASS, Enum.Material.Metal, builders.mirror, nil, { wallHung = true }),
-	candlesticks = item(V(1.4, 2.1, 0.5), BRASS, Enum.Material.Metal, builders.candle, "Decor_Candlesticks"),
-	rug = item(V(8, 0.07, 6), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.rug),
+	bed = item(V(4.5, 4.6, 6.2), WOOD_DARK, Enum.Material.Wood, builders.bed, "NH_bed"),
+	fourPoster = item(V(5.6, 8.4, 7.6), WOOD_DARK, Enum.Material.Wood, builders.fourPoster, "NH_fourPoster"),
+	ironBed = item(V(3.2, 3.9, 6.8), METAL, Enum.Material.Metal, builders.ironBed, "NH_ironBed"),
+	childBed = item(V(3.4, 3.8, 4.7), WOOD_LIGHT, Enum.Material.Wood, builders.childBed, "NH_childBed"),
+	shelf = item(V(7.7, 8, 1.8), WOOD_DARK, Enum.Material.Wood, builders.shelf, "NH_shelf"),
+	cabinet = item(V(4.6, 6.9, 2.4), WOOD, Enum.Material.Wood, builders.cabinet, "NH_cabinet"),
+	drawer = item(V(4.2, 3.3, 2), WOOD, Enum.Material.Wood, builders.drawer, "NH_drawer"),
+	chair = item(V(2, 3.5, 2), WOOD, Enum.Material.Wood, builders.chair, "NH_chair"),
+	armchair = item(V(2.8, 3.5, 2.5), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.armchair, "NH_armchair"),
+	smallTable = item(V(2.1, 2.1, 1.6), WOOD, Enum.Material.Wood, builders.smallTable, "NH_smallTable"),
+	counter = item(V(12.6, 3.1, 2.3), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.counter, "NH_counter", { stretch = true }),
+	sink = item(V(2, 1, 1.5), METAL, Enum.Material.Metal, builders.sink, "NH_sink"),
+	stove = item(V(2.2, 3.2, 2.4), METAL, Enum.Material.Metal, builders.stove, "NH_stove"),
+	fridge = item(V(2.5, 6, 2.2), Color3.fromRGB(200, 205, 200), Enum.Material.SmoothPlastic, builders.fridge, "NH_fridge"),
+	vanity = item(V(4, 3.2, 2.1), WOOD_DARK, Enum.Material.Wood, builders.vanity, "NH_vanity"),
+	dressingTable = item(V(4.4, 6.2, 1.7), WOOD_DARK, Enum.Material.Wood, builders.dressingTable, "NH_dressingTable"),
+	toilet = item(V(1.4, 2.7, 1.9), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.toilet, "NH_toilet"),
+	bathtub = item(V(5.6, 2.1, 3), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.bathtub, "NH_bathtub"),
+	barrel = item(V(2.6, 3, 2.6), WOOD, Enum.Material.Wood, builders.barrel, "NH_barrel"),
+	pedestal = item(V(1.5, 3, 1.5), DIRTY_WHITE, Enum.Material.Marble, builders.pedestal, "NH_pedestal"),
+	clock = item(V(2.1, 7.3, 1.4), WOOD_DARK, Enum.Material.Wood, builders.clock, "NH_clock"),
+	fireplace = item(V(9.4, 15, 3.6), Color3.fromRGB(110, 100, 96), Enum.Material.Brick, builders.fireplace, "NH_fireplace"),
+	crib = item(V(4.1, 3.4, 2.7), WOOD_LIGHT, Enum.Material.Wood, builders.crib, "NH_crib"),
+	rockingHorse = item(V(3.6, 3.4, 1.4), Color3.fromRGB(180, 150, 120), Enum.Material.Wood, builders.rockingHorse, "NH_rockingHorse"),
+	toyBlocks = item(V(3.6, 0.8, 1.4), BRASS, Enum.Material.SmoothPlastic, builders.toyBlocks, "NH_toyBlocks"),
+	boxPile = item(V(3.2, 2.6, 3.8), Color3.fromRGB(150, 120, 80), Enum.Material.Cardboard, builders.boxPile, "NH_boxPile"),
+	candle = item(V(0.3, 1.2, 0.3), DIRTY_WHITE, Enum.Material.SmoothPlastic, builders.candle, "NH_candle"),
+	candelabra = item(V(1.2, 2.4, 1.1), BRASS, Enum.Material.Metal, builders.candelabra, "NH_Candelabra"),
+	painting = item(V(3, 4, 0.24), BRASS, Enum.Material.Metal, builders.painting, "NH_painting", { wallHung = true }),
+	mirror = item(V(3.1, 4.8, 0.16), BRASS, Enum.Material.Metal, builders.mirror, "NH_mirror", { wallHung = true }),
+	candlesticks = item(V(2.4, 1.7, 0.4), BRASS, Enum.Material.Metal, builders.candle, "NH_candlesticks"),
+	rug = item(V(6, 0.05, 9), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.rug, "NH_rug", { stretch = true }),
 	sofa = item(V(8, 4, 3), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.armchair),
-	piano = item(V(12.4, 7.9, 12.7), Color3.fromRGB(22, 20, 22), Enum.Material.Wood, block(true), "Asset_Piano"),
-	wineRack = item(V(9, 7, 2), WOOD_DARK, Enum.Material.Wood, builders.wineRack),
-	boiler = item(V(6, 9, 6), Color3.fromRGB(70, 64, 60), Enum.Material.CorrodedMetal, builders.boiler),
-	coffin = item(V(4.5, 2, 12), WOOD_DARK, Enum.Material.Wood, block(true), "Asset_Coffin"),
+	piano = item(V(8.2, 5.2, 8.4), Color3.fromRGB(22, 20, 22), Enum.Material.Wood, block(true), "NH_piano"),
+	wineRack = item(V(8.1, 6.3, 1.8), WOOD_DARK, Enum.Material.Wood, builders.wineRack, "NH_wineRack"),
+	boiler = item(V(6.1, 9, 6.1), Color3.fromRGB(70, 64, 60), Enum.Material.CorrodedMetal, builders.boiler, "NH_boiler"),
+	coffin = item(V(2.9, 1.3, 7.8), WOOD_DARK, Enum.Material.Wood, block(true), "NH_coffin"),
 	slab = item(V(4, 3.2, 8), Color3.fromRGB(150, 154, 152), Enum.Material.Metal, builders.slab),
-	fountain = item(V(9, 5, 9), Color3.fromRGB(120, 116, 108), Enum.Material.Limestone, builders.fountain),
-	planter = item(V(2.4, 4, 2.4), Color3.fromRGB(112, 64, 46), Enum.Material.Slate, builders.planter),
-	clothesline = item(V(20, 8, 1), Color3.fromRGB(150, 150, 146), Enum.Material.Fabric, builders.clothesline),
-	longTable = item(V(4.5, 3.3, 6.7), WOOD_DARK, Enum.Material.Wood, builders.longTable),
+	fountain = item(V(9, 5, 9), Color3.fromRGB(120, 116, 108), Enum.Material.Limestone, builders.fountain, "NH_fountain"),
+	planter = item(V(2.4, 4, 2.3), Color3.fromRGB(112, 64, 46), Enum.Material.Slate, builders.planter, "NH_planter"),
+	clothesline = item(V(20, 8, 1), Color3.fromRGB(150, 150, 146), Enum.Material.Fabric, builders.clothesline, "NH_clothesline"),
+	longTable = item(V(3.6, 2.6, 5.4), WOOD_DARK, Enum.Material.Wood, builders.longTable, "NH_longTable"),
 	-- Library art only (nothing is drawn in "blocks" style):
-	cobweb = item(V(15.2, 2.8, 15.7), DIRTY_WHITE, Enum.Material.Fabric, nil, "Cobwebs", { assetOnly = true }),
-	antlers = item(V(2.8, 3.9, 1.8), BRASS, Enum.Material.Metal, nil, "Decor_Antlers", { assetOnly = true, wallHung = true }),
+	cobweb = item(V(15.3, 2.7, 15.8), DIRTY_WHITE, Enum.Material.Fabric, nil, "NH_Cobwebs", { assetOnly = true }),
+	antlers = item(V(3, 2.8, 2.8), BRASS, Enum.Material.Metal, nil, "NH_antlers", { assetOnly = true, wallHung = true }),
 	suitOfArmor = item(V(3.1, 7.2, 2.5), METAL, Enum.Material.Metal, builders.suitOfArmor, "Asset_ArmorBust"), -- (the generated fluted armour on its stand; parts if missing)
-	standingCandelabra = item(V(2.6, 7, 1.6), BRASS, Enum.Material.Metal, builders.standingCandelabra),
-	statuette = item(V(1.7, 3.4, 1.7), DIRTY_WHITE, Enum.Material.Marble, builders.statuette),
+	standingCandelabra = item(V(2.3, 6, 1.3), BRASS, Enum.Material.Metal, builders.standingCandelabra, "NH_standingCandelabra"),
+	statuette = item(V(1.1, 2.4, 1.1), DIRTY_WHITE, Enum.Material.Marble, builders.statuette, "NH_statuette"),
 	-- generated library pieces (AssetLibrary): no block version
-	gardenBench = item(V(6, 3.6, 2.4), METAL, Enum.Material.Metal, nil, "Asset_GardenBench", { assetOnly = true }),
-	displayCase = item(V(4, 7, 2.2), WOOD_DARK, Enum.Material.Wood, nil, "Asset_DisplayCase", { assetOnly = true }),
-	foldingScreen = item(V(6, 6.5, 1.4), WOOD_DARK, Enum.Material.Wood, nil, "Asset_FoldingScreen", { assetOnly = true }),
-	wineCask = item(V(5, 5.6, 6), WOOD, Enum.Material.Wood, nil, "Asset_WineCask", { assetOnly = true }),
-	sarcophagus = item(V(4, 3.8, 9), DIRTY_WHITE, Enum.Material.Slate, nil, "Asset_Sarcophagus", { assetOnly = true }),
-	workbench = item(V(7, 4.2, 3), WOOD, Enum.Material.Wood, nil, "Asset_Workbench", { assetOnly = true }),
-	washtub = item(V(4.4, 4, 3), WOOD, Enum.Material.Wood, nil, "Asset_Washtub", { assetOnly = true }),
-	meatRack = item(V(6, 7.5, 2.2), METAL, Enum.Material.Metal, nil, "Asset_MeatRack", { assetOnly = true }),
-	mourner = item(V(2.6, 7, 2.6), DIRTY_WHITE, Enum.Material.Slate, nil, "Asset_Mourner", { assetOnly = true }),
+	gardenBench = item(V(5.1, 3.1, 1.9), METAL, Enum.Material.Metal, nil, "NH_gardenBench", { assetOnly = true }),
+	displayCase = item(V(5.4, 6.6, 2), WOOD_DARK, Enum.Material.Wood, nil, "NH_displayCase", { assetOnly = true }),
+	foldingScreen = item(V(5.6, 6.5, 1.4), WOOD_DARK, Enum.Material.Wood, nil, "NH_foldingScreen", { assetOnly = true }),
+	wineCask = item(V(5, 5.6, 6), WOOD, Enum.Material.Wood, nil, "NH_wineCask", { assetOnly = true }),
+	sarcophagus = item(V(4, 3.7, 9), DIRTY_WHITE, Enum.Material.Slate, nil, "NH_sarcophagus", { assetOnly = true }),
+	workbench = item(V(5.2, 3.5, 2.2), WOOD, Enum.Material.Wood, nil, "NH_workbench", { assetOnly = true }),
+	washtub = item(V(3.2, 3.1, 2.4), WOOD, Enum.Material.Wood, nil, "NH_washtub", { assetOnly = true }),
+	meatRack = item(V(6, 7.5, 2.2), METAL, Enum.Material.Metal, nil, "NH_meatRack", { assetOnly = true }),
+	mourner = item(V(4.3, 7.2, 4.5), DIRTY_WHITE, Enum.Material.Slate, nil, "NH_mourner", { assetOnly = true }),
 }
 
 function Furniture.size(kind: string): Vector3
@@ -1277,14 +1277,74 @@ local function artSize(roomId: number, side: string, along: number, w: number, h
 	return math.min(w * shape[1], 9), math.min(h * shape[2], 7.4)
 end
 
--- Library models are normalised: bottom-centre Root, front -Z, Size attribute. Measured exception:
--- none needed for the pieces above.
-local function placeAsset(model, entry, base, scale)
-	local template = HouseKit.libraryModel(entry.asset)
-	if not template then
-		return false
+-- The fireplace of each room, what hangs over its mantel and what stands on it: { model, position from the
+-- fireplace's foot, turn, scale }. The numbers come from blender/_kit/mantels.py.
+local FIREPLACES = {
+	[2] = { "NH_fireplaceOak", { "antlers", V(0, 11.07, -0.57), 0, 1.25 }, { "bookPile", V(2.4, 7.1, -0.55), 12, 1 }, { "mantelClock", V(0, 7.1, -0.5), 0, 1 }, { "oilLamp", V(-2.5, 7.1, -0.55), 0, 0.9 } },
+	[3] = { "NH_fireplace", { "painting3", V(0, 10.62, 0.55), 0, 0.9 }, { "Candelabra", V(3.1, 7.1, -0.7), 0, 1 }, { "goblets", V(-1.2, 7.1, -0.6), 0, 1 }, { "Candelabra", V(-3.1, 7.1, -0.7), 0, 1 } },
+	[4] = { "NH_fireplaceOak", { "trophy", V(0, 10.62, 0.16), 0, 1.2 }, { "candle", V(2.9, 7.1, -0.6), 0, 1 }, { "candle", V(2.45, 7.1, -0.75), 40, 0.7 }, { "bookPile", V(-2.4, 7.1, -0.55), -15, 1 } },
+	[13] = { "NH_fireplace", { "mirror", V(0, 10.62, 0.55), 0, 1 }, { "vase", V(2.7, 7.1, -0.6), 0, 1 }, { "candlesticks", V(-2.5, 7.1, -0.6), -8, 0.85 } },
+	[15] = { "NH_fireplaceGrey", { "oilLamp", V(2.6, 7.1, -0.6), 0, 0.9 }, { "statuette", V(0, 7.1, -0.6), 0, 1 }, { "candle", V(-2.6, 7.1, -0.6), 0, 0.8 } },
+	[16] = { "NH_fireplaceBlack", { "painting", V(0, 10.62, 0.55), 0, 1.12 }, { "Candelabra", V(3.1, 7.1, -0.7), 0, 1 }, { "bust", V(-3.1, 7.1, -0.65), -18, 1 } },
+}
+
+-- Which library model a piece uses, and (for a picture) the image to put in its frame instead of the painted portrait.
+local function assetFor(kind: string, entry, room: number, opts): (string?, number?)
+	if kind == "shelf" and opts.empty then
+		return "NH_shelfEmpty"
+	elseif kind == "fireplace" and FIREPLACES[room] then
+		return FIREPLACES[room][1]
+	elseif kind == "painting" then
+		pictureTurn += 1
+		local wide = opts.size and opts.size.X / opts.size.Y > 1.15
+		local images = if wide then PICTURES_DARK else PICTURES_TALL
+		local frame = if wide then "NH_painting3" elseif pictureTurn % 4 < 2 then "NH_painting" else "NH_painting2"
+		return frame, if pictureTurn % 2 == 0 then images[pictureTurn // 2 % #images + 1] else nil
 	end
+	return entry.asset
+end
+
+-- A flame on each candle of a library model (their tips were measured into its FlameTips attribute).
+local function lightCandles(model, template, base, scale)
+	local tips = template:GetAttribute("FlameTips")
+	for i, tip in if tips then string.split(tips, ";") else {} do
+		local c = string.split(tip, ",")
+		HouseKit.flame(model, base * CFrame.new(tonumber(c[1]) * scale, tonumber(c[2]) * scale, tonumber(c[3]) * scale), 0.34, if i == 1 then 9 else 3)
+	end
+end
+
+-- The fire on the hearth and the room's own things on the mantel.
+local function dressFireplace(model, base, room)
+	local embers = box(model, "Embers", V(2.4, 0.15, 0.9), base * CFrame.new(0, 0.86, 0.35), Color3.fromRGB(255, 84, 24), Enum.Material.Neon, false)
+	embers.CastShadow = false
+	light(embers, Color3.fromRGB(255, 120, 60), 15, 0.6, true)
+	HouseKit.hearth(embers)
+	for i, spec in FIREPLACES[room] or {} do
+		local template = i > 1 and HouseKit.libraryModel("NH_" .. spec[1])
+		if template then
+			local cf = base * CFrame.new(spec[2]) * CFrame.Angles(0, math.rad(spec[3]), 0)
+			local c = template:Clone()
+			c:ScaleTo(spec[4])
+			c:PivotTo(cf * CFrame.new(template.WorldPivot.Position * spec[4]))
+			c.Parent = model
+			lightCandles(model, template, cf, spec[4])
+		end
+	end
+end
+
+-- Library models are normalised: pivot at the bottom centre (wall-hung: at the middle), front -Z, Size attribute.
+-- `stretch` (Vector3): the size to pull the model to, for a rug or a counter cut to its room.
+local function placeAsset(model, template, base, scale, stretch)
 	local c = template:Clone()
+	if stretch then
+		local by = stretch / template:GetAttribute("Size")
+		for _, p in c:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Size *= by
+				p.Position *= by
+			end
+		end
+	end
 	if scale ~= 1 then
 		c:ScaleTo(c:GetScale() * scale)
 	end
@@ -1293,7 +1353,6 @@ local function placeAsset(model, entry, base, scale)
 		child.Parent = model
 	end
 	c:Destroy()
-	return true
 end
 
 local allow = nil -- (Furniture.topUp: which pieces of the layout to build)
@@ -1310,32 +1369,44 @@ local function makePiece(folder, kind: string, room: number, base: CFrame, style
 	end
 	local model = Instance.new("Model")
 	model.Name = (opts.name or kind:sub(1, 1):upper() .. kind:sub(2))
-	local usedAsset = false
-	if style == "assets" and entry.asset then
-		local template = HouseKit.libraryModel(entry.asset)
-		local assetSize = template and template:GetAttribute("Size")
-		if entry.wallHung and opts.size and assetSize then
-			scale = opts.size.Y / assetSize.Y -- a picture asked for at this height
+	local asset, image = assetFor(kind, entry, room, opts)
+	local template = style == "assets" and asset and HouseKit.libraryModel(asset)
+	local usedAsset = template ~= nil and template ~= false
+	if usedAsset then
+		local assetSize = template:GetAttribute("Size")
+		local at, stretch = base, nil
+		if opts.size and assetSize then
+			if entry.wallHung then
+				scale = math.min(opts.size.X / assetSize.X, opts.size.Y / assetSize.Y) -- a picture that fits this space
+			elseif entry.stretch then
+				stretch = opts.size
+				if kind == "rug" then -- (its long side runs along Z)
+					stretch = V(math.min(opts.size.X, opts.size.Z), assetSize.Y, math.max(opts.size.X, opts.size.Z))
+					at = if opts.size.X > opts.size.Z then base * CFrame.Angles(0, math.pi / 2, 0) else base
+				end
+			end
 		end
-		usedAsset = placeAsset(model, entry, base, scale)
-	end
-	if not usedAsset then
+		placeAsset(model, template, at, scale, stretch)
+		if image then
+			local picture = part(model, base, "Picture", V(assetSize.X - 0.26, assetSize.Y - 0.26, 0.04) * scale, V(0, 0, 0), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+			picture.Transparency = 1
+			picture.CastShadow = false
+			local decal = Instance.new("Decal")
+			decal.Texture = "rbxassetid://" .. image
+			decal.Face = Enum.NormalId.Front
+			decal.Parent = picture
+		end
+		if kind == "fireplace" then
+			dressFireplace(model, base, room)
+		end
+		lightCandles(model, template, base, scale)
+	else
 		if not entry.build then
 			model:Destroy()
 			return nil
 		end
 		local size = opts.size or entry.size * scale
 		entry.build(model, base, size, entry, opts)
-	end
-	-- Lights on art pieces still need the candle glow when an asset replaced the builder.
-	if usedAsset and kind == "candelabra" then
-		-- a flame on each of the asset's candles (their tips were measured into the FlameTips attribute)
-		local template = HouseKit.libraryModel(entry.asset)
-		local tips = template and template:GetAttribute("FlameTips") or "0,3.2,0"
-		for i, tip in string.split(tips, ";") do
-			local c = string.split(tip, ",")
-			HouseKit.flame(model, base * CFrame.new(tonumber(c[1]) * scale, tonumber(c[2]) * scale, tonumber(c[3]) * scale), 0.34, if i == 1 then 9 else 3)
-		end
 	end
 	model.WorldPivot = base
 	-- Collision: nothing to snag on (see WALK_THROUGH).
@@ -1363,6 +1434,8 @@ local function makePiece(folder, kind: string, room: number, base: CFrame, style
 	model:SetAttribute("Room", room)
 	model:SetAttribute("New", if allow then true else nil)
 	model:SetAttribute("Placeholder", not usedAsset)
+	model:SetAttribute("AskedSize", opts.size) -- (Furniture.remake builds it the same way again)
+	model:SetAttribute("Empty", opts.empty)
 	model.Parent = folder
 	return model
 end
@@ -1382,11 +1455,13 @@ local function faceDist(room, side: string): number
 	return room.z1 - c.Z - WALL_FACE
 end
 
+local buildHideSpot -- (below)
+
 local function makeHideSpot(folder, node, origin, room)
 	local base0 = placer(origin + room.center)
 	local rel = node.pos - room.center
 	local kind = node.spot or "wardrobe"
-	local name = if kind == "table" then "HideTable" else "HideWardrobe"
+	local name = if kind == "table" then "NH_HideTable" else "NH_HideWardrobe"
 	local template = HouseKit.libraryModel(name)
 	local depth = if template then (template:GetAttribute("Size") or V(5, 8, 2.6)).Z else 2.6
 	-- how far the model reaches behind its pivot (the wardrobe's body sits toward its back): it must clear the wall
@@ -1405,6 +1480,13 @@ local function makeHideSpot(folder, node, origin, room)
 		local z = if side == "N" then -d elseif side == "S" then d else rel.Z
 		base = base0(x, 0, z, WALL_YAW[side])
 	end
+	return buildHideSpot(folder, kind, node.id, node.room, base)
+end
+
+function buildHideSpot(folder, kind: string, nodeId, roomId: number, base: CFrame)
+	local name = if kind == "table" then "NH_HideTable" else "NH_HideWardrobe"
+	local template = HouseKit.libraryModel(name)
+	local depth = if template then template:GetAttribute("Size").Z else 2.6
 	local spot
 	if template then
 		spot = template:Clone()
@@ -1416,22 +1498,6 @@ local function makeHideSpot(folder, node, origin, room)
 		warn("[NightHunter] AssetLibrary." .. name .. " is missing: this hiding spot cannot be used.")
 	end
 	local pivot = spot:GetPivot()
-	-- the library wardrobe's handles are boxes sticking straight out: replace them with slim brass pulls on the doors
-	for _, doorName in { "DoorL", "DoorR" } do
-		local door = spot:FindFirstChild(doorName)
-		local panel = door and door:FindFirstChild("Panel")
-		if panel then
-			for _, child in door:GetChildren() do
-				if child.Name == "Handle" then
-					child:Destroy()
-				end
-			end
-			local toSeam = if doorName == "DoorL" then 1 else -1
-			local cf = panel.CFrame * CFrame.new(toSeam * (panel.Size.X / 2 - 0.3), 0.55, -panel.Size.Z / 2 - 0.06)
-			box(door, "Pull", V(0.12, 1.3, 0.12), cf, BRASS, Enum.Material.Metal, false)
-			box(door, "PullPlate", V(0.26, 1.7, 0.04), cf * CFrame.new(0, 0, 0.05), HouseKit.BRASS:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Metal, false)
-		end
-	end
 	local function marker(markerName, cf)
 		local p = box(spot, markerName, V(0.4, 0.4, 0.4), cf, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
 		p.Transparency = 1
@@ -1448,20 +1514,25 @@ local function makeHideSpot(folder, node, origin, room)
 		marker("Eye", pivot * CFrame.new(0, 5.2, -depth / 2 - 0.12)) -- the gap between the doors
 	end
 	spot.Name = if kind == "table" then "Hiding table" else "Hiding wardrobe"
-	spot:SetAttribute("Node", node.id)
+	spot:SetAttribute("Node", nodeId)
 	spot:SetAttribute("Kind", kind)
-	spot:SetAttribute("Room", node.room)
+	spot:SetAttribute("Room", roomId)
 	spot:SetAttribute("Placeholder", false)
 	spot.Parent = folder
 	CollectionService:AddTag(spot, Furniture.HIDE_TAG)
 	return spot
 end
 
--- What stands against each wall in the default layout: spans["<room><side>"] = { { from, to }, ... } in house
--- coordinates. The shell uses it to keep windows and sconces clear of fireplaces, wardrobes and pictures.
 -- Rebuild one placed piece from the current builders, where it stands (after a builder changed: no reseed needed).
 function Furniture.remake(model: Model, style: string?): Model?
-	local new = makePiece(model.Parent, model:GetAttribute("Kind"), model:GetAttribute("Room"), model:GetPivot(), style or "assets", { name = model.Name })
+	local kind, room = model:GetAttribute("Kind"), model:GetAttribute("Room")
+	local new
+	if CollectionService:HasTag(model, Furniture.HIDE_TAG) then
+		new = buildHideSpot(model.Parent, kind, model:GetAttribute("Node"), room, model:GetPivot())
+	else
+		local opts = { name = model.Name, size = model:GetAttribute("AskedSize"), empty = model:GetAttribute("Empty") }
+		new = makePiece(model.Parent, kind, room, model:GetPivot(), style or "assets", opts)
+	end
 	if new then
 		model:Destroy()
 	end
@@ -1528,6 +1599,8 @@ function Furniture.topUp(root: Instance, graph, origin: Vector3, relay: { [numbe
 	return added
 end
 
+-- What stands against each wall in the default layout: spans["<room><side>"] = { { from, to }, ... } in house
+-- coordinates. The shell uses it to keep windows and sconces clear of fireplaces, wardrobes and pictures.
 function Furniture.wallSpans(graph)
 	local spans = {}
 	local function add(room, side: string, along: number, half: number)
@@ -1610,9 +1683,8 @@ function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 			w, h = artSize(roomId, side, along, w, h, opts.kind)
 			opts.size = V(w, h, 0.6)
 			local entry = CATALOG[opts.kind or "painting"]
-			local template = style == "assets" and entry.asset and HouseKit.libraryModel(entry.asset)
-			local assetSize = template and template:GetAttribute("Size")
-			local depth = if assetSize then assetSize.Z * h / assetSize.Y else 0.6
+			local fit = math.min(w / entry.size.X, h / entry.size.Y)
+			local depth = if style == "assets" and entry.asset then entry.size.Z * fit else 0.6
 			local d = faceDist(room, side) - depth / 2 - 0.12 -- (clear of the 0.1-thick wallpaper)
 			local x = if side == "W" then -d elseif side == "E" then d else along
 			local z = if side == "N" then -d elseif side == "S" then d else along

@@ -68,9 +68,9 @@ end
 
 rooms[2] = function(f) -- Library. Doors E (to the hall, z +10), N (to the study, x +15) · secret stair along the north (x -14..+10, z -12.5..-7.5) · reading table (0, 2)
 	f.wall("shelf", "S", -6)
-	f.wall("shelf", "S", 6.5, { scale = 0.7 })
-	f.wall("shelf", "E", -4, { scale = 0.7 })
-	f.wall("shelf", "W", -3, { scale = 0.7 }) -- the bookcase by the secret stair
+	f.wall("shelf", "S", 6.5)
+	f.wall("shelf", "E", -4)
+	f.wall("shelf", "W", -3) -- the bookcase by the secret stair
 	f.wall("fireplace", "W", 7)
 	f.piece("armchair", -8, 7.8, 90, { color = GREEN })
 	f.piece("candelabra", 0, 2, 0, { y = HIDE_TABLE_TOP })
@@ -98,7 +98,7 @@ rooms[4] = function(f) -- Study. Doors N (corridor, x 0), S (library, x +15), E 
 	f.piece("chair", 3, 4.4, 0)
 	f.piece("candelabra", 3, 0, 180, { y = HIDE_TABLE_TOP })
 	f.wall("shelf", "N", -10)
-	f.wall("shelf", "N", 10, { scale = 0.7 })
+	f.wall("shelf", "N", 10)
 	f.wall("fireplace", "W", 0)
 	f.wall("clock", "S", 6)
 	f.rug(3, 0, 12, 9, RED)
@@ -123,8 +123,8 @@ rooms[5] = function(f) -- Ballroom. Archway S (corridor), doors W, E (z 0) · wa
 end
 
 rooms[6] = function(f) -- Kitchen. Doors N (corridor), S (dining), both x 0 · table (-4, 1) · pantry W (+5)
-	f.wall("counter", "N", -11, { scale = 0.85 })
-	f.piece("sink", -11, -7, 0, { y = 3.5 })
+	f.wall("counter", "N", -11, { size = Vector3.new(11.9, 3.1, 2.3) })
+	f.piece("sink", -11, -7, 0, { y = 3.1 })
 	f.wall("stove", "N", 7)
 	f.wall("fridge", "N", 13)
 	f.piece("chair", -8.8, 1, -90)
@@ -132,7 +132,7 @@ rooms[6] = function(f) -- Kitchen. Doors N (corridor), S (dining), both x 0 · t
 	f.wall("barrel", "S", -9)
 	f.wall("barrel", "S", -11.6)
 	f.wall("cabinet", "S", 10)
-	f.wall("shelf", "E", 0, { scale = 0.7 })
+	f.wall("shelf", "E", 0)
 end
 
 rooms[7] = function(f) -- Conservatory (glass walls, moonlit). Doors E (ballroom, z 0), S (corridor, x 0) · potting cabinet W (+9)
@@ -165,7 +165,7 @@ rooms[8] = function(f) -- Servants' Hall. Doors W (ballroom, z 0), S (corridor, 
 	f.wall("cabinet", "W", 12)
 	f.wall("shelf", "N", -12, { empty = true })
 	f.wall("clock", "S", -14)
-	f.wall("counter", "N", 2, { scale = 0.7 })
+	f.wall("counter", "N", 2, { size = Vector3.new(9.8, 3.1, 2.3) })
 	f.wall("barrel", "S", 8)
 	f.wall("barrel", "S", 10.6)
 	f.piece("boxPile", -22, 13, 0, { seed = 8 })
@@ -175,7 +175,7 @@ rooms[9] = function(f) -- Main Corridor (136 x 16). Doors on both sides; nothing
 	f.rug(0, 0, 124, 7, RED)
 	f.wall("clock", "N", -30)
 	f.wall("drawer", "N", -38)
-	f.piece("candlesticks", -38, -5.6, 0, { y = 4 })
+	f.piece("candlesticks", -38, -5.6, 0, { y = 3.3 })
 	f.wall("chair", "N", 15)
 	f.wall("chair", "N", 40, { sheet = true })
 	for _, x in { -35, 35 } do
@@ -223,7 +223,7 @@ rooms[11] = function(f) -- Upper Corridor (136 x 16)
 	f.rug(0, 0, 124, 7, BLUE)
 	f.wall("clock", "N", 30)
 	f.wall("drawer", "N", -38)
-	f.piece("candle", -38, -5.6, 0, { y = 4 })
+	f.piece("candle", -38, -5.6, 0, { y = 3.3 })
 	f.wall("chair", "N", -15)
 	f.wall("chair", "N", 40)
 	f.wall("cabinet", "S", 35)
@@ -242,7 +242,7 @@ end
 rooms[12] = function(f) -- Nursery (36 x 20). Doors N (corridor) and S (lady's bedroom), both x 0; E (balcony, z -3) · wardrobe S (+10)
 	f.wall("childBed", "W", -5.5)
 	f.wall("smallTable", "W", 0)
-	f.piece("candle", -15.6, 0, 0, { y = 2.6 })
+	f.piece("candle", -15.6, 0, 0, { y = 2.1 })
 	f.wall("childBed", "W", 5.5)
 	f.wall("crib", "N", -11)
 	f.wall("drawer", "N", 10.5)
@@ -258,7 +258,7 @@ end
 rooms[13] = function(f) -- Lady's Bedroom (36 x 28). Doors N (nursery, x 0), E (side gallery, z 0) · wardrobe N (+12)
 	f.wall("fourPoster", "S", 0, { color = PURPLE })
 	f.wall("smallTable", "S", -6.6)
-	f.piece("candle", -6.6, 12, 0, { y = 2.6 })
+	f.piece("candle", -6.6, 12, 0, { y = 2.1 })
 	f.wall("fireplace", "W", -4)
 	f.wall("drawer", "W", 8.5)
 	f.wall("dressingTable", "N", -11)
@@ -280,12 +280,12 @@ rooms[14] = function(f) -- Bathroom. Doors N (corridor), S (guest bedroom), both
 	f.piece("chair", 10, 5, 200)
 	f.piece("foldingScreen", -3.6, 1, 90)
 	f.wall("smallTable", "S", -10)
-	f.piece("candle", -10, 7.9, 0, { y = 2.6 })
+	f.piece("candle", -10, 7.9, 0, { y = 2.1 })
 	f.wall("drawer", "S", 9)
 	f.rug(-8, 1, 6, 10, Color3.fromRGB(120, 130, 128))
 	f.piece("standingCandelabra", -12, -5, 0)
 	f.piece("washtub", 6, 6, 0)
-	f.wall("shelf", "N", 10, { scale = 0.7 })
+	f.wall("shelf", "N", 10)
 	f.art("N", -10, 3.5, 4.5, Color3.fromRGB(60, 50, 46))
 end
 
@@ -293,7 +293,7 @@ rooms[15] = function(f) -- Guest Bedroom. Doors N (bathroom, x 0), W (side galle
 	f.wall("bed", "S", -6, { sheet = true })
 	f.wall("bed", "S", 6, { color = GREEN })
 	f.wall("smallTable", "S", 0)
-	f.piece("candle", 0, 12, 0, { y = 2.6 })
+	f.piece("candle", 0, 12, 0, { y = 2.1 })
 	f.wall("fireplace", "E", -4)
 	f.wall("drawer", "N", 10)
 	f.piece("armchair", 9, -4, -90, { color = GREEN, sheet = true })
@@ -305,7 +305,7 @@ rooms[16] = function(f) -- Master Bedroom (58 x 38), the largest room upstairs. 
 	f.wall("fourPoster", "N", 0, { color = BLUE })
 	for _, x in { -6.6, 6.6 } do
 		f.wall("smallTable", "N", x)
-		f.piece("candle", x, -16.9, 0, { y = 2.6 })
+		f.piece("candle", x, -16.9, 0, { y = 2.1 })
 	end
 	f.wall("fireplace", "E", 0)
 	for _, z in { -4.5, 4.5 } do -- a pair of armchairs by the fire
@@ -317,7 +317,7 @@ rooms[16] = function(f) -- Master Bedroom (58 x 38), the largest room upstairs. 
 	f.wall("dressingTable", "W", -15)
 	f.wall("cabinet", "S", -14)
 	f.wall("cabinet", "S", 14)
-	f.wall("shelf", "S", 22, { scale = 0.7 })
+	f.wall("shelf", "S", 22)
 	f.wall("clock", "S", -22)
 	f.rug(0, -5, 24, 18, BLUE)
 	f.rug(16, 0, 8, 14, RED)
@@ -364,7 +364,7 @@ rooms[18] = function(f) -- Maid's Room. Door S (corridor, x 0) · back stair dow
 	f.piece("boxPile", -16, 12, 0, { seed = 18 })
 	f.wall("cabinet", "S", -18)
 	f.wall("dressingTable", "W", 8)
-	f.wall("shelf", "S", -8, { scale = 0.7, empty = true })
+	f.wall("shelf", "S", -8, { empty = true })
 	f.rug(-10, -6, 16, 12, DUSTY)
 end
 
@@ -374,8 +374,8 @@ rooms[19] = function(f) -- Service Tunnel (136 x 16)
 	for _, x in { -64, -34, 30, 62 } do
 		f.wall("barrel", "N", x)
 	end
-	f.wall("shelf", "S", -30, { empty = true, scale = 0.7 })
-	f.wall("shelf", "S", 30, { empty = true, scale = 0.7 })
+	f.wall("shelf", "S", -30, { empty = true })
+	f.wall("shelf", "S", 30, { empty = true })
 	f.piece("boxPile", -20, 5, 0, { seed = 19 })
 	f.piece("boxPile", 16, -5, 0, { seed = 91 })
 	f.wall("cabinet", "S", 45)
@@ -391,10 +391,10 @@ rooms[20] = function(f) -- Boiler Room. Doors E (cellar, z 0), S (tunnel, x 0) �
 	f.piece("barrel", 19, -12, 0)
 	f.piece("barrel", 19, -9.5, 0)
 	f.wall("shelf", "N", 8, { empty = true })
-	f.wall("shelf", "N", -14, { empty = true, scale = 0.7 })
+	f.wall("shelf", "N", -14, { empty = true })
 	f.piece("boxPile", -20, 10, 0, { seed = 31 })
 	f.piece("barrel", -24, -14, 0)
-	f.wall("counter", "S", 16, { scale = 0.7 })
+	f.wall("counter", "S", 16, { size = Vector3.new(9.8, 3.1, 2.3) })
 	f.wall("workbench", "E", -10)
 	f.wall("workbench", "W", -8)
 	f.wall("cabinet", "S", -14)
@@ -416,10 +416,10 @@ end
 rooms[22] = function(f) -- Laundry. Doors W (cellar, z 0), S (tunnel, x 0) · back stair up on the east (x +16..+22) · wardrobe W (-12)
 	f.piece("clothesline", -3, -6, 0)
 	f.piece("clothesline", -3, 3, 0)
-	f.piece("bathtub", -8, -15, 0, { scale = 0.7 })
+	f.piece("bathtub", -8, -15, 0)
 	f.piece("boxPile", 9, 13, 0, { seed = 22 })
 	f.wall("counter", "N", -19)
-	f.wall("shelf", "N", 6, { empty = true, scale = 0.7 })
+	f.wall("shelf", "N", 6, { empty = true })
 	f.wall("cabinet", "W", 8)
 	f.piece("barrel", -24, 13, 0)
 	f.piece("barrel", -21.5, 13.5, 0)
@@ -429,13 +429,13 @@ rooms[22] = function(f) -- Laundry. Doors W (cellar, z 0), S (tunnel, x 0) · ba
 end
 
 rooms[23] = function(f) -- Catacombs. Measured from (-50, 38). Doors N (tunnel, x 0), E (crypt, z -8) · the secret stair comes down along x -14..+8, z -16.5..-11.5 · niche S (+10)
-	f.piece("coffin", 0, -1, 0, { scale = 0.8 })
+	f.piece("coffin", 0, -1, 0)
 	f.wall("shelf", "W", 2, { empty = true })
 	f.wall("shelf", "W", -28, { empty = true })
-	f.wall("shelf", "N", -10, { empty = true, scale = 0.7 })
+	f.wall("shelf", "N", -10, { empty = true })
 	f.piece("candle", 4, 3, 0)
-	f.piece("coffin", 9, -28, 90, { scale = 0.8 })
-	f.piece("coffin", -9, 5.5, 90, { scale = 0.7, sheet = true })
+	f.piece("coffin", 9, -28, 90)
+	f.piece("coffin", -9, 5.5, 90, { sheet = true })
 	f.piece("pedestal", -13, -30, 0)
 	f.piece("candelabra", -13, -30, 0, { y = 3 })
 	f.piece("sarcophagus", -12, -24, 0)
@@ -444,10 +444,10 @@ end
 
 rooms[24] = function(f) -- Crypt (the lair). Archway N, door W (z +6) · wardrobes S (±26). The lair is in the middle.
 	for _, x in { -22, 22 } do
-		f.piece("coffin", x, -8, 0, { scale = 0.7 })
-		f.piece("coffin", x, 10, 0, { scale = 0.7 })
+		f.piece("coffin", x, -8, 0)
+		f.piece("coffin", x, 10, 0)
 	end
-	f.piece("coffin", 0, 18, 90, { scale = 0.7, sheet = true })
+	f.piece("coffin", 0, 18, 90, { sheet = true })
 	for _, x in { -14, 14 } do
 		f.piece("standingCandelabra", x, 20, 0)
 	end

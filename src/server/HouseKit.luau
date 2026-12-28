@@ -239,11 +239,11 @@ end
 local LIGHTS = {
 	["Ceiling light/Bulb"] = { 0.8, 28, true },
 	["Chandelier/ChandelierGlow"] = { 0.9, nil, true },
-	["Chandelier/Meshes/Funnel Connector 1"] = false, -- the model's own lamp: ChandelierGlow is the chandelier's light
+	["Fireplace/Flame"] = false, -- candles on the mantel: the fire below them is the light
 	["Wall sconce/Flame"] = { 0.8, 14 },
 	["StandingCandelabra/Flame"] = { 0.9, 14, false, true }, -- one light for its five candles, not five
 	["Candelabra/Flame"] = { 0.7, 11, false, true },
-	["Candlesticks/Particle"] = { 0.6, 10 },
+	["Candlesticks/Flame"] = { 0.6, 10, false, true },
 	["Candle/Flame"] = { 0.5, 9 },
 	["Fireplace/Embers"] = { 1, 18 },
 }
