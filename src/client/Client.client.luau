@@ -134,11 +134,13 @@ local function label(props)
 	return l
 end
 
-local info = label({ bg = 0.35, frame = UDim2.fromOffset(280, 80), pos = UDim2.fromOffset(12, 48), alignX = Enum.TextXAlignment.Left, alignY = Enum.TextYAlignment.Top })
+local info = label({ bg = 0.35, frame = UDim2.fromOffset(280, 64), pos = UDim2.fromOffset(12, 48), alignX = Enum.TextXAlignment.Left, alignY = Enum.TextYAlignment.Top })
 local padding = Instance.new("UIPadding")
 padding.PaddingLeft = UDim.new(0, 10)
 padding.PaddingTop = UDim.new(0, 8)
+padding.PaddingBottom = UDim.new(0, 8)
 padding.Parent = info
+info.AutomaticSize = Enum.AutomaticSize.Y -- grows with its text (fuse nights name the rooms); 64 is the least
 local wallet = label({ bg = 0.35, frame = UDim2.fromOffset(280, 26), pos = UDim2.fromOffset(12, 116), size = 13, color = Color3.fromRGB(255, 220, 150), alignX = Enum.TextXAlignment.Left })
 local walletPadding = Instance.new("UIPadding")
 walletPadding.PaddingLeft = UDim.new(0, 10)
@@ -433,6 +435,19 @@ task.spawn(function()
 				else
 					light.Brightness = base
 				end
+				-- a flame shrinks and stretches with its light, and goes out with it
+				local foot = light.Parent:FindFirstChild("Foot")
+				if foot then
+					local lit = light.Brightness > 0
+					local shape = light.Parent:FindFirstChildOfClass("SpecialMesh")
+					if shape then
+						shape.Scale = if lit then Vector3.new(1, 0.7 + 0.3 * light.Brightness / base + rng:NextNumber(-0.08, 0.08), 1) else Vector3.zero
+					end
+					local tongue = foot:FindFirstChild("Tongue")
+					if tongue then
+						tongue.Enabled = lit
+					end
+				end
 			end
 		end
 		task.wait(0.12)
@@ -509,6 +524,9 @@ while true do
 		whereText,
 		state:GetAttribute("ObjectiveText") or ""
 	)
+	local infoHeight = info.AbsoluteSize.Y -- the lines under the box move down with it
+	wallet.Position = UDim2.fromOffset(12, 52 + infoHeight)
+	debugInfo.Position = UDim2.fromOffset(12, 82 + infoHeight)
 
 	-- Wallet line: coins, the relics, the key, and the adrenaline timer (items show in the hotbar).
 	local parts = { ("%d coins"):format(player:GetAttribute("Coins") or 0) }

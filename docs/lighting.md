@@ -64,6 +64,14 @@ mostly darkness, a cold blue-grey fill, small warm pools.
   it (centre 3.5); the four bright ones cast shadows. Spill 0.35 / range 10 at the lens. Bounce: a point light 1.5 studs in front of the lit
   surface, tinted half by its colour, up to 0.45, fading to nothing at 55 studs.
 
+## Moving fire
+
+`HouseKit.ignite` runs right after `relight` on every server start, so the saved house gets it without a rebuild.
+
+- Every `Flame` (candles, sconces, altar, lair): one thin tongue of particles, about four alive, on the attachment `Foot`.
+  The client lets the flame shrink and stretch with its light, and puts it out when the hunter kills the light.
+- Every `Embers` (fireplaces): `Flames`, `Heart`, `Sparks`, `Smoke`, and the looped `Crackle` sound (players only; the hunter does not hear it).
+
 ## Sources
 
 - [Until Dawn: creating the atmosphere](https://www.mcvuk.com/development-news/creating-the-atmosphere-of-until-dawn/) (pools of warm light against flat torch beams)

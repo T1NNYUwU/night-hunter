@@ -16,5 +16,9 @@ return {
 	wind = "rbxassetid://9118747853", -- "Rumble Ambience Interior Wind Turbo Shaft 5" (Pro Sound Effects), a low howl through the house at night
 	whisper = "rbxassetid://109589086076673", -- "Ghost Whisper" (Iiosakail), now and then, somewhere near you
 	noiseMaker = "rbxassetid://9113087543", -- "Alarm Buzzer 2" (Pro Sound Effects), the thrown alarm clock ringing
+	fuseHum = "rbxassetid://9112889082", -- "Transformer Hum 1" (Pro Sound Effects), looped on every broken fuse box
+	fuseArc = "rbxassetid://9114237705", -- "Electric Arcing 6" (Pro Sound Effects), a broken fuse box spitting now and then
+	fuseFixed = "rbxassetid://9119717074", -- "Switch Circuit Breaker Clicks 5" (Pro Sound Effects), the breaker thrown back in
+	hearth = "rbxassetid://9112780193", -- "Fireplace Constant Burning Flame 1" (Pro Sound Effects), looped on every lit fireplace
 	hunterGrowl = "rbxassetid://2184044761", -- "Monster Growl" (Freesound, ztrees1), when it charges and when it catches you
 }

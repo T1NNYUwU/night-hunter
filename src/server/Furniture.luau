@@ -1048,20 +1048,7 @@ builders.fireplace = function(m, base, size)
 	local embers = part(m, base, "Embers", V(2.6, 0.2, 1.3), V(0, 0.4, inside), Color3.fromRGB(255, 84, 24), Enum.Material.Neon, false)
 	embers.CastShadow = false
 	light(embers, Color3.fromRGB(255, 120, 60), 15, 0.6, true)
-	local fire = Instance.new("ParticleEmitter")
-	fire.Texture = "rbxasset://textures/particles/fire_main.dds"
-	fire.Color = ColorSequence.new(Color3.fromRGB(255, 190, 110), Color3.fromRGB(255, 70, 20))
-	fire.LightEmission = 0.9
-	fire.LightInfluence = 0
-	fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.3), NumberSequenceKeypoint.new(1, 0.25) })
-	fire.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
-	fire.Lifetime = NumberRange.new(0.45, 0.8)
-	fire.Rate = 26
-	fire.Speed = NumberRange.new(1.5, 2.6)
-	fire.SpreadAngle = Vector2.new(10, 10)
-	fire.Rotation = NumberRange.new(-30, 30)
-	fire.EmissionDirection = Enum.NormalId.Top
-	fire.Parent = embers
+	HouseKit.hearth(embers)
 	-- the overmantel, panelled in dark wood to the cornice
 	local panelY, panelH = (5.05 + h - 0.6) / 2, h - 0.6 - 5.05
 	part(m, base, "Overmantel", V(w - 1.4, panelH, 0.2), V(0, panelY, front - 0.02), WOOD_DARK)

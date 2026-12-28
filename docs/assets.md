@@ -38,6 +38,9 @@ HouseDecor จะใช้กล่องแทนให้อัตโนมั
 | บรรยากาศกลางคืน | 138890398994853 | "Horror Cinematic Dark Scary Ambience" — DistrokidOfficial | โหลดได้ ยาว 199.7 วิ |
 | หัวใจเต้น | 9043365842 | "HEARTBEAT 02 96BPM" — APM Music | โหลดได้ ยาว 60.1 วิ |
 | ฝีเท้าปีศาจ | 9114166413 | "Dragon Footsteps 23" — Pro Sound Effects | โหลดได้ ยาว 0.6 วิ (วนซ้ำ) |
+| กล่องไฟเสียคราง (วน) | 9112889082 | "Transformer Hum 1" — Pro Sound Effects | โหลดได้ ยาว 36 วิ (วนซ้ำ) |
+| กล่องไฟช็อตเป็นพักๆ | 9114237705 | "Electric Arcing 6" — Pro Sound Effects | โหลดได้ ยาวไม่ถึง 2 วิ |
+| ซ่อมกล่องไฟเสร็จ | 9119717074 | "Switch Circuit Breaker Clicks 5" — Pro Sound Effects | โหลดได้ ยาวไม่ถึง 2 วิ |
 | คำราม / jumpscare | 2184044761 | "Monster Growl" — อัปโหลดโดย WesFluff จาก Freesound (ztrees1) | โหลดได้ ยาว 4.4 วิ |
 
 ถ้าจะเผยแพร่เกมจริง ควรตรวจสัญญาอนุญาตของเสียงจาก Freesound อีกครั้ง หรือเปลี่ยนเป็นเสียงจากไลบรารีทางการ

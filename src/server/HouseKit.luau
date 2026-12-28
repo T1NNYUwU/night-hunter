@@ -4,6 +4,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
+local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
 
 local HouseKit = {}
 
@@ -67,6 +68,140 @@ function HouseKit.light(parent, color, range, brightness, flicker, shadows)
 	return l
 end
 
+-- One layer of fire. `spec` holds the ParticleEmitter's own properties.
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local function emitter(parent, name, spec)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Texture = FIRE
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.EmissionDirection = Enum.NormalId.Top
+	for key, value in spec do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+local function fade(...)
+	local keys = {}
+	for i, k in { ... } do
+		keys[i] = NumberSequenceKeypoint.new(k[1], k[2])
+	end
+	return NumberSequence.new(keys)
+end
+
+local FLAME_COLORS = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 226, 160)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 160, 62)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 50, 14)),
+})
+
+-- Makes the candle flame `part` move: a thin tongue of fire licks up around it. About four particles alive a candle.
+local function burn(part: BasePart)
+	if part:FindFirstChild("Foot") then
+		return
+	end
+	local h = part.Size.Y / 0.8 -- (the flame's height: see HouseKit.flame)
+	part.Transparency = 0.45 -- the block is only the glow inside the moving flame
+	local foot = Instance.new("Attachment")
+	foot.Name = "Foot"
+	foot.Position = Vector3.new(0, -part.Size.Y * 0.4, 0)
+	foot.Parent = part
+	emitter(foot, "Tongue", {
+		Color = FLAME_COLORS,
+		Size = fade({ 0, h * 0.4 }, { 0.3, h * 0.55 }, { 1, 0 }),
+		Transparency = fade({ 0, 0.5 }, { 0.25, 0.15 }, { 1, 1 }),
+		Lifetime = NumberRange.new(0.28, 0.45),
+		Rate = 11,
+		Speed = NumberRange.new(h * 1.4, h * 2.2),
+		SpreadAngle = Vector2.new(4, 4),
+		Rotation = NumberRange.new(-12, 12),
+		LockedToPart = true,
+	})
+end
+
+-- The fire on the hearth: tall flames, a hot heart, sparks and a little smoke, all from the bed of embers.
+function HouseKit.hearth(embers: BasePart)
+	if embers:FindFirstChild("Heart") then
+		return
+	end
+	for _, d in embers:GetChildren() do
+		if d:IsA("ParticleEmitter") then
+			d:Destroy() -- the single flame that older houses were saved with
+		end
+	end
+	emitter(embers, "Flames", {
+		Color = FLAME_COLORS,
+		Size = fade({ 0, 0.9 }, { 0.25, 1.5 }, { 1, 0.2 }),
+		Transparency = fade({ 0, 0.7 }, { 0.2, 0.25 }, { 0.7, 0.6 }, { 1, 1 }),
+		Lifetime = NumberRange.new(0.5, 0.95),
+		Rate = 22,
+		Speed = NumberRange.new(1.4, 2.8),
+		SpreadAngle = Vector2.new(9, 9),
+		Rotation = NumberRange.new(-20, 20),
+		RotSpeed = NumberRange.new(-25, 25),
+	})
+	emitter(embers, "Heart", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 214, 130), Color3.fromRGB(255, 120, 30)),
+		Size = fade({ 0, 0.7 }, { 1, 0.15 }),
+		Transparency = fade({ 0, 0.4 }, { 1, 1 }),
+		Lifetime = NumberRange.new(0.25, 0.5),
+		Rate = 14,
+		Speed = NumberRange.new(0.8, 1.6),
+		SpreadAngle = Vector2.new(6, 6),
+		ZOffset = 0.2,
+	})
+	emitter(embers, "Sparks", {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 70, 10)),
+		Size = fade({ 0, 0.09 }, { 1, 0.02 }),
+		Transparency = fade({ 0, 0 }, { 0.8, 0.2 }, { 1, 1 }),
+		Lifetime = NumberRange.new(0.7, 1.4),
+		Rate = 3,
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(22, 22),
+		Drag = 1.2,
+	})
+	emitter(embers, "Smoke", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(40, 36, 34)),
+		LightEmission = 0,
+		LightInfluence = 0.6,
+		Size = fade({ 0, 0.6 }, { 1, 1.8 }),
+		Transparency = fade({ 0, 1 }, { 0.3, 0.86 }, { 1, 1 }),
+		Lifetime = NumberRange.new(1, 1.6),
+		Rate = 3,
+		Speed = NumberRange.new(1.6, 2.4),
+		SpreadAngle = Vector2.new(8, 8),
+	})
+	-- Only players hear it: the hunter reacts to emitSound, never to a Sound instance.
+	local crackle = Instance.new("Sound")
+	crackle.Name = "Crackle"
+	crackle.SoundId = Sounds.hearth
+	crackle.Looped = true
+	crackle.Volume = 0.35
+	crackle.RollOffMode = Enum.RollOffMode.InverseTapered
+	crackle.RollOffMinDistance = 6
+	crackle.RollOffMaxDistance = 40
+	crackle.Parent = embers
+	crackle:Play()
+end
+
+-- Lights the moving fire on every flame under `root`. Runs with relight, so the saved house has it too.
+function HouseKit.ignite(root: Instance)
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Name == "Flame" or d.Name == "AltarFlame" then
+				burn(d)
+			elseif d.Name == "Embers" then
+				HouseKit.hearth(d)
+			end
+		end
+	end
+end
+
 -- A candle's flame: small, a deep orange teardrop with a pale heart on a black wick, standing on `foot` (the wick's
 -- base). `size` = its height (0.3 for a candle). Every one lights its surroundings a little; `range` widens it.
 function HouseKit.flame(parent, foot: CFrame, size: number?, range: number?)
@@ -87,6 +222,7 @@ function HouseKit.flame(parent, foot: CFrame, size: number?, range: number?)
 	local outer = blob("Flame", Vector3.new(h * 0.3, h * 0.8, h * 0.3), h * 0.55, Color3.fromRGB(255, 118, 24), 0.12)
 	blob("FlameCore", Vector3.new(h * 0.14, h * 0.36, h * 0.14), h * 0.4, Color3.fromRGB(255, 214, 120), 0)
 	HouseKit.light(outer, HouseKit.WARM_LIGHT, range or 7, HouseKit.CANDLE_BRIGHTNESS, true)
+	burn(outer)
 	return outer
 end
 

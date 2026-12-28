@@ -712,6 +712,7 @@ function HouseBuilder.ensure(graph)
 	local furnitureRoot = house.root:FindFirstChild("Furniture")
 	HouseKit.applyTints(furnitureRoot)
 	HouseKit.relight(house.root)
+	HouseKit.ignite(house.root)
 	if furnitureRoot:GetAttribute("Version") ~= Furniture.VERSION then
 		print(("[NightHunter] Furniture in this place is layout v%s, the code's default is v%s. Yours is kept; reseed it only if you want the new default."):format(tostring(furnitureRoot:GetAttribute("Version")), tostring(Furniture.VERSION)))
 	end

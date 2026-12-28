@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local Items = require(Shared:WaitForChild("Items"))
+local Sounds = require(Shared:WaitForChild("Sounds"))
 local OpponentModel = require(Shared:WaitForChild("OpponentModel"))
 local DefaultModel = require(Shared:WaitForChild("DefaultModel"))
 local Config = require(script.Parent.Config)
@@ -238,11 +239,19 @@ function NightCycle.start(house)
 	local frontDoorHome = if frontDoor then frontDoor:GetPivot() else nil
 	local pillar = house.root:FindFirstChild("Pillar", true)
 
+	local brokenFuses = {} -- [room] = true while its fuse box is broken
+
 	local function objectiveText(): string
 		if objective == "supplies" then
 			return ("Collect supply crates  %d / %d"):format(progress, goal)
 		elseif objective == "power" then
-			return ("Fix the fuse boxes  %d / %d"):format(progress, goal)
+			local rooms = {}
+			for room in brokenFuses do
+				table.insert(rooms, HouseDecor.THEMES[room].name)
+			end
+			table.sort(rooms)
+			local where = if #rooms > 0 then "\nHumming in: " .. table.concat(rooms, ", ") else ""
+			return ("Fix the fuse boxes  %d / %d%s"):format(progress, goal, where)
 		elseif stage == "door" then
 			return "You have the key: open the FRONT DOOR in the hall and escape"
 		elseif stage == "key" then
@@ -363,11 +372,16 @@ function NightCycle.start(house)
 
 	-- Somewhere on a doorless wall of `room` that a player can actually stand in front of: off the middle
 	-- of the wall (outer walls have a window there) and not above a stairwell. Returns the wall and the
-	-- house-local position, or nil if the room has no such place.
+	-- house-local position, or nil if the room has no such place. The third result is false when furniture
+	-- hides every place tried: a box behind a bookcase is only for a room that has nothing better.
 	local function fuseSpot(room: number)
 		local r = graph.rooms[room]
 		local options = HouseGeometry.freeWalls(house.segments, room)
-		for _ = 1, 20 do
+		local inHouse = OverlapParams.new()
+		inHouse.FilterType = Enum.RaycastFilterType.Include
+		inHouse.FilterDescendantsInstances = { house.root }
+		local spareWall, sparePos
+		for _ = 1, 40 do
 			local wall = options[rng:NextInteger(1, math.max(1, #options))]
 			if not wall then
 				return nil
@@ -385,26 +399,33 @@ function NightCycle.start(house)
 				end
 			end
 			if reachable then
-				return wall, localPos
+				local point = origin + localPos
+				local front = CFrame.lookAt(point, point + wall.normal) * CFrame.new(0, 0, -1.6)
+				if #Workspace:GetPartBoundsInBox(front, Vector3.new(3, 3.4, 2.4), inHouse) == 0 then
+					return wall, localPos, true
+				end
+				spareWall, sparePos = wall, localPos
 			end
 		end
-		return nil
+		return spareWall, sparePos, false
 	end
 
 	-- A fuse box on a wall without a door, in `count` different rooms.
 	local function spawnFuses(count: number)
-		local candidates = {}
+		local candidates, hidden = {}, {}
 		for room = 1, graph.roomCount do
 			if room ~= HouseGraph.SPAWN_ROOM then
-				local wall, localPos = fuseSpot(room)
+				local wall, localPos, clear = fuseSpot(room)
 				if wall then
-					table.insert(candidates, { room = room, wall = wall, localPos = localPos })
+					table.insert(if clear then candidates else hidden, { room = room, wall = wall, localPos = localPos })
 				end
 			end
 		end
 		local chosen = {}
-		while #chosen < count and #candidates > 0 do
-			table.insert(chosen, table.remove(candidates, rng:NextInteger(1, #candidates)))
+		for _, list in { candidates, hidden } do
+			while #chosen < count and #list > 0 do
+				table.insert(chosen, table.remove(list, rng:NextInteger(1, #list)))
+			end
 		end
 		goal = #chosen
 		for _, spot in chosen do
@@ -421,16 +442,42 @@ function NightCycle.start(house)
 			lamp.Name = "Lamp"
 			lamp.Anchored = true
 			lamp.CanCollide = false
-			lamp.Size = Vector3.new(0.3, 0.3, 0.2)
-			lamp.CFrame = box.CFrame * CFrame.new(0, 0.8, -0.35)
+			lamp.Size = Vector3.new(0.55, 0.55, 0.3)
+			lamp.CFrame = box.CFrame * CFrame.new(0, 0.75, -0.4)
 			lamp.Color = Color3.fromRGB(255, 40, 40)
 			lamp.Material = Enum.Material.Neon
 			lamp.Parent = box
 			local glow = Instance.new("PointLight")
 			glow.Color = lamp.Color
-			glow.Range = 8
-			glow.Brightness = 1
+			glow.Range = 20
+			glow.Brightness = 3
 			glow.Parent = lamp
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Color = ColorSequence.new(Color3.fromRGB(255, 214, 150))
+			sparks.LightEmission = 1
+			sparks.Size = NumberSequence.new(0.12, 0)
+			sparks.Lifetime = NumberRange.new(0.3, 0.7)
+			sparks.Speed = NumberRange.new(4, 9)
+			sparks.SpreadAngle = Vector2.new(50, 50)
+			sparks.Acceleration = Vector3.new(0, -28, 0)
+			sparks.EmissionDirection = Enum.NormalId.Front
+			sparks.Rate = 7
+			sparks.Parent = box
+			-- Only players hear these: the hunter reacts to emitSound, never to a Sound instance.
+			local function sound(id: string, volume: number, reach: number): Sound
+				local s = Instance.new("Sound")
+				s.SoundId = id
+				s.Volume = volume
+				s.RollOffMode = Enum.RollOffMode.InverseTapered
+				s.RollOffMinDistance = 8
+				s.RollOffMaxDistance = reach
+				s.Parent = box
+				return s
+			end
+			local hum = sound(Sounds.fuseHum, 1.2, 70)
+			hum.Looped = true
+			local arc = sound(Sounds.fuseArc, 1, 90)
+			local click = sound(Sounds.fuseFixed, 1.5, 60)
 			local fixed = false
 			local p = prompt(box, "Fix fuse", "Fuse box", 2.5)
 			p.Triggered:Connect(function(by: Player)
@@ -439,11 +486,31 @@ function NightCycle.start(house)
 				end
 				fixed = true
 				p.Enabled = false
+				brokenFuses[room] = nil
+				sparks.Enabled = false
+				hum:Stop()
+				arc:Stop()
+				click:Play()
 				lamp.Color = Color3.fromRGB(60, 255, 120)
 				glow.Color = lamp.Color
+				glow.Range, glow.Brightness = 8, 1
 				advance(by, Items.REWARD.fuse, room, box.Position)
 			end)
+			brokenFuses[room] = true
 			box.Parent = objectiveFolder
+			hum:Play()
+			task.spawn(function() -- the alarm lamp blinks, and the box spits every few seconds
+				local on, nextArc = true, os.clock() + rng:NextNumber(1, 6)
+				while box.Parent and not fixed do
+					on = not on
+					glow.Brightness = if on then 3 else 0.4
+					if os.clock() >= nextArc then
+						arc:Play()
+						nextArc = os.clock() + rng:NextNumber(5, 10)
+					end
+					task.wait(0.5)
+				end
+			end)
 		end
 	end
 
@@ -622,6 +689,7 @@ function NightCycle.start(house)
 
 	local function clearObjectives()
 		objectiveFolder:ClearAllChildren()
+		table.clear(brokenFuses)
 		hideDoorPrompt()
 		if altarPrompt then
 			altarPrompt:Destroy()
