@@ -27,7 +27,7 @@ local DIRTY_WHITE, BRASS, METAL, WARM_LIGHT = HouseKit.DIRTY_WHITE, HouseKit.BRA
 local WALL_FACE, WALL_YAW = HouseKit.WALL_FACE, HouseKit.WALL_YAW
 
 local Furniture = {}
-Furniture.VERSION = 25 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
+Furniture.VERSION = 26 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
 Furniture.HIDE_TAG = "NightHunterHideSpot"
 
 local V = Vector3.new
@@ -1266,7 +1266,7 @@ local CATALOG = {
 
 -- Pieces that looked small beside the players: how much bigger than the library model they stand.
 -- (a Vector3 pulls it differently along each side: the double beds are made wide enough for two).
-local GROW = { bed = V(2, 1.55, 1.75), suitOfArmor = 0.85, childBed = 1.3, fourPoster = V(1.75, 1.35, 1.45), ironBed = 1.12, armchair = 1.25, rockingHorse = 1.4, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2, piano = 1.25, pianoBench = 0.95, fireplace = 0.81, rockingChair = 1.1, sofa = 1.15 }
+local GROW = { bed = V(2, 1.55, 1.75), suitOfArmor = 0.85, childBed = 1.3, fourPoster = V(1.75, 1.35, 1.45), ironBed = 1.12, armchair = 1.25, rockingHorse = 1.15, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2, piano = 1.25, pianoBench = 0.95, fireplace = 0.81, rockingChair = 1.1, sofa = 1.15 }
 for kind, k in GROW do
 	CATALOG[kind].size *= k
 end
