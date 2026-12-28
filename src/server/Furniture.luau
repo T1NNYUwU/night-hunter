@@ -27,7 +27,7 @@ local DIRTY_WHITE, BRASS, METAL, WARM_LIGHT = HouseKit.DIRTY_WHITE, HouseKit.BRA
 local WALL_FACE, WALL_YAW = HouseKit.WALL_FACE, HouseKit.WALL_YAW
 
 local Furniture = {}
-Furniture.VERSION = 23 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
+Furniture.VERSION = 24 -- bump when FurnitureLayout changes; saved furniture is NOT rebuilt automatically
 Furniture.HIDE_TAG = "NightHunterHideSpot"
 
 local V = Vector3.new
@@ -39,6 +39,8 @@ local WALK_THROUGH = {
 	chair = true, standingCandelabra = true, candle = true, candelabra = true, candlesticks = true, statuette = true, barrel = true, boxPile = true,
 	planter = true, toyBlocks = true, rockingHorse = true, smallTable = true, sink = true, toilet = true, clothesline = true,
 	rug = true, painting = true, mirror = true, antlers = true, cobweb = true,
+	gothicChair = true, rockingChair = true, pianoBench = true,
+	bookPile = true, goblets = true, mantelClock = true, oilLamp = true, vase = true, bust = true,
 }
 
 ---------------------------------------------------------------- block builders
@@ -1224,12 +1226,22 @@ local CATALOG = {
 	mirror = item(V(3.1, 4.8, 0.16), BRASS, Enum.Material.Metal, builders.mirror, "NH_mirror", { wallHung = true }),
 	candlesticks = item(V(2.4, 1.7, 0.4), BRASS, Enum.Material.Metal, builders.candle, "NH_candlesticks"),
 	rug = item(V(6, 0.05, 9), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.rug, "NH_rug", { stretch = true }),
-	sofa = item(V(8, 4, 3), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.armchair),
+	sofa = item(V(6.8, 3.4, 2.7), HouseKit.CLOTH_RED, Enum.Material.Fabric, builders.armchair, "NH_sofa"),
+	gothicChair = item(V(1.9, 6.4, 1.9), WOOD_DARK, Enum.Material.Wood, builders.chair, "NH_gothicChair"),
+	rockingChair = item(V(2.4, 3.3, 2.8), WOOD, Enum.Material.Wood, builders.chair, "NH_rockingChair"),
+	pianoBench = item(V(3.7, 1.8, 1.7), WOOD_DARK, Enum.Material.Wood, nil, "NH_pianoBench", { assetOnly = true }),
+	-- small things that stand on a table, a drawer or a pedestal
+	bookPile = item(V(1.1, 0.4, 0.9), WOOD, Enum.Material.Wood, nil, "NH_bookPile", { assetOnly = true }),
+	goblets = item(V(1.1, 0.9, 0.6), BRASS, Enum.Material.Metal, nil, "NH_goblets", { assetOnly = true }),
+	mantelClock = item(V(1.5, 0.7, 0.6), WOOD_DARK, Enum.Material.Wood, nil, "NH_mantelClock", { assetOnly = true }),
+	oilLamp = item(V(0.6, 2, 0.6), BRASS, Enum.Material.Metal, nil, "NH_oilLamp", { assetOnly = true }),
+	vase = item(V(0.9, 1.6, 0.9), DIRTY_WHITE, Enum.Material.Marble, nil, "NH_vase", { assetOnly = true }),
+	bust = item(V(1, 1.9, 1.1), DIRTY_WHITE, Enum.Material.Marble, nil, "NH_bust", { assetOnly = true }),
 	piano = item(V(8.2, 5.2, 8.4), Color3.fromRGB(22, 20, 22), Enum.Material.Wood, block(true), "NH_piano"),
 	wineRack = item(V(8.1, 6.3, 1.8), WOOD_DARK, Enum.Material.Wood, builders.wineRack, "NH_wineRack"),
 	boiler = item(V(6.1, 9, 6.1), Color3.fromRGB(70, 64, 60), Enum.Material.CorrodedMetal, builders.boiler, "NH_boiler"),
 	coffin = item(V(2.9, 1.3, 7.8), WOOD_DARK, Enum.Material.Wood, block(true), "NH_coffin"),
-	slab = item(V(4, 3.2, 8), Color3.fromRGB(150, 154, 152), Enum.Material.Metal, builders.slab),
+	slab = item(V(4, 3.2, 8), Color3.fromRGB(150, 154, 152), Enum.Material.Metal, builders.slab, "NH_slab"),
 	fountain = item(V(9, 5, 9), Color3.fromRGB(120, 116, 108), Enum.Material.Limestone, builders.fountain, "NH_fountain"),
 	planter = item(V(2.4, 4, 2.3), Color3.fromRGB(112, 64, 46), Enum.Material.Slate, builders.planter, "NH_planter"),
 	clothesline = item(V(20, 8, 1), Color3.fromRGB(150, 150, 146), Enum.Material.Fabric, builders.clothesline, "NH_clothesline"),
@@ -1253,7 +1265,7 @@ local CATALOG = {
 }
 
 -- Pieces that looked small beside the players: how much bigger than the library model they stand.
-local GROW = { bed = 1.2, childBed = 1.3, fourPoster = 1.12, ironBed = 1.12, armchair = 1.25, rockingHorse = 1.4, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2 }
+local GROW = { bed = 1.5, childBed = 1.3, fourPoster = 1.35, ironBed = 1.12, armchair = 1.25, rockingHorse = 1.4, crib = 1.25, smallTable = 1.15, dressingTable = 1.2, drawer = 1.15, cabinet = 1.15, chair = 1.1, clock = 1.12, toilet = 1.15, bathtub = 1.15, vanity = 1.1, longTable = 1.2, piano = 1.25, pianoBench = 1.25, fireplace = 0.81, rockingChair = 1.1, sofa = 1.15 }
 for kind, k in GROW do
 	CATALOG[kind].size *= k
 end
@@ -1280,12 +1292,12 @@ local function artSize(roomId: number, side: string, along: number, w: number, h
 		return w, h
 	end
 	local shape = ART_SHAPES[(roomId * 3 + side:byte() + math.floor(math.abs(along))) % #ART_SHAPES + 1]
-	return math.min(w * shape[1], 9), math.min(h * shape[2], 7.4)
+	return math.min(w * shape[1], 9), math.min(h * shape[2], 4.9)
 end
 
--- Height of a picture's middle: at eye level, but always clear of the chair rail below it.
+-- Height of a picture's middle: at eye level, clear of the cornice above it and always of the chair rail below it.
 function Furniture.artY(roomId: number, h: number, wanted: number?): number
-	return math.max(wanted or 9.3, HouseDecor.railTop(roomId) + 0.3 + h / 2)
+	return math.max(math.min(wanted or 8, HouseGraph.CLEAR - 1.6 - h / 2), HouseDecor.railTop(roomId) + 0.3 + h / 2)
 end
 
 -- The fireplace of each room, what hangs over its mantel and what stands on it: { model, position from the
@@ -1325,20 +1337,20 @@ local function lightCandles(model, template, base, scale)
 end
 
 -- The fire on the hearth and the room's own things on the mantel.
-local function dressFireplace(model, base, room)
-	local embers = box(model, "Embers", V(2.4, 0.15, 0.9), base * CFrame.new(0, 0.86, 0.35), Color3.fromRGB(255, 84, 24), Enum.Material.Neon, false)
+local function dressFireplace(model, base, room, k)
+	local embers = box(model, "Embers", V(2.4, 0.15, 0.9) * k, base * CFrame.new(0, 0.86 * k, 0.35 * k), Color3.fromRGB(255, 84, 24), Enum.Material.Neon, false)
 	embers.CastShadow = false
 	light(embers, Color3.fromRGB(255, 120, 60), 15, 0.6, true)
 	HouseKit.hearth(embers)
 	for i, spec in FIREPLACES[room] or {} do
 		local template = i > 1 and HouseKit.libraryModel("NH_" .. spec[1])
 		if template then
-			local cf = base * CFrame.new(spec[2]) * CFrame.Angles(0, math.rad(spec[3]), 0)
+			local cf = base * CFrame.new(spec[2] * k) * CFrame.Angles(0, math.rad(spec[3]), 0)
 			local c = template:Clone()
-			c:ScaleTo(spec[4])
-			c:PivotTo(cf * CFrame.new(template.WorldPivot.Position * spec[4]))
+			c:ScaleTo(spec[4] * k)
+			c:PivotTo(cf * CFrame.new(template.WorldPivot.Position * spec[4] * k))
 			c.Parent = model
-			lightCandles(model, template, cf, spec[4])
+			lightCandles(model, template, cf, spec[4] * k)
 		end
 	end
 end
@@ -1409,7 +1421,7 @@ local function makePiece(folder, kind: string, room: number, base: CFrame, style
 			decal.Parent = picture
 		end
 		if kind == "fireplace" then
-			dressFireplace(model, base, room)
+			dressFireplace(model, base, room, scale)
 		end
 		lightCandles(model, template, base, scale)
 	else

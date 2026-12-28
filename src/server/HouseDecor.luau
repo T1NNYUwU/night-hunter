@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 46 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 47 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Pillar and altar: where the last night's relics go. Local to the house, at the hall's floor.
 HouseDecor.PILLAR_POS = V(0, 0, 46)
@@ -267,7 +267,7 @@ local function windowsOn(parent, origin, seg, room, theme, withMoon: boolean, ta
 		local m = Instance.new("Model")
 		m.Name = "Window"
 		m.Parent = parent
-		local w, h = if big then 9 else 5, if big then 9.5 else 8
+		local w, h = if big then 9 else 5, 5.6
 		local y = seg.floorY + 5.1 + h / 2 -- the sill sits on top of the chair rail, nothing crosses the glass
 		local face = seg.line + dir * 0.85
 		local pos = origin + (if seg.axisX then V(along, y, face) else V(face, y, along))
@@ -383,8 +383,8 @@ local function ceilingLight(parent, origin, room)
 	local flicker = FLICKER_ROOMS[room.id]
 	if CHANDELIER_ROOMS[room.id] then
 		local template = HouseKit.libraryModel("NH_Chandelier")
-		local scale = if room.id == 10 then 1.4 else 0.75
-		local drop = if room.id == 10 then 4 else 1.5 -- the hall's chandelier hangs from a long chain
+		local scale = if room.id == 10 then 1.4 else 0.6
+		local drop = if room.id == 10 then 3 else 0.8 -- the hall's chandelier hangs from a long chain
 		local h = 5
 		if template then
 			h = (template:GetAttribute("Size") or V(0, 8.7, 0)).Y * scale

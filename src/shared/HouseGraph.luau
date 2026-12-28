@@ -3,7 +3,7 @@
 -- hiding spot (wardrobe / cloth table) is a hide node hanging off its room. Reasoning on ~40 nodes
 -- instead of every stud is what keeps the AI cheap enough to run every 0.5 s.
 --
--- Three floors, 17 studs apart (16 studs of room inside): FLOOR 1 (level 0), FLOOR 2 (level 1) and the
+-- Three floors, 14 studs apart (13 studs of room inside): FLOOR 1 (level 0), FLOOR 2 (level 1) and the
 -- BASEMENT (level -1). The plan is a real mansion's: a grand hall at the front (72 wide, reaching 20 studs
 -- out in front of the wings), a wide corridor running the whole width of the house behind it on every
 -- floor, and rooms of different sizes off it. Public rooms are at the front, service rooms on the east
@@ -45,8 +45,8 @@ export type Graph = {
 	passages: { Passage },
 }
 
-local LEVEL_HEIGHT = 17 -- floor to floor
-local CLEAR = 16 -- floor to ceiling inside a room
+local LEVEL_HEIGHT = 14 -- floor to floor
+local CLEAR = 13 -- floor to ceiling inside a room
 local STEP_RISE = 1
 
 -- kind = "passage": a corridor, tunnel or the balcony. Somewhere you pass through, not a room the
@@ -113,8 +113,8 @@ local DOORS = {
 local STAIRS = {
 	-- the imperial stair: from the front of the hall each flight runs straight back, then sweeps a quarter circle
 	-- inward, and the two meet on the bowed landing over the archway to the corridor
-	{ low = 1, high = 10, lx = -22.5, lz = 31.5, cx = -17.96, cz = 20.54, arc = true, hx = -7, hz = 16, width = 8, footRun = 10, footSteps = 5, steps = 17 }, -- hall, west flight
-	{ low = 1, high = 10, lx = 22.5, lz = 31.5, cx = 17.96, cz = 20.54, arc = true, hx = 7, hz = 16, width = 8, footRun = 10, footSteps = 5, steps = 17 }, -- hall, east flight
+	{ low = 1, high = 10, lx = -22.5, lz = 31.5, cx = -17.96, cz = 20.54, arc = true, hx = -7, hz = 16, width = 8, footRun = 10, footSteps = 5, steps = 14 }, -- hall, west flight
+	{ low = 1, high = 10, lx = 22.5, lz = 31.5, cx = 17.96, cz = 20.54, arc = true, hx = 7, hz = 16, width = 8, footRun = 10, footSteps = 5, steps = 14 }, -- hall, east flight
 	-- the servants' back stair in the north-east corner: laundry -> servants' hall -> maid's room
 	{ low = 22, high = 8, lx = 66.5, lz = -25, hx = 66.5, hz = -45, width = 9 }, -- (9 studs of floor at the foot and at the head)
 	{ low = 8, high = 18, lx = 57.5, lz = -45, hx = 57.5, hz = -25, width = 9 },
@@ -404,7 +404,7 @@ end
 -- A fingerprint of the layout. The house saved in the place stores it, so a stale house
 -- (built before the graph changed) is detected and rebuilt instead of silently disagreeing.
 function HouseGraph.signature(graph: Graph): string
-	local parts = { ("mansion v7 rooms %d"):format(#graph.rooms) }
+	local parts = { ("mansion v8 rooms %d"):format(#graph.rooms) }
 	for _, r in graph.rooms do
 		table.insert(parts, ("%s:%d:%g,%g,%g,%g"):format(r.name, r.level, r.x0, r.z0, r.x1, r.z1))
 	end

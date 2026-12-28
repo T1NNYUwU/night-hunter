@@ -16,10 +16,10 @@ local HouseGraph = require(game:GetService("ReplicatedStorage"):WaitForChild("Ni
 local Geometry = {}
 Geometry.WALL_THICK = 1
 Geometry.DOOR_WIDTH = 8
-Geometry.DOOR_HEIGHT = 11
-Geometry.ARCH_HEIGHT = 12.5 -- wide doorways (12+) are open archways without a door leaf
+Geometry.DOOR_HEIGHT = 9
+Geometry.ARCH_HEIGHT = 10.2 -- wide doorways (12+) are open archways without a door leaf
 Geometry.ENTRANCE_WIDTH = 10
-Geometry.ENTRANCE_HEIGHT = 13
+Geometry.ENTRANCE_HEIGHT = 10.5
 
 local function doorPosition(a: number, b: number): (number?, number?, boolean?)
 	for _, d in HouseGraph.DOORS do

@@ -25,6 +25,7 @@ local RED, GREEN, BLUE = HouseKit.CLOTH_RED, HouseKit.CLOTH_GREEN, HouseKit.CLOT
 local PURPLE = Color3.fromRGB(80, 34, 92)
 local DUSTY = Color3.fromRGB(110, 100, 90)
 local HIDE_TABLE_TOP = 3.1
+local DRAWER_TOP = 3.8
 
 local rooms = {}
 
@@ -61,6 +62,10 @@ rooms[1] = function(f) -- Entrance Hall (72 x 92). Measured from (0, 10). Imperi
 			f.art(side, z, 4, 5)
 		end
 	end
+	for _, s in { -1, 1 } do
+		f.piece("sofa", s * 33.4, 68, s * 90)
+		f.piece("gothicChair", s * 18, 79.9, 0) -- either side of the front door
+	end
 end
 
 rooms[2] = function(f) -- Library. Doors E (to the hall, z +10), N (to the study, x +15) · secret stair along the north (x -14..+10, z -12.5..-7.5) · reading table (0, 2)
@@ -74,6 +79,7 @@ rooms[2] = function(f) -- Library. Doors E (to the hall, z +10), N (to the study
 	f.piece("chair", 0, 6.6, 0)
 	f.rug(0, 2, 14, 10, GREEN)
 	f.art("S", 13, 3, 4, Color3.fromRGB(80, 90, 70), { tilt = 7 })
+	f.piece("bookPile", 2, 0.4, 0, { y = HIDE_TABLE_TOP })
 end
 
 rooms[3] = function(f) -- Dining Room. Doors W (to the hall, z +10), N (to the kitchen, x 0) · dining table (0, 0) · china cabinet S (+10)
@@ -89,6 +95,11 @@ rooms[3] = function(f) -- Dining Room. Doors W (to the hall, z +10), N (to the k
 	f.art("N", -10, 4, 5, Color3.fromRGB(90, 60, 50), { tilt = 5 })
 	f.art("N", 10, 4, 5, Color3.fromRGB(60, 60, 90))
 	f.art("W", -6, 3, 5, nil, { kind = "mirror" })
+	f.piece("gothicChair", 16.1, -6.6, 90)
+	f.piece("gothicChair", 16.1, 6.4, 90)
+	f.piece("goblets", 2, -1, 0, { y = HIDE_TABLE_TOP })
+	f.piece("goblets", -2, 1.2, 180, { y = HIDE_TABLE_TOP })
+	f.piece("vase", -8, 11.8, 0, { y = DRAWER_TOP })
 end
 
 rooms[4] = function(f) -- Study. Doors N (corridor, x 0), S (library, x +15), E (hall, z -2) · desk (3, 0) · wardrobe S (-6)
@@ -100,6 +111,7 @@ rooms[4] = function(f) -- Study. Doors N (corridor, x 0), S (library, x +15), E 
 	f.wall("clock", "S", 6)
 	f.rug(3, 0, 12, 9, RED)
 	f.art("W", -7.5, 3, 4, Color3.fromRGB(70, 50, 40))
+	f.piece("bookPile", 5, -1.4, 0, { y = HIDE_TABLE_TOP })
 end
 
 rooms[5] = function(f) -- Ballroom. Archway S (corridor), doors W, E (z 0) · wardrobe N (-14). The floor stays empty but for the piano.
@@ -117,6 +129,7 @@ rooms[5] = function(f) -- Ballroom. Archway S (corridor), doors W, E (z 0) · wa
 	end
 		f.art("S", -14, 3, 5, nil, { kind = "mirror" })
 	f.art("S", 14, 3, 5, nil, { kind = "mirror" })
+	f.piece("pianoBench", 6, -1.1, 180)
 end
 
 rooms[6] = function(f) -- Kitchen. Doors N (corridor), S (dining), both x 0 · table (-4, 1) · pantry W (+5)
@@ -149,6 +162,7 @@ rooms[7] = function(f) -- Conservatory (glass walls, moonlit). Doors E (ballroom
 	f.piece("mourner", -10, 4, -90)
 	f.piece("mourner", 10, 4, 90)
 	f.wall("drawer", "S", -13)
+	f.piece("vase", -13, 16.8, 0, { y = DRAWER_TOP })
 end
 
 rooms[8] = function(f) -- Servants' Hall. Doors W (ballroom, z 0), S (corridor, x 0) · back stairs on the east (x +4..+22) · long table (-5, 0)
@@ -188,6 +202,7 @@ rooms[9] = function(f) -- Main Corridor (144 x 16). Doors on both sides; nothing
 	for _, x in { -64, -22, 22, 64 } do
 		f.art("S", x, 3, 4, Color3.fromRGB(50, 46, 60))
 	end
+	f.piece("bust", -34.3, -5.7, 180, { y = DRAWER_TOP })
 end
 
 -- FLOOR 2 --------------------------------------------------------------------------------------------
@@ -213,6 +228,9 @@ rooms[10] = function(f) -- Landing: the rear balcony (z -7..+5), the bowed landi
 	for _, x in { -15, 15 } do
 		f.wall("suitOfArmor", "S", x)
 	end
+	for _, s in { -1, 1 } do
+		f.piece("sofa", s * 33.4, 50, s * 90)
+	end
 end
 
 rooms[11] = function(f) -- Upper Corridor (144 x 16)
@@ -227,12 +245,13 @@ rooms[11] = function(f) -- Upper Corridor (144 x 16)
 		f.piece("pedestal", x, 6.2, 0)
 		f.piece("statuette", x, 6.2, 180, { y = 3 })
 	end
-	for _, x in { -54, -22, 22, 54 } do
+	for _, x in { -55.6, -22, 22, 55.6 } do
 		f.art("N", x, 3.5, 4.5, Color3.fromRGB(56, 50, 64))
 	end
 	for _, x in { -64, -22, 64 } do
 		f.art("S", x, 3, 4, Color3.fromRGB(70, 56, 46), { tilt = if x == -22 then -7 else 0 })
 	end
+	f.piece("vase", -34.5, -5.7, 180, { y = DRAWER_TOP })
 end
 
 rooms[12] = function(f) -- Nursery (36 x 20). Doors N (corridor) and S (lady's bedroom), both x 0; E (balcony, z -3) · wardrobe S (+10)
@@ -249,6 +268,8 @@ rooms[12] = function(f) -- Nursery (36 x 20). Doors N (corridor) and S (lady's b
 	f.rug(-4, 0, 14, 10, Color3.fromRGB(140, 110, 100))
 	f.art("E", 6.5, 3, 4, Color3.fromRGB(110, 90, 80))
 	f.art("S", -4.5, 3, 4, Color3.fromRGB(110, 90, 80))
+	f.piece("rockingChair", -12.2, 0, -90)
+	f.piece("oilLamp", 11, -7.8, 0, { y = DRAWER_TOP })
 end
 
 rooms[13] = function(f) -- Lady's Bedroom (36 x 28). Doors N (nursery, x 0), E (side gallery, z 0) · wardrobe N (+12)
@@ -265,6 +286,7 @@ rooms[13] = function(f) -- Lady's Bedroom (36 x 28). Doors N (nursery, x 0), E (
 	f.art("E", 8, 3, 4.8, nil, { kind = "mirror" })
 	f.art("S", -12, 3, 4, Color3.fromRGB(90, 70, 80))
 	f.art("S", 12, 3, 4, Color3.fromRGB(70, 50, 56))
+	f.piece("vase", -15.8, 9.7, 0, { y = DRAWER_TOP })
 end
 
 rooms[14] = function(f) -- Bathroom. Doors N (corridor), S (guest bedroom), both x 0 · linen cupboard E (-4). The tub stands free.
@@ -295,6 +317,7 @@ rooms[15] = function(f) -- Guest Bedroom. Doors N (bathroom, x 0), W (side galle
 	f.piece("armchair", 9, -4, -90, { color = GREEN, sheet = true })
 	f.rug(0, 2, 18, 12, GREEN)
 	f.art("W", 8, 3, 4, Color3.fromRGB(80, 90, 70), { tilt = 6 })
+	f.piece("oilLamp", 11.2, -11.8, 0, { y = DRAWER_TOP })
 end
 
 rooms[16] = function(f) -- Master Bedroom (50 x 38), the largest room upstairs. Door S (corridor, x 0) · wardrobe W (+7)
@@ -323,6 +346,8 @@ rooms[16] = function(f) -- Master Bedroom (50 x 38), the largest room upstairs. 
 	for _, x in { -15, 15 } do
 		f.art("N", x, 4, 5)
 	end
+	f.piece("sofa", 0, -5.8, 180) -- at the foot of the bed
+	f.piece("mantelClock", -22.8, -8, -90, { y = DRAWER_TOP })
 end
 
 rooms[17] = function(f) -- Portrait Gallery. Doors W, E (z 0), archway S · wardrobe N (+17)
@@ -362,6 +387,8 @@ rooms[18] = function(f) -- Maid's Room. Door S (corridor, x 0) · back stair dow
 	f.wall("dressingTable", "W", 8)
 	f.wall("shelf", "S", -11.7, { empty = true })
 	f.rug(-10, -6, 16, 12, DUSTY)
+	f.piece("rockingChair", -18.5, 0, -90)
+	f.piece("oilLamp", 0.7, -16.8, 0, { y = DRAWER_TOP })
 end
 
 -- BASEMENT -------------------------------------------------------------------------------------------
@@ -473,6 +500,7 @@ rooms[25] = function(f) -- Cold Storage. Door N (tunnel, x 0) · butcher's slab 
 	f.wall("meatRack", "S", -9)
 	f.wall("barrel", "N", 9)
 	f.wall("barrel", "N", 11.6)
+	f.piece("slab", 2.1, 2.5, 0)
 end
 
 return { rooms = rooms, HIDE_TABLE_TOP = HIDE_TABLE_TOP }
