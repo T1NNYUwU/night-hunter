@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 50 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 51 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Where the last night's relics go. Local to the house.
 HouseDecor.LION_POS = V(0, 6.4, 26.75) -- the lion's head on the wall under the landing
@@ -626,16 +626,18 @@ local function lionGate(shell, origin)
 	else
 		box(m, "Lion", V(5, 5, 1.4), at * CFrame.new(0, 0, -0.7), HouseKit.BRASS, Enum.Material.Metal, false)
 	end
-	local keySpot = box(jaw, "KeySpot", V(0.2, 0.2, 0.2), at * CFrame.new(0, -0.72, -2.1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
+	local keySpot = box(jaw, "KeySpot", V(0.2, 0.2, 0.2), at * CFrame.new(0, -0.96, -1.18), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
 	keySpot.Transparency = 1
 	keySpot.CanQuery = false
-	jaw.WorldPivot = at * CFrame.new(0, -0.75, -1.7)
+	jaw.WorldPivot = at * CFrame.new(0, -0.9, -0.79)
 	jaw.Parent = m
 
-	-- the words below it
-	local plaque = box(m, "GatePlaque", V(4.4, 0.8, 0.5), CFrame.new(origin + V(0, 2.55, 26.65)), HouseKit.BRASS, Enum.Material.Metal, false)
+	-- its frame is solid; the words stand on the brass plate below it
+	box(m, "GateSolid", V(8.6, 11.6, 2), CFrame.new(origin + V(0, 5.8, 26.75)), HouseKit.WOOD, Enum.Material.Wood).Transparency = if lion then 1 else 0
+	local plaque = box(m, "GatePlaque", V(4.2, 0.9, 0.1), at * CFrame.new(0, -4.35, -0.76), HouseKit.BRASS, Enum.Material.Metal, false)
+	plaque.Transparency = if lion then 1 else 0
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
+	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 60
 	gui.LightInfluence = 0.25 -- (legible by candlelight)
@@ -651,27 +653,26 @@ local function lionGate(shell, origin)
 	words.Parent = gui
 
 	-- the four stands
-	local stand = HouseKit.libraryModel("NH_pedestal")
 	for i = 1, HouseDecor.SOCKETS do
 		local a = math.rad(({ -40, -14, 14, 40 })[i])
 		local foot = CFrame.new(origin + V(math.sin(a) * 13, 0, 20 + math.cos(a) * 13)) * CFrame.Angles(0, a, 0)
-		if stand then
-			local s = stand:Clone()
-			s.Name = "Stand"
-			s:PivotTo(foot)
-			for _, d in s:GetDescendants() do
-				if d:IsA("BasePart") then
-					d.CanCollide = false
-				end
+		local made = HouseKit.structure(m, "OfferingStand", foot)
+		local solid = box(m, "StandSolid", V(1.7, 3, 1.7), foot * CFrame.new(0, 1.5, 0), HouseKit.WOOD, Enum.Material.Wood)
+		solid.Transparency = if made then 1 else 0
+		-- the place on the cushion: unseen, a small light says whether it is filled (NightCycle)
+		local socket = box(m, "Socket" .. i, V(0.8, 0.12, 0.8), foot * CFrame.new(0, 3.15, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
+		socket.Transparency = 1
+		light(socket, Color3.fromRGB(255, 90, 50), 5, 0.5, false)
+	end
+
+	-- plants in urns: two beside the lion, two in the corners under the flights
+	for _, spot in { V(5.9, 0, 26), V(14.4, 0, 24.2) } do
+		for _, side in { -1, 1 } do
+			local foot = CFrame.new(origin + V(side * spot.X, 0, spot.Z)) * CFrame.Angles(0, side * spot.X, 0) -- (each turned its own way)
+			if HouseKit.structure(m, "HallPlant", foot) then
+				box(m, "UrnSolid", V(1.8, 2.2, 1.8), foot * CFrame.new(0, 1.1, 0), HouseKit.WOOD, Enum.Material.Wood).Transparency = 1
 			end
-			s.Parent = m
 		end
-		local solid = box(m, "StandSolid", V(1.5, 3, 1.5), foot * CFrame.new(0, 1.5, 0), HouseKit.WOOD, Enum.Material.Wood)
-		solid.Transparency = if stand then 1 else 0
-		local cup = box(m, "SocketCup", V(0.16, 1.15, 1.15), foot * CFrame.new(0, 3.08, 0) * CFrame.Angles(0, 0, math.pi / 2), HouseKit.BRASS, Enum.Material.Metal, false)
-		cup.Shape = Enum.PartType.Cylinder
-		local socket = box(m, "Socket" .. i, V(0.12, 0.8, 0.8), foot * CFrame.new(0, 3.15, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(150, 26, 18), Enum.Material.Neon, false)
-		socket.Shape = Enum.PartType.Cylinder
 	end
 
 	-- a cold shaft on the lion, and the warm glow that grows with every relic
@@ -689,7 +690,7 @@ local function lionGate(shell, origin)
 	local glow = box(m, "GateGlow", V(0.4, 0.4, 0.4), CFrame.new(origin + V(0, 5, 33)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
 	glow.Transparency = 1
 	glow.CanQuery = false
-	light(glow, Color3.fromRGB(255, 160, 80), 20, 0.9, true).Name = "GateLight"
+	light(glow, Color3.fromRGB(255, 186, 120), 20, 0.9, true).Name = "GateLight"
 	m.Parent = shell
 
 	-- a black and white marble checkerboard over the whole hall floor

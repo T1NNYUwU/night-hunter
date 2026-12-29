@@ -31,12 +31,15 @@ class Adopt:
         self.here = os.path.dirname(os.path.abspath(os.sys.argv[os.sys.argv.index("--python") + 1]))
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False, split=None):
+    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False, split=None, warp=None):
         """at: where the middle of its foot goes. only / skip: parts by name. tone: brightness and saturation. cut: z below which it is taken off (source size, 0 to 1).
         whole: size and place it as if every part of the model were taken. drop: materials left out. lamps(size, faces) picks loose pieces that shine.
         swap: {material: kit picture} puts our own picture there. hinge: the part of the model whose origin becomes the pivot of the open part().
         bare: leaves the model's own candles out and prints where they stood (put the kit's candle there).
-        split: (part, pivot, pick) puts the faces whose middle pick() accepts, in their final place, into a part of their own."""
+        split: (part, pivot, pick) puts the faces whose middle pick() accepts, in their final place, into a part of their own.
+        split may go on with seams (bend, axis, where): clean cuts where co[axis] - bend(co) = where. bend must not depend on that axis.
+        warp(co): moves every point, last of all. tone may be a function (colour, occlusion/roughness/metal) -> colour;
+        it then gets the sheen of the kit's own brass (full metal is dead in a room lit by candles)."""
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, source) if source.endswith("glb") else os.path.join(SRC, source, source + ".gltf"))
         new = [o for o in bpy.data.objects if o not in before]
@@ -86,6 +89,14 @@ class Adopt:
             bm.transform(M)
             if split:
                 self.pivots[split[0]] = split[1]
+                for bend, axis, where in split[3:]:         # cut along the seam first, so that both sides share a clean edge
+                    for v in bm.verts:
+                        v.co[axis] -= bend(v.co)
+                    n = [0, 0, 0]
+                    n[axis] = 1
+                    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=[where * q for q in n], plane_no=n)
+                    for v in bm.verts:
+                        v.co[axis] += bend(v.co)
                 other = bm.copy()
                 for b, keep in ((bm, False), (other, True)):
                     bmesh.ops.delete(b, geom=[f for f in b.faces if bool(split[2](f.calc_center_median())) != keep], context="FACES")
@@ -93,6 +104,9 @@ class Adopt:
                 pieces.append((m, other, split[0]))
             pieces.append((m, bm, self.now))
         for m, bm, now in pieces:
+            if warp:
+                for v in bm.verts:
+                    v.co = warp(v.co)
             kind = self.kind(m)
             if kind == "flame":
                 seen = set()
@@ -129,9 +143,16 @@ class Adopt:
             o = bpy.data.objects.new(m.name, me)
             bpy.context.scene.collection.objects.link(o)
             ratio = min(1, faces / solid) if not kind else min(1, max(.15, 600 / n))
+            if split and now == split[0]:
+                ratio = min(1, ratio * 3)              # the small part is looked at from close by
             if ratio < 1:
                 mod = o.modifiers.new("Thin", "DECIMATE")
                 mod.ratio, mod.use_collapse_triangulate = ratio, True
+                if split:                              # the seam keeps its points, or the two sides would drift apart
+                    edge = {i for e in bm.edges if e.is_boundary for i in (e.verts[0].index, e.verts[1].index)}
+                    g = o.vertex_groups.new(name="Free")
+                    g.add([v.index for v in me.vertices if v.index not in edge], 1, "REPLACE")
+                    mod.vertex_group, mod.vertex_group_factor = g.name, 10
                 me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
                 o.modifiers.clear()
                 o.data = me
@@ -225,7 +246,7 @@ class Adopt:
 
     def stuff(self, m, tone):
         """The model's own pictures, toned, straight into the material so that FBX carries them."""
-        name = m.name.split(".")[0] + ("" if tone == (.8, .85) else "_" + "_".join(f"{t:g}" for t in tone))
+        name = m.name.split(".")[0] + ("_own" if callable(tone) else "" if tone == (.8, .85) else "_" + "_".join(f"{t:g}" for t in tone))
         new = bpy.data.materials.get(self.name + "_" + name)
         if new:
             return new
@@ -260,8 +281,14 @@ class Adopt:
         new.use_nodes = True
         nt = new.node_tree
         b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-        light, sat = tone[:2]
-        tint = np.array(tone[2:5] or (1, 1, 1), np.float32)
+        if callable(tone):
+            arm = np.empty(source("Roughness").size[0] ** 2 * 4, np.float32)
+            source("Roughness").pixels.foreach_get(arm)
+            paint = lambda p: tone(p, arm.reshape(-1, 4)[:, :3])
+        else:
+            light, sat = tone[:2]
+            tint = np.array(tone[2:5] or (1, 1, 1), np.float32)
+            paint = lambda p: np.clip(((p @ np.float32([.3, .59, .11]))[:, None] * (1 - sat) + p * sat) * light * tint, 0, 1)
 
         def tex(image, socket):
             t = nt.nodes.new("ShaderNodeTexImage")
@@ -270,7 +297,7 @@ class Adopt:
 
         c = source("Base Color")
         if c:
-            tex(picture(c, "color", lambda p: np.clip(((p @ np.float32([.3, .59, .11]))[:, None] * (1 - sat) + p * sat) * light * tint, 0, 1)), b.inputs["Base Color"])
+            tex(picture(c, "color", paint), b.inputs["Base Color"])
         else:
             b.inputs["Base Color"].default_value = [q * light * t for q, t in zip(old.inputs["Base Color"].default_value, tint)] + [1]
         r, mt = source("Roughness"), source("Metallic")
@@ -279,9 +306,9 @@ class Adopt:
             mt = None                                  # the picture is there, but multiplied by nothing
         b.inputs["Roughness"].default_value = old.inputs["Roughness"].default_value
         if r:
-            tex(picture(r, "rough", lambda p: np.repeat(p[:, 1:2], 3, 1)), b.inputs["Roughness"])
+            tex(picture(r, "rough", lambda p: np.repeat(p[:, 1:2] * (.75 if callable(tone) else 1), 3, 1)), b.inputs["Roughness"])
         if mt:
-            tex(picture(mt, "metal", lambda p: np.repeat(p[:, 2:3], 3, 1)), b.inputs["Metallic"])
+            tex(picture(mt, "metal", lambda p: np.repeat(p[:, 2:3] * (.65 if callable(tone) else 1), 3, 1)), b.inputs["Metallic"])
         n = source("Normal")
         if n:
             nm = nt.nodes.new("ShaderNodeNormalMap")

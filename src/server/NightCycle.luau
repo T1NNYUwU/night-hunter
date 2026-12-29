@@ -529,8 +529,10 @@ function NightCycle.start(house)
 
 	local function setSocket(index: number, filled: boolean)
 		local socket = lionGate and lionGate:FindFirstChild("Socket" .. index)
-		if socket then
-			socket.Color = if filled then Color3.fromRGB(255, 196, 96) else Color3.fromRGB(150, 26, 18) -- an empty stand smoulders
+		local l = socket and socket:FindFirstChildOfClass("PointLight")
+		if l then -- an empty stand smoulders
+			l.Color = if filled then Color3.fromRGB(255, 196, 96) else Color3.fromRGB(255, 90, 50)
+			l.Brightness = if filled then 1.2 else 0.5
 		end
 	end
 

@@ -29,6 +29,8 @@ MATS = {
     "Brass": ((86, 73, 50), 0.55),
     "Marble": ((142, 130, 121), 0.4),
     "BlackMarble": ((25, 25, 28), 0.35),
+    "OldMarble": ((128, 118, 106), 0.45),   # real veins (Marble and BlackMarble are drawn)
+    "NightMarble": ((27, 27, 31), 0.35),
     "Stone": ((82, 81, 80), 0.9),
     "Brick": ((40, 28, 25), 0.95),        # sooty, inside a hearth
     "Enamel": ((134, 131, 122), 0.4),     # old white enamel and porcelain
@@ -59,6 +61,7 @@ SURFACE = {
     "Wood": ("dark_wood", .8, .35), "Planks": ("dark_wooden_planks", 1, .5), "Cloth": ("floral_jacquard", 2.2, 0),
     "Iron": ("rust_coarse_01", .9, .25), "Brass": ("rust_coarse_01", 1, .3), "Steel": ("rust_coarse_01", .7, .1),
     "Copper": ("rust_coarse_01", 1, .6), "Rust": ("rust_coarse_01", 1.2, .9), "Stone": ("grey_plaster_02", 1, .5),
+    "OldMarble": ("marble_01", 1.6, .5), "NightMarble": ("marble_01", 2.6, .2),
     "Linen": ("rough_linen", 1.5, 0), "Rag": ("hessian_230", .8, .2), "Leather": ("brown_leather", 1.2, .4),
     "Dead": ("bark_brown_02", 1, .4), "Brick": ("dark_brick_wall", .8, .12),
 }
@@ -423,6 +426,17 @@ class Piece:
             sides = max(5, sides - 2) // 2 - 1             # ring() makes it 2n + 4
         z = [-math.cos(math.pi * (i + 0.35) / (rows - 0.3)) for i in range(rows)]
         self.rings(mat, [[(at[0] + a * size[0] / 2, at[1] + b * size[1] / 2, at[2] + h * size[2] / 2) for a, b in ring((1 - h * h) ** 0.5, sides)] for h in z], 2, chamfer=False)
+
+    def leaf(self, mat, path, widths, thick, side):
+        """Flat leaf along points, as wide as widths says at each; side = the direction of its width."""
+        s = Vector(side).normalized()
+        rows = []
+        for i, q in enumerate(path):
+            d = Vector(path[min(i + 1, len(path) - 1)]) - Vector(path[max(i - 1, 0)])
+            up = d.cross(s).normalized() * thick / 2
+            q, w = Vector(q), widths[i] / 2
+            rows.append([q - s * w, q - up, q + s * w, q + up])
+        self.rings(mat, rows, chamfer=False)
 
     def picture(self, mat, w, h, at, sides=0):
         """Upright sheet facing the front, filled by one whole texture. sides: an oval with this many corners instead."""
