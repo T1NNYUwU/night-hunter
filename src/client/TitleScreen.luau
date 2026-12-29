@@ -158,7 +158,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 		help.Visible = not help.Visible
 	end)
 
-	-- The camera: on the rug inside the front door, drifting a little, looking up at the carved pillar.
+	-- The camera: on the rug inside the front door, drifting a little, looking at the lion between the stairs.
 	local owned = false
 	RunService:BindToRenderStep("NightHunterTitleCamera", Enum.RenderPriority.Camera.Value + 2, function()
 		local camera = Workspace.CurrentCamera
@@ -176,7 +176,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 			camera.CameraType = Enum.CameraType.Scriptable
 			local t = os.clock() - camStart
 			local eye = origin + Vector3.new(-5 + math.sin(t * 0.09) * 5, 7.5 + math.sin(t * 0.13) * 0.5, 80 + math.sin(t * 0.06) * 2)
-			camera.CFrame = CFrame.lookAt(eye, origin + Vector3.new(4, 12, 30))
+			camera.CFrame = CFrame.lookAt(eye, origin + Vector3.new(3, 9, 27))
 			camera.FieldOfView = 62
 		elseif owned then
 			owned = false

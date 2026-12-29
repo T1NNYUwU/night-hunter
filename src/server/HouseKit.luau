@@ -193,7 +193,7 @@ end
 function HouseKit.ignite(root: Instance)
 	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") then
-			if d.Name == "Flame" or d.Name == "AltarFlame" then
+			if d.Name == "Flame" then
 				burn(d)
 			elseif d.Name == "Embers" then
 				HouseKit.hearth(d)

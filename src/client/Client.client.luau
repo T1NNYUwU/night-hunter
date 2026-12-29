@@ -531,10 +531,10 @@ while true do
 	-- Wallet line: coins, the relics, the key, and the adrenaline timer (items show in the hotbar).
 	local parts = { ("%d coins"):format(player:GetAttribute("Coins") or 0) }
 	if (player:GetAttribute("Relics") or 0) > 0 then
-		table.insert(parts, ("RELICS x%d: take them to the altar by the pillar"):format(player:GetAttribute("Relics")))
+		table.insert(parts, ("RELICS x%d: set them on the stands before the lion"):format(player:GetAttribute("Relics")))
 	end
 	if player:GetAttribute("HasKey") then
-		table.insert(parts, "KEY: go to the front door!")
+		table.insert(parts, "KEY: unlock the front door!")
 	end
 	local boostLeft = (player:GetAttribute("AdrenalineUntil") or 0) - Workspace:GetServerTimeNow()
 	if boostLeft > 0 then

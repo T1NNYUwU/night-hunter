@@ -8,13 +8,13 @@ p = Piece("StairLandingCurved", tile=4)
 TOP = 13.97
 def shape(r, back):
     return [(-r, back), (r, back)] + [(r * math.cos(t), 20 + r * math.sin(t)) for t in [math.pi * i / 36 for i in range(37)]]
-p.extrude("Marble", shape(7, 12), "z", TOP - 1.2, TOP)
-p.extrude("Marble", shape(7.25, 12), "z", TOP - .5, TOP - .22)
-p.extrude("Marble", shape(7.5, 12), "z", TOP - .24, TOP - .04)
+p.extrude("Wood", shape(7, 12), "z", TOP - 1.2, TOP)
+p.extrude("Wood", shape(7.25, 12), "z", TOP - .5, TOP - .22)
+p.extrude("Wood", shape(7.5, 12), "z", TOP - .24, TOP - .04)
 for i in range(31):     # brackets under the round edge
     a = math.pi * (i + .5) / 31
     p.m = move(7.05 * math.cos(a), 20 + 7.05 * math.sin(a), TOP - .72) @ turn("Z", math.degrees(a))
-    p.box("Marble", (.3, .3, .34), (0, 0, 0))
+    p.box("Wood", (.3, .3, .34), (0, 0, 0))
 p.m = None
 p.extrude("Cloth", shape(5.7, 12), "z", TOP - .02, TOP + .03)
 edge = shape(5.5, 12.01)[1:] + [(-5.5, 12.01)]

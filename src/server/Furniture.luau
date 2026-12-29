@@ -1809,8 +1809,8 @@ function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 			local z = if side == "N" then -d elseif side == "S" then d else along
 			return makePiece(roomFolder, opts.kind or "painting", roomId, at(x, Furniture.artY(roomId, entry.size.Y * fit, opts.y), z, WALL_YAW[side]), style, opts)
 		end
-		function ctx.rug(x, z, w, d, color)
-			return makePiece(roomFolder, "rug", roomId, at(x, 0, z, 0), style, { size = V(w, 0.07, d), color = color })
+		function ctx.rug(x, z, w, d, color, y)
+			return makePiece(roomFolder, "rug", roomId, at(x, y or 0, z, 0), style, { size = V(w, 0.07, d), color = color })
 		end
 		ctx.size = Furniture.size
 		ctx.dist = function(side)
@@ -1823,7 +1823,7 @@ function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 
 	-- windows, hanging lights and the hall's posts: built by HouseDecor, kept here so they can be moved
 	local fixtures = HouseDecor.fixtures(graph, origin, require(script.Parent.HouseGeometry).segments(graph), Furniture.wallSpans(graph))
-	local KIND_OF = { Window = "window", ["Ceiling light"] = "ceilingLight", ["Landing post"] = "post", Monument = "monument", ["Wall sconce"] = "sconce" }
+	local KIND_OF = { Window = "window", ["Ceiling light"] = "ceilingLight", ["Wall sconce"] = "sconce" }
 	for roomId, holder in fixtures do
 		local roomFolder = folder:FindFirstChild(HouseDecor.THEMES[roomId].name)
 		for _, model in holder:GetChildren() do

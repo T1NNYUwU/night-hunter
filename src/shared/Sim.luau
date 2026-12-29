@@ -77,7 +77,15 @@ local function travelLengths(graph)
 	local out = {}
 	for _, p in graph.passages do
 		local pts = p.pts
-		local len = (pts[1] - graph.nodes[p.a].pos).Magnitude + (graph.nodes[p.b].pos - pts[#pts]).Magnitude
+		local function walk(room: number, a: Vector3, b: Vector3): number -- (round what stands in the room's way)
+			local len, at = 0, a
+			for _, corner in HouseGraph.detour(room, a, b) do
+				len += (corner - at).Magnitude
+				at = corner
+			end
+			return len + (b - at).Magnitude
+		end
+		local len = walk(p.a, graph.nodes[p.a].pos, pts[1]) + walk(p.b, pts[#pts], graph.nodes[p.b].pos)
 		for i = 2, #pts do
 			len += (pts[i] - pts[i - 1]).Magnitude
 		end

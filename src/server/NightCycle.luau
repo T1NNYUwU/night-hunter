@@ -5,8 +5,8 @@
 --   Night    the hunter hunts; complete tonight's objective; caught players go down until revived
 --   Report   result of the night, then the next Day (or back to night 1, or the title after escaping)
 -- Objectives by night: supplies (collect crates), power (fix fuse boxes), escape (night 7:
--- find the relics hidden in the mansion, place them on the altar by the hall pillar, take the key
--- the pillar gives up, and leave through the front door).
+-- find the relics hidden in the mansion, set them on the four stands before the lion in the hall, take
+-- the key from its open mouth, unlock the front door and walk out into the dark).
 -- Lose a night = time runs out or everyone is down → back to night 1.
 -- Which hunter brain hunts each night comes from Config (story: smarter every night;
 -- experiment: one random condition per run, for the playtest). Every night is recorded by
@@ -96,7 +96,7 @@ function NightCycle.start(house)
 	local objective = "supplies"
 	local progress, goal = 0, 0
 	local keyTaken = false
-	local stage = "relics" -- night 7: "relics" (find them, place them) -> "key" (take it) -> "door" (escape)
+	local stage = "relics" -- night 7: "relics" (find them, place them) -> "key" (take it) -> "door" (unlock it) -> "out" (walk through)
 	local relicsPlaced = 0
 	local result = ""
 	local downsThisNight = 0
@@ -237,7 +237,9 @@ function NightCycle.start(house)
 	objectiveFolder.Parent = house.root
 	local frontDoor = house.root:FindFirstChild("FrontDoor", true) -- a Model; its PrimaryPart is the slab
 	local frontDoorHome = if frontDoor then frontDoor:GetPivot() else nil
-	local pillar = house.root:FindFirstChild("Pillar", true)
+	local lionGate = house.root:FindFirstChild("LionGate", true)
+	local jaw = lionGate and lionGate:FindFirstChild("Jaw")
+	local jawHome = if jaw then jaw:GetPivot() else nil
 
 	local brokenFuses = {} -- [room] = true while its fuse box is broken
 
@@ -252,12 +254,14 @@ function NightCycle.start(house)
 			table.sort(rooms)
 			local where = if #rooms > 0 then "\nHumming in: " .. table.concat(rooms, ", ") else ""
 			return ("Fix the fuse boxes  %d / %d%s"):format(progress, goal, where)
+		elseif stage == "out" then
+			return "The front door is open: walk out into the dark"
 		elseif stage == "door" then
-			return "You have the key: open the FRONT DOOR in the hall and escape"
+			return "You have the key: unlock the FRONT DOOR in the hall"
 		elseif stage == "key" then
-			return "The pillar is open: take the key from the altar in the hall"
+			return "The lion has opened its mouth: take the key from its tongue"
 		end
-		return ("Find the relics in the mansion and place them on the altar in the hall  %d / %d"):format(relicsPlaced, #RELICS)
+		return ("Find the relics in the mansion and set them on the stands before the lion in the hall  %d / %d"):format(relicsPlaced, #RELICS)
 	end
 
 	local function pushState()
@@ -515,25 +519,75 @@ function NightCycle.start(house)
 	end
 
 	---------------------------------------------------------------- the finale (night 7)
-	-- Relics are hidden around the mansion; carried to the altar by the hall pillar they fill its four
-	-- sockets, the pillar gives up the key, and the key opens the front door.
+	-- Relics are hidden around the mansion. Set on the four stands before the lion in the hall they open its jaw; the
+	-- key on its tongue unlocks the front door, and whoever walks out into the dark ends the game.
 
+	local RELIC_COLORS = { Color3.fromRGB(255, 170, 90), Color3.fromRGB(190, 210, 255), Color3.fromRGB(255, 200, 220), Color3.fromRGB(210, 190, 140) }
+	local JAW_OPEN = 38 -- degrees
 	local doorPrompt: ProximityPrompt? = nil
-	local altarPrompt: ProximityPrompt? = nil
+	local carried: { [Player]: { number } } = {} -- which relics (index in RELICS) each player holds
 
 	local function setSocket(index: number, filled: boolean)
-		local socket = pillar and pillar:FindFirstChild("Socket" .. index)
+		local socket = lionGate and lionGate:FindFirstChild("Socket" .. index)
 		if socket then
-			socket.Color = if filled then Color3.fromRGB(255, 196, 96) else Color3.fromRGB(150, 26, 18) -- an empty socket smoulders
-			socket.Material = Enum.Material.Neon
+			socket.Color = if filled then Color3.fromRGB(255, 196, 96) else Color3.fromRGB(150, 26, 18) -- an empty stand smoulders
 		end
 	end
 
-	local function altarLight(brightness: number)
-		local l = pillar and pillar:FindFirstChild("AltarLight", true)
+	local function gateLight(brightness: number)
+		local l = lionGate and lionGate:FindFirstChild("GateLight", true)
 		if l then
 			l.Brightness = brightness
 		end
+	end
+
+	-- Opens the lion's lower jaw (or shuts it at once between runs).
+	local jawSwing: Tween? = nil
+	local function setJaw(open: boolean)
+		if not jaw or not jawHome then
+			return
+		end
+		if jawSwing then
+			jawSwing:Cancel()
+			jawSwing = nil
+		end
+		if not open then
+			jaw:PivotTo(jawHome)
+			return
+		end
+		local swing = Instance.new("NumberValue")
+		swing.Changed:Connect(function(angle)
+			jaw:PivotTo(jawHome * CFrame.Angles(math.rad(-angle), 0, 0))
+		end)
+		local tween = TweenService:Create(swing, TweenInfo.new(2.2, Enum.EasingStyle.Quad), { Value = JAW_OPEN })
+		tween:Play()
+		jawSwing = tween
+		local groan = Instance.new("Sound")
+		groan.SoundId = Sounds.door
+		groan.Volume = 2
+		groan.PlaybackSpeed = 0.6
+		groan.RollOffMaxDistance = 120
+		groan.Parent = jaw:FindFirstChild("KeySpot")
+		groan:Play()
+		game:GetService("Debris"):AddItem(groan, 8)
+	end
+
+	-- A relic as it lies in the house and stands on its pedestal.
+	local function relicPart(index: number, position: Vector3): Part
+		local relic = Instance.new("Part")
+		relic.Name = "Relic"
+		relic.Anchored = true
+		relic.CanCollide = false
+		relic.Size = Vector3.new(1.1, 1.1, 1.1)
+		relic.Position = position
+		relic.Color = RELIC_COLORS[index]
+		relic.Material = Enum.Material.Neon
+		local glow = Instance.new("PointLight")
+		glow.Color = relic.Color
+		glow.Range = 9
+		glow.Brightness = 0.8
+		glow.Parent = relic
+		return relic
 	end
 
 	-- The door swings outward on its left hinge (seen from inside).
@@ -554,23 +608,34 @@ function NightCycle.start(house)
 		tween:Play()
 	end
 
-	-- The door only offers "Escape" once someone holds the key (created then, not just enabled).
+	-- The door can be unlocked once someone holds the key (the prompt is created then, not just enabled).
 	local function showDoorPrompt()
 		local anchor = frontDoor and frontDoor:FindFirstChild("DoorPrompt")
 		if not anchor or doorPrompt then
 			return
 		end
-		doorPrompt = prompt(anchor, "Escape", "Front door", 1.5)
+		doorPrompt = prompt(anchor, "Unlock", "Front door", 1.5)
 		doorPrompt.MaxActivationDistance = 12
 		doorPrompt.Triggered:Connect(function(by: Player)
-			if phase == "Night" and not downed[by] and by:GetAttribute("HasKey") then
+			if phase == "Night" and stage == "door" and not downed[by] and by:GetAttribute("HasKey") then
+				stage = "out"
+				by:SetAttribute("HasKey", false) -- (it stays in the lock)
+				doorPrompt.Enabled = false
+				openFrontDoor()
+				pushState()
+			end
+		end)
+	end
+
+	-- The first one to walk out into the dark behind the open door ends the game for everyone.
+	local exit = house.root:FindFirstChild("ExitTrigger", true)
+	if exit then
+		exit.Touched:Connect(function(hit)
+			local by = hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+			if by and phase == "Night" and stage == "out" and not downed[by] then
 				telemetry.event("escape", by)
 				progress = goal
-				pushState()
-				openFrontDoor()
-				task.delay(1.8, function()
-					endNight("Win")
-				end)
+				endNight("Win")
 			end
 		end)
 	end
@@ -582,14 +647,17 @@ function NightCycle.start(house)
 		end
 	end
 
-	local function spawnKeyOnAltar()
-		local pos = origin + HouseDecor.ALTAR_POS + Vector3.new(0, 3.2, 0)
+	local function spawnKey()
+		local spot = jaw and jaw:FindFirstChild("KeySpot")
+		if not spot then
+			return
+		end
 		local key = Instance.new("Part")
 		key.Name = "Key"
 		key.Anchored = true
 		key.CanCollide = false
-		key.Size = Vector3.new(0.35, 0.15, 1.2)
-		key.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(35), 0)
+		key.Size = Vector3.new(0.28, 0.12, 0.9)
+		key.CFrame = jawHome * CFrame.Angles(math.rad(-JAW_OPEN), 0, 0) * jaw:GetPivot():ToObjectSpace(spot.CFrame)
 		key.Color = Color3.fromRGB(255, 200, 80)
 		key.Material = Enum.Material.Neon
 		local glow = Instance.new("PointLight")
@@ -612,78 +680,61 @@ function NightCycle.start(house)
 		key.Parent = objectiveFolder
 	end
 
-	local function spawnRelics(count: number)
-		-- distinct rooms, away from the hall
+	-- Hides these relics in distinct rooms, away from the hall.
+	local function spawnRelics(indices: { number })
 		local candidates = {}
 		for room = 1, graph.roomCount do
 			if graph.dist[HouseGraph.SPAWN_ROOM][room] >= 2 then
 				table.insert(candidates, room)
 			end
 		end
-		local colors = { Color3.fromRGB(255, 170, 90), Color3.fromRGB(190, 210, 255), Color3.fromRGB(255, 200, 220), Color3.fromRGB(210, 190, 140) }
-		for _ = 1, count do
-			if #candidates == 0 then
-				break
-			end
+		for _, index in indices do
 			local room = table.remove(candidates, rng:NextInteger(1, #candidates))
-			local index = rng:NextInteger(1, #RELICS)
-			local relic = Instance.new("Part")
-			relic.Name = "Relic"
-			relic.Anchored = true
-			relic.CanCollide = false
-			relic.Size = Vector3.new(1.1, 1.1, 1.1)
-			relic.Position = floorPoint(room, 1.4)
-			relic.Color = colors[index]
-			relic.Material = Enum.Material.Neon
-			local glow = Instance.new("PointLight")
-			glow.Color = relic.Color
-			glow.Range = 9
-			glow.Brightness = 0.8
-			glow.Parent = relic
+			local relic = relicPart(index, floorPoint(room, 1.4))
 			local p = prompt(relic, "Take", RELICS[index], 0.8)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or not relic.Parent then
 					return
 				end
 				relic:Destroy()
-				by:SetAttribute("Relics", (by:GetAttribute("Relics") or 0) + 1)
+				carried[by] = carried[by] or {}
+				table.insert(carried[by], index)
+				by:SetAttribute("Relics", #carried[by])
 			end)
 			relic.Parent = objectiveFolder
 		end
 	end
 
 	local function setupFinale()
-		stage, relicsPlaced = "relics", 0
+		spawnRelics({ 1, 2, 3, 4 })
 		for i = 1, HouseDecor.SOCKETS do
-			setSocket(i, false)
-		end
-		altarLight(0.9)
-		spawnRelics(#RELICS)
-
-		local anchor = pillar and pillar:FindFirstChild("AltarPrompt")
-		if anchor and not altarPrompt then
-			altarPrompt = prompt(anchor, "Place relics", "Altar", 1)
-			altarPrompt.MaxActivationDistance = 10
-			altarPrompt.Triggered:Connect(function(by: Player)
-				local carried = by:GetAttribute("Relics") or 0
-				if phase ~= "Night" or downed[by] or stage ~= "relics" or carried <= 0 then
-					return
-				end
-				local count = math.min(carried, #RELICS - relicsPlaced)
-				by:SetAttribute("Relics", carried - count)
-				for _ = 1, count do
+			local socket = lionGate and lionGate:FindFirstChild("Socket" .. i)
+			if socket then
+				local p = prompt(socket, "Place relic", "Empty stand", 0.8)
+				p.Triggered:Connect(function(by: Player)
+					local held = carried[by]
+					if phase ~= "Night" or downed[by] or stage ~= "relics" or not p.Enabled or not held or #held == 0 then
+						return
+					end
+					p.Enabled = false
+					local index = table.remove(held, 1)
+					by:SetAttribute("Relics", #held)
+					relicPart(index, socket.Position + Vector3.new(0, 0.7, 0)).Parent = objectiveFolder
+					setSocket(i, true)
 					relicsPlaced += 1
-					setSocket(relicsPlaced, true)
-					advance(by, Items.REWARD.relic, HouseGraph.SPAWN_ROOM, anchor.Position)
-				end
-				altarLight(0.35 + relicsPlaced * 0.35)
-				if relicsPlaced >= #RELICS then
-					stage = "key"
-					altarPrompt.Enabled = false -- the key sits in the same spot: do not show two prompts
-					spawnKeyOnAltar()
-					pushState()
-				end
-			end)
+					gateLight(0.9 + relicsPlaced * 0.3)
+					if relicsPlaced >= #RELICS then
+						stage = "key"
+						setJaw(true)
+						task.delay(1.6, function() -- (as the jaw comes down)
+							if stage == "key" and phase == "Night" then
+								spawnKey()
+							end
+						end)
+					end
+					advance(by, Items.REWARD.relic, HouseGraph.SPAWN_ROOM, socket.Position)
+				end)
+			end
 		end
 	end
 
@@ -691,17 +742,19 @@ function NightCycle.start(house)
 		objectiveFolder:ClearAllChildren()
 		table.clear(brokenFuses)
 		hideDoorPrompt()
-		if altarPrompt then
-			altarPrompt:Destroy()
-			altarPrompt = nil
-		end
 		if frontDoor and frontDoorHome then
 			frontDoor:PivotTo(frontDoorHome) -- shut again
 		end
 		for i = 1, HouseDecor.SOCKETS do
 			setSocket(i, false)
+			local p = lionGate and lionGate:FindFirstChild("Socket" .. i) and lionGate["Socket" .. i]:FindFirstChildOfClass("ProximityPrompt")
+			if p then
+				p:Destroy()
+			end
 		end
-		altarLight(0.9)
+		setJaw(false)
+		gateLight(0.9)
+		table.clear(carried)
 		keyTaken = false
 		stage, relicsPlaced = "relics", 0
 		for _, player in Players:GetPlayers() do
@@ -721,7 +774,7 @@ function NightCycle.start(house)
 			goal = Difficulty.goal(night) :: number
 			spawnFuses(goal)
 		else
-			goal = #RELICS + 2 -- every relic on the altar, the key, the door
+			goal = #RELICS + 2 -- every relic on its stand, the key, the door
 			setupFinale()
 		end
 	end
@@ -996,20 +1049,20 @@ function NightCycle.start(house)
 			p:Destroy()
 		end
 		if objective == "escape" and phase == "Night" then
-			local carried = player:GetAttribute("Relics") or 0
-			if carried > 0 then
-				spawnRelics(carried) -- the relics they carried go back into the house
+			if carried[player] then
+				spawnRelics(carried[player]) -- the relics they carried go back into the house
 			end
 			if player:GetAttribute("HasKey") and stage == "door" then
-				-- The key leaves with them: it is back on the altar.
+				-- The key leaves with them: it is back in the lion's mouth.
 				keyTaken = false
 				stage = "key"
 				progress = #RELICS
 				hideDoorPrompt()
-				spawnKeyOnAltar()
+				spawnKey()
 			end
 			pushState()
 		end
+		carried[player] = nil
 	end)
 
 	setMood("day", 0)

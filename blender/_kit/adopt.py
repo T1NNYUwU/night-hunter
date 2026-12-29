@@ -31,11 +31,12 @@ class Adopt:
         self.here = os.path.dirname(os.path.abspath(os.sys.argv[os.sys.argv.index("--python") + 1]))
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False):
+    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False, split=None):
         """at: where the middle of its foot goes. only / skip: parts by name. tone: brightness and saturation. cut: z below which it is taken off (source size, 0 to 1).
         whole: size and place it as if every part of the model were taken. drop: materials left out. lamps(size, faces) picks loose pieces that shine.
         swap: {material: kit picture} puts our own picture there. hinge: the part of the model whose origin becomes the pivot of the open part().
-        bare: leaves the model's own candles out and prints where they stood (put the kit's candle there)."""
+        bare: leaves the model's own candles out and prints where they stood (put the kit's candle there).
+        split: (part, pivot, pick) puts the faces whose middle pick() accepts, in their final place, into a part of their own."""
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, source) if source.endswith("glb") else os.path.join(SRC, source, source + ".gltf"))
         new = [o for o in bpy.data.objects if o not in before]
@@ -80,8 +81,18 @@ class Adopt:
         if bare:
             self.snuff([bm for m, bm in parts if "flame" not in m.name], M)
         solid = sum(len(f.verts) - 2 for m, bm in parts if not self.kind(m) for f in bm.faces)
+        pieces = []
         for m, bm in parts:
             bm.transform(M)
+            if split:
+                self.pivots[split[0]] = split[1]
+                other = bm.copy()
+                for b, keep in ((bm, False), (other, True)):
+                    bmesh.ops.delete(b, geom=[f for f in b.faces if bool(split[2](f.calc_center_median())) != keep], context="FACES")
+                print("SPLIT", len(bm.faces), len(other.faces))
+                pieces.append((m, other, split[0]))
+            pieces.append((m, bm, self.now))
+        for m, bm, now in pieces:
             kind = self.kind(m)
             if kind == "flame":
                 seen = set()
@@ -126,7 +137,7 @@ class Adopt:
                 o.data = me
             o.data.materials.clear()
             o.data.materials.append({"glass": self.glass, "lamp": self.lamp}[kind]() if kind else next((self.own(v) for q, v in (swap or {}).items() if q in m.name), None) or self.stuff(m, tone))
-            self.meshes.setdefault((self.now, kind or m.name.split(".")[0]), []).append(o)
+            self.meshes.setdefault((now, kind or m.name.split(".")[0]), []).append(o)
 
     def snuff(self, meshes, M):
         """Takes the candles (tall thin loose pieces) and their wicks out."""

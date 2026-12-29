@@ -442,16 +442,25 @@ function HunterService.start(house, hooks)
 			hunter.route = { pts = pts, i = 1, kind = kind }
 		end
 
+		local around: Vector3? = nil
 		if not hunter.route and room == goalRoom then
 			local corners = HouseGraph.detour(room, hunter.pos - origin, goalPos - origin)
-			if #corners > 0 then
+			if room == HouseGraph.SPAWN_ROOM then
+				-- the hall: asked again at every step, so it follows someone who runs round the stairs
+				for _, corner in corners do
+					if (origin + corner - hunter.pos).Magnitude > 0.6 then
+						around = origin + corner
+						break
+					end
+				end
+			elseif #corners > 0 then
 				for i, corner in corners do
 					corners[i] = origin + corner
 				end
 				hunter.route = { pts = corners, i = 1, kind = "door" }
 			end
 		end
-		local target = goalPos
+		local target = around or goalPos
 		local route = hunter.route
 		if route then
 			while route.i <= #route.pts and (route.pts[route.i] - hunter.pos).Magnitude < 0.6 do
@@ -464,7 +473,7 @@ function HunterService.start(house, hooks)
 				target = route.pts[route.i]
 			end
 		end
-		if not route and room == goalRoom and flat(goalPos).Magnitude < 0.6 then
+		if not route and not around and room == goalRoom and flat(goalPos).Magnitude < 0.6 then
 			return true
 		end
 		local delta = target - hunter.pos

@@ -37,27 +37,27 @@ def archway(name, w, h):
     p = Piece(name, tile=4, fine=.4)
     for s in (-1, 1):
         x = s * (w / 2 + .6)
-        p.box("Stone", (1.2, 1.4, h), (x, 0, h / 2))
+        p.box("Wood", (1.2, 1.4, h), (x, 0, h / 2))
         for f in (-1, 1):
-            p.box("Stone", (1.2, .3, 1.3), (x, f * .78, .65))
-            p.lathe("Marble", [(.5, 1.3), (.54, 1.42), (.46, 1.52), (.5, 1.62), (.42, 1.75)], (x, f * .55, 0), 14)
-            p.flutes("Marble", .42, 1.75, h - 1.6, (x, f * .55), 14, .37)
-            capital(p, "Marble", .37, h - 1.6, h - .3, (x, f * .55))
-            p.box("Stone", (1.2, .4, .3), (x, f * .72, h - .15))
-    p.box("Stone", (w + 2.4, 1.6, .7), (0, 0, h + .35))
-    p.box("Stone", (w + 2.6, 2.0, .18), (0, 0, h + .78))
+            p.box("Wood", (1.2, .3, 1.3), (x, f * .78, .65))
+            p.lathe("Wood", [(.5, 1.3), (.54, 1.42), (.46, 1.52), (.5, 1.62), (.42, 1.75)], (x, f * .55, 0), 14)
+            p.flutes("Wood", .42, 1.75, h - 1.6, (x, f * .55), 14, .37)
+            capital(p, "Wood", .37, h - 1.6, h - .3, (x, f * .55))
+            p.box("Wood", (1.2, .4, .3), (x, f * .72, h - .15))
+    p.box("Wood", (w + 2.4, 1.6, .7), (0, 0, h + .35))
+    p.box("Wood", (w + 2.6, 2.0, .18), (0, 0, h + .78))
     n = round((w + 1) * 2)
     for f in (0, 180):
         p.m = turn("Z", f)
         for i in range(n + 1):
-            p.box("Stone", (.26, .16, .2), ((i - n / 2) * .5, -.88, h + .6), chamfer=False)
+            p.box("Wood", (.26, .16, .2), ((i - n / 2) * .5, -.88, h + .6), chamfer=False)
         for i in range(-int(w / 2 / 1.15), int(w / 2 / 1.15) + 1):
             if i:
                 p.m = turn("Z", f) @ move(i * 1.15, -.8, h + .3) @ turn("X", 90)
-                p.lathe("Stone", [(.22, 0), (.22, .05), (.15, .07), (.11, .03), (.05, .09)], (0, 0, 0), 12, (False, True))
+                p.lathe("Wood", [(.22, 0), (.22, .05), (.15, .07), (.11, .03), (.05, .09)], (0, 0, 0), 12, (False, True))
     p.m = None
-    p.box("Stone", (w + 3, 2.3, .28), (0, 0, h + 1.0))
-    p.rings("Stone", [[(a * k, y, z) for a, z, k in ((-1, h - .02, .36), (1, h - .02, .36), (1, h + 1.3, .54), (-1, h + 1.3, .54))] for y in (-1.2, 1.2)], 2)
+    p.box("Wood", (w + 3, 2.3, .28), (0, 0, h + 1.0))
+    p.rings("Wood", [[(a * k, y, z) for a, z, k in ((-1, h - .02, .36), (1, h - .02, .36), (1, h + 1.3, .54), (-1, h + 1.3, .54))] for y in (-1.2, 1.2)], 2)
     p.save(size=None)
 
 
@@ -76,7 +76,7 @@ def capital(p, mat, r, z0, z1, at=(0, 0), leaves=8):
 
 
 def steps(p, at, n, half, carpet, low):
-    """Marble flight. at(t, off) gives (x, y) on the line at step t (0 to n), off studs to the side; each step is 1 high.
+    """Wooden flight. at(t, off) gives (x, y) on the line at step t (0 to n), off studs to the side; each step is 1 high.
     low(t) = the underside. half = half the width."""
     def slab(mat, t0, t1, a, b, z0, z1, m=2):
         ends = []
@@ -87,9 +87,9 @@ def steps(p, at, n, half, carpet, low):
             ends.append([(x0, y0, f(z0)), (x1, y1, f(z0)), (x1, y1, z1), (x0, y0, z1)])
         p.rings(mat, ends)
     for i in range(n):
-        slab("Marble", i, min(n, i + 1.12), -half + .3, half - .3, lambda t: max(0, low(t)), i + .86)
-        slab("Marble", i - .11, min(n, i + 1.05), -half + .2, half - .2, i + .84, i + 1)
-        slab("Marble", i - .05, i, -half + .25, half - .25, i + .72, i + .84, 1)         # moulding under the nosing
+        slab("Planks", i, min(n, i + 1.12), -half + .3, half - .3, lambda t: max(0, low(t)), i + .86)
+        slab("Wood", i - .11, min(n, i + 1.05), -half + .2, half - .2, i + .84, i + 1)
+        slab("Wood", i - .05, i, -half + .25, half - .25, i + .72, i + .84, 1)         # moulding under the nosing
         slab("Cloth", i - .14, min(n, i + .99), -carpet, carpet, i + .99, i + 1.045)
         slab("Cloth", i - .14, i - .1, -carpet, carpet, i, i + 1.04, 1)
         for s in (-1, 1):
@@ -110,14 +110,48 @@ def soffit(p, at, T, half, low, top):
             z = max(.02, low(t) - deep)
             rows.append([(x0, y0, z), (x1, y1, z), (x1, y1, max(.05, low(t) + .25)), (x0, y0, max(.05, low(t) + .25))])
         p.rings(mat, rows)
-    band("Stone", -half, half, 0, T)
+    band("Planks", -half, half, 0, T)
     for s in (-1, 1):
-        band("Marble", s * (half - .75), s * half, .16, T)
-        band("Marble", s * (half - .95), s * (half - .75), .08, T)
+        band("Wood", s * (half - .75), s * half, .16, T)
+        band("Wood", s * (half - .95), s * (half - .75), .08, T)
     n = round((T[-1] - 1.5) / 3.6)
     for i in range(n + 1):
         t = 1.5 + (T[-1] - 1.85) * i / n
-        band("Marble", -half + .7, half - .7, .13, [t, t + .35])
+        band("Wood", -half + .7, half - .7, .13, [t, t + .35])
+
+
+def panelling(p, at, bays, high, m=4):
+    """Panelled wooden wall on a line that may curve. at(t, out) gives (x, y) at place t along the line, out studs before its face;
+    bays = the places of the uprights, high(t) = where the wall ends."""
+    def strip(mat, t0, t1, z0, z1, d0, d1):
+        n = max(1, round(m * (t1 - t0) / (bays[1] - bays[0])))
+        rows = []
+        for k in range(n + 1):
+            t = t0 + (t1 - t0) * k / n
+            (x0, y0), (x1, y1) = at(t, d0), at(t, d1)
+            a, b = z0(t), max(z0(t) + .01, z1(t))
+            rows.append([(x0, y0, a), (x1, y1, a), (x1, y1, b), (x0, y0, b)])
+        p.rings(mat, rows, chamfer=False)
+    flat = lambda z: (lambda t: min(z, high(t)))
+    first, last = bays[0], bays[-1]
+    strip("Planks", first, last, flat(0), high, -.3, 0)
+    strip("Wood", first, last, flat(0), flat(1.0), -.05, .2)
+    strip("Wood", first, last, flat(1.0), flat(1.14), -.05, .13)
+    strip("Wood", first, last, lambda t: max(0, high(t) - .6), high, -.05, .12)
+    if high(last) > 7:
+        strip("Wood", first, last, flat(4.2), flat(4.55), -.05, .16)
+    for t0, t1 in zip(bays, bays[1:]):
+        (x0, y0), (x1, y1) = at(t0, 0), at(t1, 0)
+        w = .3 / math.hypot(x1 - x0, y1 - y0) * (t1 - t0)     # half an upright, as a share of the line
+        strip("Wood", max(first, t0 - w), t0 + w, flat(0), high, -.05, .11)
+        for lo, hi in ((1.14, lambda t: min(4.2, high(t) - .6)), (4.55, lambda t: high(t) - .6)):
+            for edge, out in ((.22, .05), (.42, .1), (.62, .07)):       # bead, bevel and the raised field
+                a, b = t0 + w + edge * w / .3, t1 - w - edge * w / .3
+                top = lambda t, hi=hi, edge=edge: hi(t) - edge
+                if top(a) - lo - edge > .25 and top(b) - lo - edge > .25:
+                    strip("Planks" if edge == .62 else "Wood", a, b, lambda t, lo=lo, edge=edge: lo + edge, top, -.02, out)
+    w = .3 / math.dist(at(bays[-2], 0), at(last, 0)) * (last - bays[-2])
+    strip("Wood", last - w, last, flat(0), high, -.05, .11)
 
 
 def post(name, w, h, base):

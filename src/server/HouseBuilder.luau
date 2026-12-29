@@ -3,7 +3,7 @@
 --
 --   Shell      floors and ceilings (with stairwells cut out), walls with doorways, door frames + doors,
 --              the two hall staircases and the two service stairs, railings, wallpaper, windows, ceiling
---              lights, the front door and the hall pillar (HouseDecor). Generated from code; rebuilt
+--              lights, the front door and the hall's lion (HouseDecor). Generated from code; rebuilt
 --              whenever the graph changes.
 --   Furniture  every piece an independent Model you can move in Studio (Furniture.lua). Seeded once,
 --              then it is YOURS: rebuilding the shell never touches it.
@@ -129,7 +129,8 @@ end
 
 -- One wall segment (HouseGeometry): solid, or with a doorway / the front door gap.
 local function buildWall(walls, doors, seg, seed: number)
-	local bottom, top = seg.floorY - 1, seg.floorY + LEVEL
+	-- (a hair short of the floors above and below: two faces in one plane flicker)
+	local bottom, top = seg.floorY - 0.94, seg.floorY + LEVEL - 0.06
 	local function piece(name, from, to, y0, y1)
 		if to - from <= 0.05 or y1 - y0 <= 0.05 then
 			return
@@ -324,8 +325,8 @@ local function hidePlain(parent, from: number)
 	end
 end
 
--- One flight of the imperial stair: a short straight run, then fan-shaped treads round a quarter circle, marble with a
--- red carpet, open underneath, and one turned baluster per step.
+-- One flight of the imperial stair: a short straight run, then fan-shaped treads round a quarter circle, wood with a
+-- red carpet, solid down to the floor (panelled walls: House_StairWalls), and one turned baluster per step.
 local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 	local centre, radius, a0, a1 = HouseGraph.stairArc(s)
 	centre += ORIGIN
@@ -342,9 +343,9 @@ local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 		local top = yLow + i - (if i == n then 0.03 else 0)
 		if i <= s.footSteps then
 			local p, q = edge(0, i - 1), edge(0, i)
-			part(parent, "Step", V(s.width, 1.2, (q - p).Magnitude + 0.02), ORIGIN + (p + q) / 2 + V(0, top - 0.6, 0), CASTLE_STONE, Enum.Material.Wood)
+			part(parent, "Step", V(s.width, top - yLow, (q - p).Magnitude + 0.02), ORIGIN + (p + q) / 2 + V(0, (top + yLow) / 2, 0), CASTLE_STONE, Enum.Material.Wood)
 		else
-			fanSlice(parent, "Step", centre, a0 + (i - s.footSteps - 0.5) * da, math.abs(da) / 2, ri, ro, top - 1.2, top, CASTLE_STONE, Enum.Material.Wood)
+			fanSlice(parent, "Step", centre, a0 + (i - s.footSteps - 0.5) * da, math.abs(da) / 2, ri, ro, yLow, top, CASTLE_STONE, Enum.Material.Wood)
 		end
 	end
 	if HouseKit.libraryModel("House_StairCurved") then -- (both flights are one model: buildBowLanding)
@@ -364,17 +365,17 @@ local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 	railStyle(false)
 end
 
--- The bowed landing where the two flights meet: a square bay off the rear balcony and a half-round front, carried on a
--- pair of columns over the way through to the corridor.
+-- The bowed landing where the two flights meet: a square bay off the rear balcony and a half-round front, walled in
+-- below: from the corridor you go round the stairs.
 local function buildBowLanding(parent)
 	local top = LEVEL - 0.03
 	local before = #parent:GetChildren()
-	local round = part(parent, "Landing", V(1.2, 14, 14), Vector3.zero, CASTLE_STONE, Enum.Material.Wood)
+	local round = part(parent, "Landing", V(top, 14, 14), Vector3.zero, CASTLE_STONE, Enum.Material.Wood)
 	round.Shape = Enum.PartType.Cylinder
-	round.CFrame = CFrame.new(ORIGIN + V(0, top - 0.62, 20)) * CFrame.Angles(0, 0, math.pi / 2)
-	part(parent, "Landing", V(14, 1.2, 8), ORIGIN + V(0, top - 0.6, 16), CASTLE_STONE, Enum.Material.Wood)
+	round.CFrame = CFrame.new(ORIGIN + V(0, top / 2 - 0.02, 20)) * CFrame.Angles(0, 0, math.pi / 2)
+	part(parent, "Landing", V(14, top, 8), ORIGIN + V(0, top / 2, 16), CASTLE_STONE, Enum.Material.Wood)
 	local made = CFrame.new(ORIGIN) -- (these models keep the house's own origin)
-	if HouseKit.structure(parent, "StairLanding", made) and HouseKit.structure(parent, "StairCurved", made) then
+	if HouseKit.structure(parent, "StairLanding", made) and HouseKit.structure(parent, "StairCurved", made) and HouseKit.structure(parent, "StairWalls", made) then
 		hidePlain(parent, before)
 	end
 	railStyle(true, true)

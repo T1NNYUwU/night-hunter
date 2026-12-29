@@ -8,7 +8,7 @@
 --   windows   tall windows with tattered curtains, some boarded up, a cold moonbeam in each room
 --   ceiling   dark beams; a pendant lamp or chandelier; candle sconces that flicker; cobwebs
 --   air       drifting dust that only shows where light falls on it (your flashlight beam)
---   hall      the front door, the stone pillar with its altar, words scrawled on the wall
+--   hall      the front door, the lion's head with its four stands, words scrawled on the wall
 --
 -- Furniture is NOT here: it lives in Workspace.NightHunterHouse.Furniture (see Furniture.luau), one
 -- independent Model per piece, so it can be moved or swapped in Studio and survives a rebuild of the
@@ -30,11 +30,10 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 49 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 50 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
--- Pillar and altar: where the last night's relics go. Local to the house, at the hall's floor.
-HouseDecor.PILLAR_POS = V(0, 0, 46)
-HouseDecor.ALTAR_POS = V(0, 1, 53.6) -- (on its dais)
+-- Where the last night's relics go. Local to the house.
+HouseDecor.LION_POS = V(0, 6.4, 26.75) -- the lion's head on the wall under the landing
 HouseDecor.SOCKETS = 4
 
 -- Victorian damask wallpapers (textures from ValyziaFortens' "No-Blox Revolution" set, see docs/assets.md).
@@ -148,6 +147,7 @@ local function finishFace(m, origin, seg, room, theme)
 		if len <= 0.05 or h <= 0.05 then
 			return nil
 		end
+		len += depth * 0.5 -- (what stands out further also ends further: no two end faces in one plane, they would flicker)
 		local mid, offset = (from + to) / 2, face + dir * ((out or 0) + depth / 2)
 		local size = if seg.axisX then V(len, h, depth) else V(depth, h, len)
 		local pos = if seg.axisX then V(mid, yBottom + h / 2, offset) else V(offset, yBottom + h / 2, mid)
@@ -199,7 +199,7 @@ local function finishFace(m, origin, seg, room, theme)
 		for i = 1, count do
 			local at = from + i * (to - from) / (count + 1)
 			strip("Pilaster", at - 0.8, at + 0.8, y0, y0 + CLEAR, 0.55, theme.wall:Lerp(Color3.new(0, 0, 0), 0.15), theme.wallMat)
-			strip("PilasterCap", at - 1.1, at + 1.1, y0 + CLEAR - 1, y0 + CLEAR, 0.75, theme.wall:Lerp(Color3.new(0, 0, 0), 0.25), theme.wallMat)
+			strip("PilasterCap", at - 1.1, at + 1.1, y0 + CLEAR - 1.06, y0 + CLEAR, 0.75, theme.wall:Lerp(Color3.new(0, 0, 0), 0.25), theme.wallMat)
 		end
 	end
 
@@ -313,7 +313,7 @@ end
 
 -- Where a room's ceiling light hangs: the middle of its rectangle (`center` can be a standing point instead).
 local function lightSpot(room): Vector3
-	return V((room.x0 + room.x1) / 2, room.floorY, if room.id == 10 then 70 else (room.z0 + room.z1) / 2) -- (the hall's hangs over the carpet, clear of the monument)
+	return V((room.x0 + room.x1) / 2, room.floorY, if room.id == 10 then 70 else (room.z0 + room.z1) / 2) -- (the hall's hangs over the carpet, clear of the lion)
 end
 
 -- Dark beams across the room every ~8 studs (along its shorter side), under the ceiling.
@@ -576,7 +576,7 @@ local function frontDoor(m, origin, seg)
 			box(door, "Strap", V(w - 0.6, 0.45, 0.18), cf * CFrame.new(0, y, sz * 0.3), HouseKit.METAL, Enum.Material.Metal, false)
 		end
 		for _, sx in { -1, 1 } do
-			box(door, "Ring", V(0.2, 1.4, 1.4), cf * CFrame.new(sx * 0.7, -0.5, sz * 0.5), HouseKit.BRASS, Enum.Material.Metal, false)
+			box(door, "Ring", V(0.2, 1.4, 1.4), cf * CFrame.new(sx * 0.65, -0.5, sz * 0.5), HouseKit.BRASS, Enum.Material.Metal, false)
 		end
 	end
 	local anchor = box(door, "DoorPrompt", V(0.5, 0.5, 0.5), cf * CFrame.new(0, -h / 2 + 3, -1.4), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
@@ -585,322 +585,111 @@ local function frontDoor(m, origin, seg)
 	door.PrimaryPart = slab
 	door.WorldPivot = cf
 	door.Parent = m
+	-- behind it nothing but the dark: a black chamber deep enough for the door to swing out into. Walk in and you are out
+	-- (NightCycle listens to ExitTrigger).
+	for _, w2 in { { V(14, h + 1, 1), V(-1, h / 2, 13.5) }, { V(1, h + 1, 13), V(-8.5, h / 2, 7) }, { V(1, h + 1, 13), V(6.5, h / 2, 7) }, { V(16, 1, 14), V(-1, h + 1, 7.05) }, { V(16, 1, 13.5), V(-1, -0.5, 7.27) } } do
+		box(m, "Dark", w2[1], cf * CFrame.new(w2[2] - V(0, h / 2, 0)), Color3.new(0, 0, 0), Enum.Material.Neon).CastShadow = false -- (Neon: black in any light)
+	end
+	local exit = box(m, "ExitTrigger", V(w + 3, h, 1), cf * CFrame.new(0, 0, 4.5), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, false)
+	exit.Transparency = 1
+	exit.CanQuery = false
+	exit.CanTouch = true
 	-- a heavy stone frame around it
 	local stone = Color3.fromRGB(96, 80, 66)
 	local frameCF = cf * CFrame.new(0, -h / 2, 0)
 	for _, sx in { -1, 1 } do
-		box(m, "DoorFrame", V(1.4, h + 1, 1.8), frameCF * CFrame.new(sx * (w / 2 + 0.7), (h + 1) / 2, 0), stone, Enum.Material.Sandstone, false)
+		box(m, "DoorFrame", V(1.4, h + 1, 2), frameCF * CFrame.new(sx * (w / 2 + 0.65), (h + 1) / 2, 0), stone, Enum.Material.Sandstone, false)
 	end
-	box(m, "DoorFrame", V(w + 3.6, 1.4, 2), frameCF * CFrame.new(0, h + 0.7, 0), stone, Enum.Material.Sandstone, false)
+	box(m, "DoorFrame", V(w + 3.6, 1.4, 2.1), frameCF * CFrame.new(0, h + 0.65, 0), stone, Enum.Material.Sandstone, false)
 	box(m, "DoorFrameKey", V(1.6, 2.2, 2.2), frameCF * CFrame.new(0, h + 1, 0), stone:Lerp(Color3.new(1, 1, 1), 0.1), Enum.Material.Sandstone, false)
 end
 
--- The hall's centrepiece, and the first thing you see from the front door. A column of black veined marble
--- from floor to roof, ribbed and banded in old bronze; a stone lion's head in a crown of iron spikes looks down
--- at the door, a ring of smaller lions below it. In front, on a round dais, the altar: four smouldering sockets, a
--- rune circle in the floor and its own shaft of light, so you can spot it from anywhere in the hall.
--- NightCycle looks up AltarPrompt, Socket1..4 and AltarGlow by name.
--- The memorial in the middle of the hall: a carved column, the lion's medallion on its face and a bronze lion
--- on top. It is a piece of Furniture (HouseDecor.fixtures), separate from the quest altar, so it can be moved.
-function HouseDecor.monument(origin: Vector3): Model
+-- The hall's centrepiece: a bronze lion's head on the round wall under the landing, looking at the front door, and four
+-- empty stands in a bow before it. When all four carry their relic NightCycle opens the lion's jaw: the front door's
+-- key lies on its tongue. NightCycle looks up the Model "LionGate": Socket1..4, the Model Jaw (pivot = its hinge),
+-- KeySpot, GateLight.
+local function lionGate(shell, origin)
 	local m = Instance.new("Model")
-	m.Name = "Monument"
-	local base = origin + HouseDecor.PILLAR_POS
-	local function at(x, y, z)
-		return CFrame.new(base + V(x, y, z))
-	end
-	local MARBLE = Color3.fromRGB(46, 42, 46)
-	local BRONZE = Color3.fromRGB(88, 68, 38) -- tarnished brass
-	local BRONZE_DARK = Color3.fromRGB(58, 44, 26)
-	local top = 18 -- a monument, half the hall's height: the stairs stay in view behind it
-	local function disc(name, height, diameter, y, color, material, z, collide)
-		local p = box(m, name, V(height, diameter, diameter), at(0, y, z or 0) * CFrame.Angles(0, 0, math.pi / 2), color, material or Enum.Material.Metal, collide == true)
-		p.Shape = Enum.PartType.Cylinder
-		return p
-	end
-
-	-- plinth, shaft, flutes, bands, flared capital
-	-- The memorial: a short thick column of dark carved wood, gothic arches round its shaft (AssetLibrary.Asset_MemorialColumn) with a bronze lion
-	-- (Asset_LionStatue) sitting on its capital, facing the front door. Built from parts if the library is missing.
-	local memorial = HouseKit.libraryModel("Asset_MemorialColumn")
-	local COLUMN_SCALE = 1 -- (the library's column is drawn at its size: 9.5 studs high) ...
-	local COLUMN_WIDEN = 2 -- ... and set broader than drawn, so it stands thick and solid
-	local STATUE_SCALE = 0.9
-	if memorial then
-		local column = memorial:Clone()
-		column:ScaleTo(column:GetScale() * COLUMN_SCALE)
-		column:PivotTo(CFrame.new(base)) -- (first: the widening below places the mesh at the base directly)
-		-- its own texture is gilded and bright; the carving is in the shape, so it is cast in dark stone instead
-		for _, d in column:GetDescendants() do
-			if d:IsA("MeshPart") then
-				if not memorial:GetAttribute("KeepTexture") then -- (a gilded generated texture is recast in plain marble)
-					d.TextureID = ""
-					d.Color = Color3.fromRGB(74, 74, 78) -- dark weathered stone, light enough for the carving to read (docs/theme.md)
-					d.Material = Enum.Material.Slate
-				end
-				d.Size = V(d.Size.X * COLUMN_WIDEN, d.Size.Y, d.Size.Z * COLUMN_WIDEN)
-				d.CFrame = CFrame.new(base + V(0, d.Size.Y / 2, 0)) * d.CFrame.Rotation
+	m.Name = "LionGate"
+	local at = CFrame.new(origin + HouseDecor.LION_POS) * CFrame.Angles(0, math.pi, 0) -- (the head is made looking along -Z)
+	local jaw = Instance.new("Model")
+	jaw.Name = "Jaw"
+	local lion = HouseKit.libraryModel("House_LionGate")
+	if lion then
+		for _, d in lion:GetDescendants() do
+			if d:IsA("BasePart") then
+				local p = d:Clone()
+				p.CFrame = at * d.CFrame
+				p.Parent = if d.Name:match("^Jaw") then jaw else m
 			end
 		end
-		column.WorldPivot = CFrame.new(base)
-		column.Name = "Memorial column"
-		column.Parent = m
-		-- the asset says where its capital ends and how thick its shaft is (measured when it was added to the library)
-		local capTop = (memorial:GetAttribute("CapitalTop") or 16.5) * COLUMN_SCALE
-		local statueTemplate = HouseKit.libraryModel("Asset_LionStatue")
-		if statueTemplate then
-			local statue = statueTemplate:Clone()
-			statue:ScaleTo(statue:GetScale() * STATUE_SCALE)
-			statue:PivotTo(CFrame.new(base + V(0, capTop, 0)) * CFrame.Angles(0, math.pi, 0)) -- (looking toward the door)
-			for _, d in statue:GetDescendants() do
+	else
+		box(m, "Lion", V(5, 5, 1.4), at * CFrame.new(0, 0, -0.7), HouseKit.BRASS, Enum.Material.Metal, false)
+	end
+	local keySpot = box(jaw, "KeySpot", V(0.2, 0.2, 0.2), at * CFrame.new(0, -0.72, -2.1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
+	keySpot.Transparency = 1
+	keySpot.CanQuery = false
+	jaw.WorldPivot = at * CFrame.new(0, -0.75, -1.7)
+	jaw.Parent = m
+
+	-- the words below it
+	local plaque = box(m, "GatePlaque", V(4.4, 0.8, 0.5), CFrame.new(origin + V(0, 2.55, 26.65)), HouseKit.BRASS, Enum.Material.Metal, false)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0.25 -- (legible by candlelight)
+	gui.Parent = plaque
+	local words = Instance.new("TextLabel")
+	words.Size = UDim2.fromScale(0.94, 1)
+	words.Position = UDim2.fromScale(0.03, 0)
+	words.BackgroundTransparency = 1
+	words.Font = Enum.Font.Antique
+	words.TextScaled = true
+	words.TextColor3 = Color3.fromRGB(30, 20, 10)
+	words.Text = "FOUR OFFERINGS OPEN THE WAY"
+	words.Parent = gui
+
+	-- the four stands
+	local stand = HouseKit.libraryModel("NH_pedestal")
+	for i = 1, HouseDecor.SOCKETS do
+		local a = math.rad(({ -40, -14, 14, 40 })[i])
+		local foot = CFrame.new(origin + V(math.sin(a) * 13, 0, 20 + math.cos(a) * 13)) * CFrame.Angles(0, a, 0)
+		if stand then
+			local s = stand:Clone()
+			s.Name = "Stand"
+			s:PivotTo(foot)
+			for _, d in s:GetDescendants() do
 				if d:IsA("BasePart") then
 					d.CanCollide = false
 				end
 			end
-			statue.Name = "Lion statue"
-			statue.Parent = m
+			s.Parent = m
 		end
-		for i = 1, 0 do -- (no candles up there: the monument stays a dark shape against the stairs)
-			local a = (i / 10) * math.pi * 2 + 0.3
-			local h = 0.6 + (i % 4) * 0.25
-			local r = 3.2
-			local candle = box(m, "Candle", V(h, 0.36, 0.36), at(math.cos(a) * r, capTop + h / 2, math.sin(a) * r) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(214, 204, 178), Enum.Material.SmoothPlastic, false)
-			candle.Shape = Enum.PartType.Cylinder
-			box(m, "CandleFlame", V(0.12, 0.26, 0.12), at(math.cos(a) * r, capTop + 0.15 + h, math.sin(a) * r), Color3.fromRGB(255, 170, 70), Enum.Material.Neon, false)
-		end
-		local glow = box(m, "CrownGlow", V(0.3, 0.3, 0.3), at(0, capTop + 1, 3.8), Color3.fromRGB(255, 170, 70), Enum.Material.Neon, false)
-		glow.Transparency = 1
-		glow:Destroy()
-	else
-		-- A memorial column after the old baroque columns of European squares: round steps, a drum pedestal, a smooth
-		-- shaft (the lion's medallion on its face), a leafy capital, and a veiled mourning figure with folded wings.
-		local WOOD_DARK_M = Color3.fromRGB(40, 26, 18)
-		local WOOD_M = Color3.fromRGB(58, 38, 26)
-		local FIGURE = Color3.fromRGB(56, 48, 38)
-		local W = Enum.Material.Wood
-		local function blob(name, size, cf, color, material)
-			local p = box(m, name, size, cf, color, material or Enum.Material.Metal, false)
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = p
-			return p
-		end
-		disc("Step", 0.6, 10.4, 0.3, WOOD_DARK_M, W, 0, true)
-		disc("Step", 0.6, 9, 0.9, WOOD_M, W, 0, true)
-		disc("Drum", 2.6, 7.4, 2.5, WOOD_DARK_M, W, 0, true)
-		disc("DrumTorus", 0.35, 7.9, 1.35, BRONZE_DARK)
-		disc("DrumTorus", 0.35, 7.9, 3.7, BRONZE_DARK)
-		disc("DrumCap", 0.4, 7.2, 4.0, WOOD_M, W)
-		local length = top - 2 - 4.2
-		disc("Column", length, 6, 4.2 + length / 2, WOOD_M, W, 0, true)
-		disc("Band", 0.3, 6.4, 4.4, BRONZE)
-		disc("Band", 0.3, 6.4, top - 2.1, BRONZE)
-		-- capital: a bell of stacked rings and a crown of leaves curling out
-		disc("Bell", 0.5, 6.2, top - 1.7, WOOD_DARK_M, W)
-		disc("Bell", 0.5, 6.8, top - 1.2, WOOD_M, W)
-		for i = 1, 12 do
-			local a = (i / 12) * math.pi * 2
-			local leaf = blob("Leaf", V(0.9, 1.3, 0.5), at(math.cos(a) * 3.15, top - 1.25, math.sin(a) * 3.15) * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.Angles(math.rad(-20), 0, 0), BRONZE_DARK)
-			leaf.CastShadow = false
-		end
-		disc("Abacus", 0.5, 8, top - 0.6, WOOD_DARK_M, W)
-		disc("AbacusTop", 0.3, 7.4, top - 0.2, BRONZE_DARK)
-		-- the figure: robe falling in folds to a round plinth, hood, clasped hands, wings folded behind
-		disc("FigurePlinth", 1, 3.8, top + 0.5, WOOD_DARK_M, W)
-		for k = 0, 5 do
-			disc("Robe", 0.85, 3 - k * 0.3, top + 1.4 + k * 0.72, FIGURE, Enum.Material.Metal)
-		end
-		blob("Shoulders", V(2.3, 1.1, 1.5), at(0, top + 5.6, 0), FIGURE)
-		blob("Hood", V(1.35, 1.6, 1.45), at(0, top + 6.45, 0.05), FIGURE)
-		blob("Veil", V(0.8, 1, 0.3), at(0, top + 6.3, 0.62), Color3.fromRGB(12, 10, 10), Enum.Material.SmoothPlastic)
-		blob("Hands", V(0.7, 0.55, 0.55), at(0, top + 4.7, 0.8), FIGURE)
-		for _, sx in { -1, 1 } do
-			blob("Sleeve", V(0.55, 1.4, 0.6), at(sx * 0.55, top + 5, 0.45) * CFrame.Angles(math.rad(-35), 0, math.rad(sx * 25)), FIGURE)
-			for k, feather in { { 3.6, 1.3, 0 }, { 3, 1, 0.35 }, { 2.3, 0.8, 0.7 } } do
-				blob("Wing", V(0.3, feather[1], feather[2] + 0.6), at(sx * (0.75 + k * 0.12), top + 5.2 - feather[3], -0.75 - k * 0.1) * CFrame.Angles(math.rad(12), math.rad(sx * 20), math.rad(sx * -12)), FIGURE)
-			end
-		end
-		-- votive candles round the capital's top
-		for i = 1, 10 do
-			local a = (i / 10) * math.pi * 2 + 0.3
-			local h = 0.6 + (i % 4) * 0.25
-			local r = 3.3
-			local candle = box(m, "Candle", V(h, 0.36, 0.36), at(math.cos(a) * r, top - 0.05 + h / 2, math.sin(a) * r) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(214, 204, 178), Enum.Material.SmoothPlastic, false)
-			candle.Shape = Enum.PartType.Cylinder
-			box(m, "CandleFlame", V(0.12, 0.26, 0.12), at(math.cos(a) * r, top + 0.1 + h, math.sin(a) * r), Color3.fromRGB(255, 170, 70), Enum.Material.Neon, false)
-		end
-		local wick = box(m, "CrownGlow", V(0.3, 0.3, 0.3), at(0, top + 0.8, 3.6), Color3.fromRGB(255, 170, 70), Enum.Material.Neon, false)
-		wick.Transparency = 1
-		light(wick, Color3.fromRGB(255, 170, 90), 14, 0.7, true)
+		local solid = box(m, "StandSolid", V(1.5, 3, 1.5), foot * CFrame.new(0, 1.5, 0), HouseKit.WOOD, Enum.Material.Wood)
+		solid.Transparency = if stand then 1 else 0
+		local cup = box(m, "SocketCup", V(0.16, 1.15, 1.15), foot * CFrame.new(0, 3.08, 0) * CFrame.Angles(0, 0, math.pi / 2), HouseKit.BRASS, Enum.Material.Metal, false)
+		cup.Shape = Enum.PartType.Cylinder
+		local socket = box(m, "Socket" .. i, V(0.12, 0.8, 0.8), foot * CFrame.new(0, 3.15, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(150, 26, 18), Enum.Material.Neon, false)
+		socket.Shape = Enum.PartType.Cylinder
 	end
 
-	-- the lion, in its crown of spikes, and the ring of lions below (the mesh faces -Z)
-	local lion = HouseKit.libraryModel("Asset_LionHead")
-	local function placeLion(height: number, cf: CFrame, name: string)
-		if not lion then
-			return
-		end
-		local s = lion:Clone()
-		local size = s:GetAttribute("Size") or V(1, 1, 1)
-		s:ScaleTo(s:GetScale() * height / size.Y)
-		s:PivotTo(cf)
-		s.Name = name
-		if memorial and not lion:GetAttribute("KeepTexture") then -- (the sculpted one keeps its own tinted surface)
-			for _, d in s:GetDescendants() do
-				if d:IsA("MeshPart") then
-					d.TextureID = ""
-					d.Color = Color3.fromRGB(88, 80, 64)
-					d.Material = Enum.Material.Metal -- (old dull bronze)
-					d.Reflectance = 0.1
-				end
-			end
-		end
-		for _, d in s:GetDescendants() do
-			if d:IsA("BasePart") then
-				d.CanCollide = false
-			end
-		end
-		s.Parent = m
-	end
-	-- the lion's medallion on the shaft: smaller on the slim carved column
-	local faceY, faceZ = if memorial then 6.7 else 10.4, if memorial then memorial:GetAttribute("ShaftRadius") * COLUMN_WIDEN else 3.2
-	local headH = if memorial then 3 else 5.2
-	local lionSize = lion and lion:GetAttribute("Size") or V(1, 1, 0.34)
-	local haloR = if memorial then 1.7 else 3.1
-	if memorial then
-		-- the medallion brings its own iron ring and thorns; a drum behind it seats it on the round shaft
-		placeLion(2.3, at(0, faceY, faceZ) * CFrame.Angles(0, math.pi, 0), "Great lion")
-		disc("Halo", 0.8, 1.7, 0, BRONZE_DARK).CFrame = at(0, faceY, faceZ - 0.38) * CFrame.Angles(0, math.pi / 2, 0)
-	else
-		placeLion(headH, at(0, faceY - headH / 2, faceZ + headH * lionSize.Z / lionSize.Y / 2 - 0.12) * CFrame.Angles(0, math.pi, 0), "Great lion") -- (its back plate just sunk into the shaft: the head stands out in deep relief)
-		disc("Halo", 0.3, haloR * 2 + 0.2, 0, BRONZE_DARK).CFrame = at(0, faceY, faceZ - 0.15) * CFrame.Angles(0, math.pi / 2, 0)
-		disc("HaloInner", 0.34, haloR * 2 - 0.8, 0, Color3.fromRGB(14, 11, 11), Enum.Material.Slate).CFrame = at(0, faceY, faceZ - 0.12) * CFrame.Angles(0, math.pi / 2, 0)
-		for i = 1, 16 do -- a short crown of spikes that keeps close to the column, so it reads from behind as well
-			local a = (i / 16) * math.pi * 2
-			local len = if i % 2 == 0 then 1.4 else 0.8
-			box(m, "Spike", V(0.3, len, 0.2), at(math.cos(a) * (haloR + len / 2), faceY + math.sin(a) * (haloR + len / 2), faceZ - 0.3) * CFrame.Angles(0, 0, a - math.pi / 2), Color3.fromRGB(44, 40, 36), Enum.Material.Metal, false)
-		end
-	end
-	-- two dim lamps of its own, so the monument reads from the door (and on the title screen)
-	for _, l in { { V(0, faceY + 1, faceZ + 5), 16, 1.1 }, { V(0, faceY + 9, 5), 14, 1.3 } } do
-		local lamp = box(m, "MonumentGlow", V(0.2, 0.2, 0.2), CFrame.new(base + l[1]), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
-		lamp.Transparency = 1
-		light(lamp, Color3.fromRGB(255, 206, 150), l[2], l[3], false)
-	end
-	local eyeLight = box(m, "EyeGlow", V(0.2, 0.2, 0.2), at(0, faceY + 0.6, faceZ + 4.5), Color3.new(1, 0, 0), Enum.Material.SmoothPlastic, false)
-	eyeLight.Transparency = 1
-	light(eyeLight, Color3.fromRGB(190, 30, 16), 9, 0.7, true)
-	for i = 1, if memorial then 0 else 10 do -- (the carved column has no room for the ring of small lions)
-		local a = (i / 10) * math.pi * 2
-		local dir = V(math.sin(a), 0, math.cos(a))
-		local pos = base + dir * 3.7 + V(0, 5, 0)
-		placeLion(1.5, CFrame.lookAt(pos, pos + dir), "Ring lion")
-	end
-	-- iron chains wound round the column, rust running down from the crown
-	for turn = 0, if memorial then -1 else 26 do
-		local a = turn * 0.48
-		local y = 7 + turn * 0.13
-		local dir = V(math.cos(a), 0, math.sin(a))
-		if dir.Z < 0.65 then -- (not across the face)
-			box(m, "Chain", V(0.2, 0.2, 0.75), CFrame.lookAt(base + dir * 3.25 + V(0, y, 0), base + dir * 3.25 + V(0, y + 0.1, 0) + V(-dir.Z, 0, dir.X)), Color3.fromRGB(38, 36, 36), Enum.Material.CorrodedMetal, false)
-		end
-	end
-	for i, x in if memorial then {} else { -1.9, -1, 0.7, 1.7 } do
-		local h = 2.5 + i * 0.9
-		box(m, "RustRun", V(0.2, h, 0.05), at(x * headH / 5.2, faceY - headH * 0.62 - h / 2, faceZ - 0.16 - math.abs(x) * 0.2), Color3.fromRGB(74, 46, 28), Enum.Material.SmoothPlastic, false)
-	end
-	m.WorldPivot = CFrame.new(base)
-	return m
-end
-
--- The quest altar in front of the monument: dais, rune rings, the shaft of light, the four sockets and the plaque.
--- NightCycle finds it as the Model "Pillar" (AltarPrompt, Socket1..4, AltarGlow, AltarLight).
-local function hallCentre(shell, origin)
-	local m = Instance.new("Model")
-	m.Name = "Pillar"
-	local BRONZE = Color3.fromRGB(88, 68, 38) -- tarnished brass
-	local BRONZE_DARK = Color3.fromRGB(58, 44, 26)
-
-	-- the dais, the rune ring, the shaft of light
-	local altar = origin + HouseDecor.ALTAR_POS
-	local function floorDisc(name, h, d, y, color)
-		local p = box(m, name, V(h, d, d), CFrame.new(altar - V(0, 1, 0) + V(0, y, 0)) * CFrame.Angles(0, 0, math.pi / 2), color, Enum.Material.Marble, true)
-		p.Shape = Enum.PartType.Cylinder
-		return p
-	end
-	floorDisc("Dais", 0.5, 18, 0.25, Color3.fromRGB(40, 36, 38))
-	floorDisc("Dais2", 0.5, 14.4, 0.75, Color3.fromRGB(54, 48, 48))
-	local runeColor = Color3.fromRGB(214, 120, 40)
-	local function arcBar(radius: number, a: number, y: number, count: number)
-		local c = altar - V(0, 1, 0) + V(math.cos(a) * radius, y, math.sin(a) * radius)
-		local bar = box(m, "RuneRing", V(radius * 2 * math.pi / count + 0.1, 0.03, 0.16), CFrame.lookAt(c, c + V(-math.sin(a), 0, math.cos(a))) * CFrame.Angles(0, math.pi / 2, 0), runeColor, Enum.Material.Neon, false)
-		bar.CastShadow = false
-		bar.CanQuery = false
-	end
-	for i = 1, 40 do
-		arcBar(8.5, (i / 40) * math.pi * 2, 0.51, 40)
-	end
-	for i = 1, 32 do
-		arcBar(6.8, (i / 32) * math.pi * 2, 1.01, 32)
-	end
-	local beamSource = box(m, "AltarShaft", V(0.4, 0.4, 0.4), CFrame.lookAt(altar + V(0, 19, 9), altar), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
-	beamSource.Transparency = 1
-	beamSource.CanQuery = false
+	-- a cold shaft on the lion, and the warm glow that grows with every relic
+	local lamp = box(m, "GateLamp", V(0.4, 0.4, 0.4), CFrame.lookAt(origin + V(0, 17, 46), origin + HouseDecor.LION_POS), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
+	lamp.Transparency = 1
+	lamp.CanQuery = false
 	local shaft = Instance.new("SpotLight")
-	shaft.Name = "AltarShaftLight"
-	shaft.Color = Color3.fromRGB(170, 190, 235) -- cold, like moonlight through the high window
-	shaft.Brightness = 0.7 -- (a faint shaft: bright enough to find the altar, not to wash out the column)
-	shaft.Range = 30
-	shaft.Angle = 22
+	shaft.Color = Color3.fromRGB(190, 200, 230)
+	shaft.Brightness = 1.6
+	shaft.Range = 34
+	shaft.Angle = 34
 	shaft.Shadows = true
 	shaft.Face = Enum.NormalId.Front
-	shaft.Parent = beamSource
-
-	-- the altar
-	local function onAltar(x, y, z)
-		return CFrame.new(altar + V(x, y, z))
-	end
-	box(m, "AltarBase", V(9.6, 2.6, 3.6), onAltar(0, 1.3, 0), Color3.fromRGB(30, 26, 28), Enum.Material.Marble)
-	box(m, "AltarTop", V(10.6, 0.4, 4.6), onAltar(0, 2.8, 0), BRONZE_DARK, Enum.Material.Metal)
-	box(m, "AltarTrim", V(10.8, 0.14, 4.8), onAltar(0, 2.55, 0), BRONZE, Enum.Material.Metal, false)
-	box(m, "AltarFoot", V(10.4, 0.4, 4.4), onAltar(0, 0.2, 0), BRONZE_DARK, Enum.Material.Metal, false)
-	box(m, "AltarCloth", V(3.2, 0.06, 4.8), onAltar(0, 3.03, 0), Color3.fromRGB(96, 12, 16), Enum.Material.Fabric, false)
-	for i = 1, HouseDecor.SOCKETS do
-		local x = -3.45 + (i - 1) * 2.3
-		box(m, "SocketCup", V(1.7, 0.3, 1.7), onAltar(x, 3.15, 0.2), BRONZE, Enum.Material.Metal, false)
-		local socket = box(m, "Socket" .. i, V(1.2, 0.3, 1.2), onAltar(x, 3.3, 0.2), Color3.fromRGB(150, 26, 18), Enum.Material.Neon, false)
-		socket:SetAttribute("Filled", false)
-	end
-	-- the words on its face
-	local plaque = box(m, "AltarPlaque", V(7.6, 1.5, 0.12), onAltar(0, 1.4, 1.84), BRONZE, Enum.Material.Metal, false)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0.25 -- (legible by candlelight)
-	gui.Parent = plaque
-	local words = Instance.new("TextLabel")
-	words.Size = UDim2.fromScale(1, 1)
-	words.BackgroundTransparency = 1
-	words.Font = Enum.Font.Antique
-	words.TextScaled = true
-	words.TextColor3 = Color3.fromRGB(212, 184, 120)
-	words.TextStrokeColor3 = Color3.fromRGB(20, 12, 6)
-	words.TextStrokeTransparency = 0.4
-	words.Text = "FOUR OFFERINGS OPEN THE WAY"
-	words.Parent = gui
-	for _, sx in { -1, 1 } do
-		HouseKit.waxCandle(m, onAltar(sx * 4.8, 3, 1.3), 1.8, 0.45).Name = "AltarCandle"
-		local flame = HouseKit.flame(m, onAltar(sx * 4.8, 4.8, 1.3), 0.45, 12)
-		flame.Name = "AltarFlame"
-	end
-	local prompt = box(m, "AltarPrompt", V(2, 2, 2), onAltar(0, 3.2, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
-	prompt.Transparency = 1
-	prompt.CanQuery = false
-	local glow = box(m, "AltarGlow", V(0.4, 0.4, 0.4), onAltar(0, 4.4, 0.5), Color3.fromRGB(255, 150, 60), Enum.Material.Neon, false)
+	shaft.Parent = lamp
+	local glow = box(m, "GateGlow", V(0.4, 0.4, 0.4), CFrame.new(origin + V(0, 5, 33)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
 	glow.Transparency = 1
-	local l = light(glow, Color3.fromRGB(255, 140, 60), 20, 0.9, true)
-	l.Name = "AltarLight"
+	glow.CanQuery = false
+	light(glow, Color3.fromRGB(255, 160, 80), 20, 0.9, true).Name = "GateLight"
 	m.Parent = shell
 
 	-- a black and white marble checkerboard over the whole hall floor
@@ -909,63 +698,15 @@ local function hallCentre(shell, origin)
 	for ix = 0, 8 do
 		for iz = 0, 11 do
 			if (ix + iz) % 2 == 0 then
-				local tile = box(tiles, "Tile", V(8, 0.03, math.min(8, 92 - iz * 8)), CFrame.new(origin + V(-36 + ix * 8 + 4, 0.015, iz * 8 + math.min(8, 92 - iz * 8) / 2)), Color3.fromRGB(64, 64, 70), Enum.Material.Marble, false)
+				local tile = box(tiles, "Tile", V(8, 0.05, math.min(8, 92 - iz * 8)), CFrame.new(origin + V(-36 + ix * 8 + 4, 0.025, iz * 8 + math.min(8, 92 - iz * 8) / 2)), Color3.fromRGB(64, 64, 70), Enum.Material.Marble, false)
 				tile.CanQuery = false
 				tile.CastShadow = false
 			end
 		end
 	end
 	tiles.Parent = shell
-
-	-- a compass star inlaid in the marble round the dais: a dark border ring, pale field, sixteen points in brown
-	-- and slate, and a ring of small diamonds
-	local rose = Instance.new("Model")
-	rose.Name = "Floor compass"
-	local roseAt = origin + V(0, 0, HouseDecor.ALTAR_POS.Z)
-	local function flat(name, d, y, color)
-		local p = box(rose, name, V(0.02, d, d), CFrame.new(roseAt + V(0, y, 0)) * CFrame.Angles(0, 0, math.pi / 2), color, Enum.Material.Marble, false)
-		p.Shape = Enum.PartType.Cylinder
-		p.CanQuery = false
-		p.CastShadow = false
-	end
-	flat("CompassBorder", 42, 0.035, Color3.fromRGB(40, 34, 32))
-	flat("CompassField", 39.6, 0.045, Color3.fromRGB(176, 168, 156))
-	flat("CompassInner", 22, 0.056, Color3.fromRGB(40, 34, 32))
-	flat("CompassInnerField", 20.8, 0.062, Color3.fromRGB(176, 168, 156))
-	-- a point = two thin right triangles back to back (WedgeParts lying flat)
-	local function triangle(corner: Vector3, along: Vector3, la: number, out: Vector3, lo: number, y: number, color)
-		local w = Instance.new("WedgePart")
-		w.Name = "CompassPoint"
-		w.Anchored = true
-		w.CanCollide = false
-		w.CanQuery = false
-		w.CastShadow = false
-		w.Size = V(0.02, la, lo)
-		w.CFrame = CFrame.fromMatrix(corner + along * la / 2 - out * lo / 2 + V(0, y, 0), along:Cross(out), along, out)
-		w.Color = color
-		w.Material = Enum.Material.Marble
-		w.TopSurface = Enum.SurfaceType.Smooth
-		w.Parent = rose
-	end
-	for i = 0, 15 do
-		local a = i / 16 * math.pi * 2
-		local dir = V(math.cos(a), 0, math.sin(a))
-		local perp = V(-dir.Z, 0, dir.X)
-		local long = i % 2 == 0
-		local inner, tip, half = 10.6, if long then 19.6 else 15.5, if long then 1.7 else 1.2
-		local foot = roseAt + dir * inner
-		local y = if long then 0.068 else 0.066 -- (all of the inlay stays under the carpet's top at 0.07)
-		triangle(foot, dir, tip - inner, perp, half, y, if long then Color3.fromRGB(150, 106, 66) else Color3.fromRGB(70, 74, 82))
-		triangle(foot, dir, tip - inner, -perp, half, y, if long then Color3.fromRGB(118, 82, 50) else Color3.fromRGB(52, 56, 64))
-	end
-	for i = 0, 23 do
-		local a = (i + 0.5) / 24 * math.pi * 2
-		local at = roseAt + V(math.cos(a), 0, math.sin(a)) * 21.3 + V(0, 0.05, 0)
-		local d = box(rose, "CompassDiamond", V(0.9, 0.02, 0.9), CFrame.new(at) * CFrame.Angles(0, -a + math.pi / 4, 0), if i % 2 == 0 then Color3.fromRGB(122, 84, 52) else Color3.fromRGB(64, 68, 76), Enum.Material.Marble, false)
-		d.CanQuery = false
-		d.CastShadow = false
-	end
-	rose.Parent = shell
+	-- the compass inlaid before the stairs: one flat disc, its whole pattern in the picture (thin layers flicker)
+	HouseKit.structure(shell, "Floorcompass", CFrame.new(origin + V(0, 0.05, 53.6)))
 
 	-- the moulded beam along the galleries' edge
 	local arcade = Instance.new("Model")
@@ -1014,22 +755,8 @@ function HouseDecor.decorate(shell: Instance, graph, origin: Vector3, segments, 
 		dust(m, origin, room)
 		m.Parent = shell
 	end
-	hallCentre(shell, origin)
+	lionGate(shell, origin)
 	CollectionService:AddTag(shell, "NightHunterShell")
-end
-
--- A carved wooden post under the bowed landing, `height` = floor to the underside of the beam it carries.
-local function woodPost(parent, name: string, foot: Vector3, height: number)
-	local m = HouseKit.libraryModel("Asset_Landingpost"):Clone()
-	m.Name = name
-	m:ScaleTo(height / m:GetAttribute("Size").Y)
-	m:PivotTo(CFrame.new(foot))
-	for _, d in m:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.CanCollide = true
-		end
-	end
-	m.Parent = parent
 end
 
 -- The pieces of the house a designer moves about: windows, ceiling lights and chandeliers, and the posts in the hall.
@@ -1071,13 +798,6 @@ function HouseDecor.fixtures(graph, origin: Vector3, segments, wallSpans)
 				end
 				return out
 			end)
-		end
-		if room.id == 1 then
-			HouseDecor.monument(origin).Parent = holder
-			for _, sx in { -1, 1 } do
-				-- the pair that carries the bowed landing
-				woodPost(holder, "Landing post", origin + V(sx * 4.5, 0, 24), LEVEL - 1.2)
-			end
 		end
 		out[room.id] = holder
 	end

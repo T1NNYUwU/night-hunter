@@ -7,7 +7,7 @@
 --   f.piece(kind, x, z, yaw, opts)      room-local position (the room's centre point = 0,0), front = -Z
 --   f.wall(kind, side, along, opts)     against a wall ("N" "S" "E" "W"), front into the room
 --   f.art(side, along, w, h, color, opts)  a picture hung on a wall (opts.kind = "mirror" / "antlers")
---   f.rug(x, z, w, d, color)
+--   f.rug(x, z, w, d, color, y)  (y: raised above what lies under it, so the two do not flicker)
 --   f.dist(side)                        distance from the centre point to that wall's inner face
 -- opts: { y = lift above the floor, scale, seed, color, sheet = dust sheet over it, tipped = knocked
 --         over, tilt = degrees a picture hangs crooked, empty = a shelf without books }
@@ -31,8 +31,8 @@ local rooms = {}
 
 -- FLOOR 1 --------------------------------------------------------------------------------------------
 
-rooms[1] = function(f) -- Entrance Hall (72 x 92). Measured from (0, 10). Imperial stair at the back, monument z +36, altar +40.5, carpet from the front door.
-	f.rug(0, 65, 18, 34, RED)
+rooms[1] = function(f) -- Entrance Hall (72 x 92). Measured from (0, 10). Imperial stair at the back, the lion under its landing (z +17) with four stands before it, carpet from the front door.
+	f.rug(0, 65, 18, 34, RED, 0.1)
 	for _, x in { -12, 12 } do
 		f.piece("pedestal", x, 78, 0)
 		f.piece("candelabra", x, 78, 0, { y = 3 })
@@ -46,9 +46,9 @@ rooms[1] = function(f) -- Entrance Hall (72 x 92). Measured from (0, 10). Imperi
 		for _, z in { 51, 61 } do
 			f.piece("suitOfArmor", sx * 26, z, sx * 90) -- (facing into the hall)
 		end
-		-- tall candelabra by the feet of the stairs and under the landing
+		-- tall candelabra by the feet of the stairs and either side of the lion's stands
 		f.piece("standingCandelabra", sx * 16, 36, 0)
-		f.piece("standingCandelabra", sx * 9, 20, 0)
+		f.piece("standingCandelabra", sx * 13.5, 23, 0)
 	end
 	for _, x in { -32, 32 } do
 		f.piece("planter", x, 76, 0)
@@ -339,7 +339,7 @@ rooms[16] = function(f) -- Master Bedroom (50 x 38), the largest room upstairs. 
 	f.wall("shelf", "S", 18)
 	f.wall("clock", "S", -18)
 	f.rug(0, -5, 24, 18, BLUE)
-	f.rug(16, 0, 8, 14, RED)
+	f.rug(16, 0, 8, 14, RED, 0.06)
 	for _, z in { -11, 11 } do
 		f.art("E", z, 4, 5)
 	end
