@@ -13,10 +13,10 @@ COPIES = {
     "bathtub": 2, "barrel": 23, "wineCask": 2, "boxPile": 9, "clothesline": 2, "washtub": 3, "meatRack": 2, "coffin": 8, "sarcophagus": 4, "mourner": 5,
     "fireplace": 2, "fireplaceOak": 2, "fireplaceBlack": 1, "fireplaceGrey": 1, "trophy": 1, "bookPile": 2, "vase": 1, "goblets": 1, "clock": 8, "pedestal": 21, "statuette": 11, "bust": 5, "planter": 10, "painting": 21, "painting2": 20, "painting3": 20, "mirror": 7, "rug": 17, "toyBlocks": 2,
     "candle": 11, "Candelabra": 14, "standingCandelabra": 11, "Wallsconce": 30, "Chandelier": 4, "Asset_CeilingLight": 16, "oilLamp": 4, "Cobwebs": 30,
-    "Leaf": 20, "Doorway": 20, "Archway": 6, "Window": 24, "Curtain": 24, "WindowBoards": 8, "Asset_Baluster": 120, "Asset_Newel": 12,
-    "Asset_IronPanel": 12, "Handrail": 20, "Gallerypost": 14, "Landingpost": 2, "Galleryarch": 12, "StairCurved": 2, "StairStraight": 3,
+    "Leaf": 20, "Doorway": 20, "Archway": 3, "ArchwayNarrow": 4, "Window": 24, "Curtain": 24, "WindowBoards": 8, "Asset_Baluster": 120, "Asset_Newel": 12,
+    "Asset_IronPanel": 12, "Handrail": 20, "Gallerypost": 14, "Landingpost": 2, "Galleryarch": 12, "StairCurved": 1, "StairStraight": 3,
 }
-MORE = {"HideWardrobe": 2, "chair": 1.6, "Candelabra": 1.8, "standingCandelabra": 1.2, "barrel": 1.9, "Chandelier": 1.5, "LionHead": 1.3, "MusicBox": 1.4, "fireplace": 1.3, "fireplaceOak": 1.3, "fireplaceBlack": 1.3, "fireplaceGrey": 1.3, "fireplace_own": .72, "fireplaceOak_own": .72, "fireplaceBlack_own": .72, "fireplaceGrey_own": .72, "trophy": 1.2, "rockingHorse": 1.4, "SilverLocket": 1.6, "Altar": 1.3, "HunterRig": 2, "Leaf": 1.6, "Doorway": 1.4, "Gallerypost": 1.5, "Asset_Baluster": 1.6, "Asset_Newel": 1.3, "StairCurved": 2.5, "StairStraight": 1.4}      # looked at from close by
+MORE = {"HideWardrobe": 2, "chair": 1.6, "Candelabra": 1.8, "standingCandelabra": 1.2, "barrel": 1.9, "Chandelier": 1.5, "LionHead": 1.3, "MusicBox": 1.4, "fireplace": 1.3, "fireplaceOak": 1.3, "fireplaceBlack": 1.3, "fireplaceGrey": 1.3, "fireplace_own": .72, "fireplaceOak_own": .72, "fireplaceBlack_own": .72, "fireplaceGrey_own": .72, "trophy": 1.2, "rockingHorse": 1.4, "SilverLocket": 1.6, "Altar": 1.3, "HunterRig": 2, "Leaf": 1.6, "Doorway": 2.6, "Gallerypost": 1.5, "Asset_Baluster": 1.6, "Asset_Newel": 1.3, "StairCurved": 3.5, "StairStraight": 1.4}      # looked at from close by
 
 
 def limit(name):

@@ -20,8 +20,8 @@ def window(name, w, h):
     p.box("Wood", (w + .9, .7, .45), (0, .05, -h / 2 - .225))
     p.box("Wood", (w + 1.5, .2, .55), (0, -.36, h / 2 + .4))
     p.box("Wood", (w + 1.9, .5, .16), (0, -.4, h / 2 + .76))
-    p.box("Wood", (w + 1.9, 1.2, .2), (0, -.35, -h / 2 - .12))
-    p.box("Wood", (w + 1.6, .95, .15), (0, -.35, -h / 2 - .29))
+    p.box("Wood", (w + 1.9, 1.0, .2), (0, -.25, -h / 2 - .12))
+    p.box("Wood", (w + 1.6, .8, .15), (0, -.25, -h / 2 - .29))
     p.hoop("Wood", w / 2 - .1, w / 2 + .02, -.08, .18, (0, h / 2 - w / 2), 0, 180, 28)
     for a in (45, 90, 135):
         t = math.radians(a)
@@ -30,6 +30,35 @@ def window(name, w, h):
     p.part("Pane", (0, .1, 0))
     p.sheet("Moon", [(-w / 2, .1, -h / 2), (w / 2, .1, -h / 2), (w / 2, .1, h / 2), (-w / 2, .1, h / 2)], (0, -1, 0))
     p.save(floor=False)
+
+
+def archway(name, w, h):
+    """Cased opening in a wall 1 thick, w wide and h high. Origin on the floor in the middle."""
+    p = Piece(name, tile=4, fine=.4)
+    for s in (-1, 1):
+        x = s * (w / 2 + .6)
+        p.box("Stone", (1.2, 1.4, h), (x, 0, h / 2))
+        for f in (-1, 1):
+            p.box("Stone", (1.2, .3, 1.3), (x, f * .78, .65))
+            p.lathe("Marble", [(.5, 1.3), (.54, 1.42), (.46, 1.52), (.5, 1.62), (.42, 1.75)], (x, f * .55, 0), 14)
+            p.flutes("Marble", .42, 1.75, h - 1.6, (x, f * .55), 14, .37)
+            capital(p, "Marble", .37, h - 1.6, h - .3, (x, f * .55))
+            p.box("Stone", (1.2, .4, .3), (x, f * .72, h - .15))
+    p.box("Stone", (w + 2.4, 1.6, .7), (0, 0, h + .35))
+    p.box("Stone", (w + 2.6, 2.0, .18), (0, 0, h + .78))
+    n = round((w + 1) * 2)
+    for f in (0, 180):
+        p.m = turn("Z", f)
+        for i in range(n + 1):
+            p.box("Stone", (.26, .16, .2), ((i - n / 2) * .5, -.88, h + .6), chamfer=False)
+        for i in range(-int(w / 2 / 1.15), int(w / 2 / 1.15) + 1):
+            if i:
+                p.m = turn("Z", f) @ move(i * 1.15, -.8, h + .3) @ turn("X", 90)
+                p.lathe("Stone", [(.22, 0), (.22, .05), (.15, .07), (.11, .03), (.05, .09)], (0, 0, 0), 12, (False, True))
+    p.m = None
+    p.box("Stone", (w + 3, 2.3, .28), (0, 0, h + 1.0))
+    p.rings("Stone", [[(a * k, y, z) for a, z, k in ((-1, h - .02, .36), (1, h - .02, .36), (1, h + 1.3, .54), (-1, h + 1.3, .54))] for y in (-1.2, 1.2)], 2)
+    p.save(size=None)
 
 
 def capital(p, mat, r, z0, z1, at=(0, 0), leaves=8):

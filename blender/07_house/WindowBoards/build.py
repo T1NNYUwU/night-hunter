@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from kit import *
 
 p = Piece("WindowBoards")
-for z, a, w in ((2.4, 14, 6.6), (.1, -11, 6.4), (-2.3, 9, 6.6)):
+for z, a, w in ((1.6, 12, 6.6), (0, -9, 6.4), (-1.6, 8, 6.6)):
     p.m = move(0, 0, z) @ turn("Y", -a)
     e = p.rng.uniform
     left = [(-w / 2 + e(0, .25), b) for b in (-.45, -.15, .1, .45)]

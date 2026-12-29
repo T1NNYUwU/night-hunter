@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 48 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 49 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Pillar and altar: where the last night's relics go. Local to the house, at the hall's floor.
 HouseDecor.PILLAR_POS = V(0, 0, 46)
@@ -114,7 +114,6 @@ local BOARDED = { [4] = true, [6] = true, [12] = true, [18] = true }
 
 local PLASTER = Color3.fromRGB(84, 76, 66)
 local GRIME = Color3.fromRGB(26, 20, 16)
-local CURTAIN = Color3.fromRGB(70, 18, 24)
 
 -- The NormalId of a part's face that points in direction `dir` (+1/-1) across a wall.
 local function faceId(axisX: boolean, dir: number): Enum.NormalId
@@ -275,34 +274,24 @@ local function windowsOn(parent, origin, seg, room, theme, withMoon: boolean, ta
 			local base = CFrame.lookAt(pos + look * out, pos + look * (out + 1))
 			return base * CFrame.new(x, yy, 0)
 		end
-		box(m, "WindowFrame", V(w + 0.9, h + 0.9, 0.5), at(0, 0, -0.1), WOOD_DARK, Enum.Material.Wood, false)
-		box(m, "WindowCasing", V(w + 1.5, h + 1.5, 0.22), at(0, 0, -0.32), WOOD, Enum.Material.Wood, false)
-		local glass = box(m, "WindowGlass", V(w, h, 0.3), at(0, 0, 0.12), Color3.fromRGB(16, 22, 44), Enum.Material.Neon, false)
-		glass.Transparency = 0.45
-		for _, x in { -w / 4, w / 4 } do
-			box(m, "Mullion", V(0.2, h, 0.45), at(x, 0, 0.15), WOOD_DARK, Enum.Material.Wood, false)
-		end
-		for _, yy in { -h / 6, h / 6 } do
-			box(m, "Transom", V(w, 0.2, 0.45), at(0, yy, 0.15), WOOD_DARK, Enum.Material.Wood, false)
-		end
-		box(m, "Sill", V(w + 1.9, 0.35, 1.2), at(0, -h / 2 - 0.55, 0.3), WOOD, Enum.Material.Wood, false)
+		-- the pane is a plain part (it glows, flashes with the lightning and holds the moonbeam) behind the sculpted sash
+		local glass = box(m, "WindowGlass", V(w, h, 0.1), at(0, 0, -0.15), Color3.fromRGB(16, 22, 44), Enum.Material.Neon, false)
+		HouseKit.structure(m, if big then "WindowLarge" else "Window", at(0, 0, 0))
 		if BOARDED[room.id] or (not theme.stone and rng:NextNumber() < 0.2) then
-			for k = 1, 3 do
-				box(m, "Board", V(w + 1.6, 0.9, 0.25), at(0, (k - 2) * h / 3.6, 0.55) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-14, 14))), Color3.fromRGB(78, 62, 48), Enum.Material.WoodPlanks, false)
-			end
+			HouseKit.structure(m, "WindowBoards", at(0, 0, 0.66), V((w + 1.5) / 6.5, 1, 1))
 		elseif not theme.stone or big then
-			-- curtains hanging to the floor, ragged at the bottom
-			local topRel, bottomRel = h / 2 + 1.5, seg.floorY + 0.3 - y -- from above the window down to the floor
-			local drop = topRel - bottomRel
-			for _, sx in { -1, 1 } do
-				local cw = 2.2
-				local cx = sx * (w / 2 + cw / 2 - 0.6)
-				local curtain = box(m, "Curtain", V(cw, drop, 0.2), at(cx, topRel - drop / 2, 0.7), CURTAIN, Enum.Material.Fabric, false)
-				curtain.CFrame *= CFrame.Angles(0, 0, math.rad(sx * rng:NextNumber(0, 3)))
-				box(m, "CurtainRag", V(cw * 0.6, 1.2, 0.18), at(cx + sx * 0.3, bottomRel + 0.5, 0.72), CURTAIN:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Fabric, false)
+			-- hung from the ceiling to the floor: the rod grows with the window, the two curtains stand at its edges
+			local before = #m:GetChildren()
+			HouseKit.structure(m, "Curtain", at(0, seg.floorY - y, 0.61))
+			for i, p in m:GetChildren() do
+				if i <= before then
+					continue
+				elseif p.Name == "Rod" then
+					p.Size *= V((w + 5) / 10, 1, 1)
+				else
+					p.CFrame *= CFrame.new((w - 5) / 2 * (if p.Name == "CurtainLeft" then -1 else 1), 0, 0)
+				end
 			end
-			box(m, "Valance", V(w + 5, 1.2, 0.5), at(0, h / 2 + 1.2, 0.75), CURTAIN:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Fabric, false)
-			box(m, "CurtainRod", V(w + 5.6, 0.18, 0.18), at(0, h / 2 + 1.9, 0.75), HouseKit.BRASS, Enum.Material.Metal, false)
 		end
 		if withMoon and i == 1 then
 			local beam = Instance.new("SpotLight")
@@ -312,8 +301,10 @@ local function windowsOn(parent, origin, seg, room, theme, withMoon: boolean, ta
 			beam.Angle = 55
 			beam.Shadows = true -- window bars and curtains throw long shadows across the floor
 			beam.Face = Enum.NormalId.Front
-			beam.Parent = glass
-			glass.CFrame = CFrame.lookAt(glass.Position, glass.Position + look - V(0, 0.35, 0))
+			local from = Instance.new("Attachment")
+			from.Parent = glass
+			from.WorldCFrame = CFrame.lookAt(glass.Position + look * 0.3, glass.Position + look * 1.3 - V(0, 0.35, 0))
+			beam.Parent = from
 		end
 	end
 end

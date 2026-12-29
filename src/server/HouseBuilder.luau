@@ -42,7 +42,6 @@ local WALL_COLOR = Color3.fromRGB(62, 46, 38) -- shows only as door jambs and li
 local TRIM_COLOR = Color3.fromRGB(44, 31, 24)
 local CEILING_COLOR = Color3.fromRGB(40, 36, 34)
 local STAIR_COLOR = Color3.fromRGB(70, 52, 42)
-local CARPET_COLOR = Color3.fromRGB(110, 36, 42)
 local V = Vector3.new
 
 -- Railings around stairwells: { x1, z1, x2, z2, floorY } (house-local). The openings stay open where
@@ -84,44 +83,19 @@ local function part(parent, name, size, position, color, material, transparency)
 	return p
 end
 
--- A doorway's frame (jambs + header, a little proud of the wall) and a door standing open; a wide
--- doorway is an open archway instead: heavy pilasters and a deep header, no door.
+-- A doorway's frame and its door, shut; a wide or open doorway is a marble archway without a door instead.
+-- The frames are made for the two widths HouseGraph.DOORS uses, 6 and 12, and stretched to any other.
 -- wallCF: the doorway's floor centre, local X along the wall, local Z through it.
 local function doorway(parent, wallCF: CFrame, seed: number, width: number, height: number, arch: boolean, jamb: number?)
 	local m = Instance.new("Model")
 	m.Name = if arch then "Archway" else "Doorway"
-	local function trim(name, size, offset, color, material)
-		local p = part(m, name, size, Vector3.zero, color or TRIM_COLOR, material or Enum.Material.Wood)
-		p.CFrame = wallCF * CFrame.new(offset)
-		p.CanCollide = false
-		return p
-	end
 	if arch then
-		for _, sx in { -1, 1 } do
-			trim("Pilaster", V(1.2, height, 1.8), V(sx * (width / 2 + 0.4), height / 2, 0))
-			trim("PilasterBase", V(1.5, 1, 2.2), V(sx * (width / 2 + 0.4), 0.5, 0))
-			trim("PilasterCap", V(1.5, 0.6, 2.3), V(sx * (width / 2 + 0.4), height - 0.3, 0))
-			-- the corners of the arch step down from the header
-			trim("Spandrel", V(1.4, 1, 1.6), V(sx * (width / 2 - 0.7), height - 0.5, 0))
-			if width >= 10 then
-				trim("Spandrel", V(1, 0.6, 1.6), V(sx * (width / 2 - 1.9), height - 0.3, 0))
-			end
-		end
-		trim("Header", V(width + 2, 1, 2), V(0, height + 0.5, 0))
-		trim("Pediment", V(width + 3, 0.4, 2.3), V(0, height + 1.2, 0))
-		trim("Keystone", V(1.2, 1.8, 2.3), V(0, height + 0.3, 0), HouseKit.WOOD, Enum.Material.Wood)
+		local made = if width >= 9 then 12 else 6
+		HouseKit.structure(m, if made == 12 then "Archway" else "ArchwayNarrow", wallCF, V(width / made, height / 9.6, 1))
 		m.Parent = parent
 		return m
 	end
-	-- the frame fills the wall's whole thickness and stands proud of it on both sides
-	for _, sx in { -1, 1 } do
-		trim("Architrave", V(1, height + 1, 1.9), V(sx * (width / 2 + 0.5), (height + 1) / 2, 0))
-		trim("Jamb", V(0.5, height, 1.5), V(sx * (width / 2 - 0.25), height / 2, 0))
-		trim("Plinth", V(1.2, 0.9, 2.1), V(sx * (width / 2 + 0.5), 0.45, 0), Color3.fromRGB(34, 24, 18))
-	end
-	trim("HeadJamb", V(width, 0.5, 1.5), V(0, height - 0.25, 0))
-	trim("Header", V(width + 2, 1, 1.9), V(0, height + 0.5, 0))
-	trim("Pediment", V(width + 3, 0.4, 2.3), V(0, height + 1.2, 0))
+	HouseKit.structure(m, "Doorway", wallCF, V(width / 6, height / 8.2, 1))
 
 	-- The door itself: a Model "Leaf", shut in the middle of its frame and pivoting on the jamb. It swings either
 	-- way (DoorService, tag NightHunterDoor), always within the width of its own doorway.
@@ -129,40 +103,16 @@ local function doorway(parent, wallCF: CFrame, seed: number, width: number, heig
 	local side = jamb or if rng:NextNumber() < 0.5 then -1 else 1 -- which jamb
 	local leafW, leafH = width - 0.96, height - 0.52 -- a hair into the frame all round: no slit of light
 	local THICK_LEAF = 0.4
-	local FACE = THICK_LEAF / 2
 	local hinge = wallCF * CFrame.new(side * (width / 2 - 0.48), 0, 0)
 	local leaf = Instance.new("Model")
 	leaf.Name = "Leaf"
-	local function onLeaf(name, size, offset, color, material)
-		local p = part(leaf, name, size, Vector3.zero, color, material)
-		p.CFrame = hinge * CFrame.new(-side * leafW / 2, 0, 0) * CFrame.new(offset)
-		p.CanCollide = false
-		return p
-	end
-	local slab = onLeaf("Slab", V(leafW, leafH, THICK_LEAF), V(0, leafH / 2 + 0.05, 0), HouseKit.WOOD, Enum.Material.Wood)
-	slab.CanCollide = true
-	local stile = 0.62
-	local rows = { { leafH * 0.25, leafH * 0.3 }, { leafH * 0.68, leafH * 0.42 } } -- { centre, height } of the two panels
-	for _, sz in { -1, 1 } do
-		for _, row in rows do
-			local inset = onLeaf("Panel", V(leafW - stile * 2, row[2], 0.03), V(0, row[1], sz * FACE), HouseKit.WOOD_DARK, Enum.Material.Wood)
-			inset.CanCollide = false
-			onLeaf("PanelRaise", V(leafW - stile * 2 - 0.7, row[2] - 0.7, 0.08), V(0, row[1], sz * (FACE + 0.02)), HouseKit.WOOD, Enum.Material.Wood)
-		end
-		local kx, ky = -side * (leafW / 2 - 0.42), 3.7 -- (the knob on the free edge, away from the hinge)
-		onLeaf("KnobPlate", V(0.34, 1.1, 0.04), V(kx, ky, sz * (FACE + 0.02)), HouseKit.BRASS, Enum.Material.Metal)
-		local knob = onLeaf("Knob", V(0.34, 0.34, 0.34), V(kx, ky + 0.18, sz * (FACE + 0.2)), HouseKit.BRASS, Enum.Material.Metal)
-		knob.Shape = Enum.PartType.Ball
-		onLeaf("KnobNeck", V(0.14, 0.14, 0.2), V(kx, ky + 0.18, sz * (FACE + 0.1)), HouseKit.BRASS, Enum.Material.Metal)
-	end
-	for _, y in { leafH * 0.14, leafH * 0.5, leafH * 0.86 } do
-		onLeaf("Hinge", V(0.12, 0.45, THICK_LEAF + 0.05), V(side * (leafW / 2 - 0.05), y, 0), HouseKit.BRASS, Enum.Material.Metal)
-	end
-	if rng:NextNumber() < 0.3 then -- something has been at this one
-		for k = -1, 1 do
-			local mark = onLeaf("Scratch", V(0.07, 2.4 - math.abs(k) * 0.5, 0.02), V(k * 0.28, 5.4, FACE + 0.015), Color3.fromRGB(12, 9, 8), Enum.Material.SmoothPlastic)
-			mark.CFrame *= CFrame.Angles(0, 0, math.rad(16))
-		end
+	-- the slab is what stops you; the panelled door you see hangs on the same hinge
+	local slab = part(leaf, "Slab", V(leafW, leafH, THICK_LEAF), Vector3.zero, HouseKit.WOOD, Enum.Material.Wood)
+	slab.CFrame = hinge * CFrame.new(-side * leafW / 2, leafH / 2 + 0.05, 0)
+	-- (the model reaches out along -X from its hinge: turned half round for the other jamb)
+	local hung = hinge * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, if side > 0 then 0 else math.pi, 0)
+	if HouseKit.structure(leaf, "DoorLeaf", hung, V(leafW / 5.04, leafH / 7.68, 1)) then
+		slab.Transparency = 1
 	end
 	leaf.WorldPivot = hinge
 	leaf:SetAttribute("Side", side)
@@ -241,26 +191,23 @@ local RAIL_WOOD = Color3.fromRGB(58, 28, 18)
 -- The great hall is an old gothic hall of dark carved wood with tarnished brass; the rest of the house has plain
 -- turned rails.
 local CASTLE_STONE = Color3.fromRGB(62, 38, 26) -- (the hall's polished dark wood)
-local CASTLE_STONE_DARK = Color3.fromRGB(38, 24, 17)
-local CASTLE_GOLD = Color3.fromRGB(88, 68, 38)
 local GUARD_H = 5.2 -- the invisible panel behind a railing
 local RAIL_H = 3 -- top of every handrail: below the eye, so you see over it
-local RAIL = { color = RAIL_WOOD, material = Enum.Material.Wood, stone = false, iron = false }
+local RAIL = { color = RAIL_WOOD, stone = false, iron = false }
 -- iron: the hall's galleries get wrought-iron panels (AssetLibrary.Asset_IronPanel) under a dark wooden handrail
 local function railStyle(stone: boolean, iron: boolean?)
 	RAIL.stone = stone
 	RAIL.iron = iron == true
 	RAIL.color = if stone then CASTLE_STONE else RAIL_WOOD
-	RAIL.material = if stone then Enum.Material.Wood else Enum.Material.Wood
 end
 
--- One round bar along a rail (Roblox cylinders run along X).
-local function railBar(parent, name, cf: CFrame, length: number, diameter: number)
-	local bar = part(parent, name, V(length, diameter, diameter), Vector3.zero, if RAIL.stone and name == "HandrailBead" then CASTLE_GOLD else RAIL.color, if RAIL.stone and name == "HandrailBead" then Enum.Material.Metal else RAIL.material)
-	bar.Shape = Enum.PartType.Cylinder
-	bar.CFrame = cf * CFrame.Angles(0, math.pi / 2, 0)
-	bar.CanCollide = false
-	return bar
+-- The moulded handrail, laid in lengths of about 4 studs so its grain is not smeared along a long gallery.
+local function handrail(parent, cf: CFrame, length: number)
+	local count = math.max(1, math.floor(length / 4 + 0.5))
+	local each = length / count
+	for i = 1, count do
+		HouseKit.structure(parent, "Handrail", cf * CFrame.new(0, 0, length / 2 - (i - 0.5) * each) * CFrame.Angles(0, math.pi / 2, 0), V(each / 4, 1, 1))
+	end
 end
 
 -- A turned post from the library (one solid piece each), or a plain one if the library is missing.
@@ -297,8 +244,7 @@ local function balustrade(parent, a: Vector3, b: Vector3, height: number, newelS
 	local guard = part(parent, "RailGuard", V(0.4, GUARD_H, length), Vector3.zero, WALL_COLOR, Enum.Material.Wood, 1)
 	guard.CFrame = cf + V(0, GUARD_H / 2, 0) -- (straight up: on a slope the part's own up axis leans back)
 	guard.CastShadow = false
-	railBar(parent, "Handrail", cf + V(0, height + 0.2, 0), length + 0.14, 0.46)
-	railBar(parent, "HandrailBead", cf + V(0, height - 0.06, 0), length + 0.14, 0.24)
+	handrail(parent, cf + V(0, height - 0.07, 0), length + 0.14)
 	if noPost then
 		return -- (a piece of a curved rail: its posts stand on the treads, one a step)
 	end
@@ -328,7 +274,10 @@ local function balustrade(parent, a: Vector3, b: Vector3, height: number, newelS
 		end
 		return
 	end
-	railBar(parent, "RailBase", cf + V(0, 0.18, 0), length + 0.14, 0.42)
+	local base = part(parent, "RailBase", V(length + 0.14, 0.42, 0.42), Vector3.zero, RAIL.color, Enum.Material.Wood)
+	base.Shape = Enum.PartType.Cylinder
+	base.CFrame = (cf + V(0, 0.18, 0)) * CFrame.Angles(0, math.pi / 2, 0)
+	base.CanCollide = false
 	local count = math.max(1, math.floor(length / 1.4))
 	for i = if newelStart == false then 1 else 0, count do -- (a continuing rail: the last post of the previous piece stands here)
 		local t = length / 2 - i * length / count -- (i = 0 is end a; a CFrame looks along -Z)
@@ -354,25 +303,29 @@ local function wedgeColumn(parent, name, corner: Vector3, along: Vector3, length
 end
 
 -- One fan-shaped slice of a ring between radii ri and ro, across `halfAngle` either side of angle `a`, y0..y1.
-local function fanSlice(parent, name, centre: Vector3, a: number, halfAngle: number, ri: number, ro: number, y0: number, y1: number, color, material, collide)
+local function fanSlice(parent, name, centre: Vector3, a: number, halfAngle: number, ri: number, ro: number, y0: number, y1: number, color, material)
 	local u, t = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
 	local sh, ch = math.sin(halfAngle), math.cos(halfAngle)
 	local hi, ho, ra, rb = ri * sh, ro * sh, ri * ch, ro * ch
 	local mid = centre + u * (ra + rb) / 2 + V(0, (y0 + y1) / 2, 0)
-	local pieces = { part(parent, name, V(hi * 2, y1 - y0, rb - ra), Vector3.zero, color, material) }
-	pieces[1].CFrame = CFrame.lookAt(mid, mid + u)
+	part(parent, name, V(hi * 2, y1 - y0, rb - ra), Vector3.zero, color, material).CFrame = CFrame.lookAt(mid, mid + u)
 	for _, s in { -1, 1 } do
-		table.insert(pieces, wedgeColumn(parent, name, centre + u * rb + t * s * hi, t * s, ho - hi, u, rb - ra, y0, y1, color, material))
+		wedgeColumn(parent, name, centre + u * rb + t * s * hi, t * s, ho - hi, u, rb - ra, y0, y1, color, material)
 	end
-	if collide == false then
-		for _, p in pieces do
-			p.CanCollide = false
+end
+
+-- Once a sculpted flight is in place, the plain steps in it only carry your feet (everything made since `from`).
+local function hidePlain(parent, from: number)
+	for i, p in parent:GetChildren() do
+		if i > from and (p:IsA("Part") or p:IsA("WedgePart")) then -- (never the sculpted MeshParts)
+			p.Transparency = 1
+			p.CastShadow = false
 		end
 	end
 end
 
--- One flight of the imperial stair: a short straight run, then fan-shaped treads round a quarter circle, with a carpet
--- up the middle and over each riser, a brass rod on every step, panelled sides, and one turned baluster per step.
+-- One flight of the imperial stair: a short straight run, then fan-shaped treads round a quarter circle, marble with a
+-- red carpet, open underneath, and one turned baluster per step.
 local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 	local centre, radius, a0, a1 = HouseGraph.stairArc(s)
 	centre += ORIGIN
@@ -384,53 +337,20 @@ local function buildArcStairs(parent, s, yLow: number, yHigh: number, n: number)
 	local function edge(o, t)
 		return HouseGraph.arcEdge(s, o, t)
 	end
+	local before = #parent:GetChildren()
 	for i = 1, n do
-		local top = yLow + i
-		local capped = if i == n then top - 0.03 else top
+		local top = yLow + i - (if i == n then 0.03 else 0)
 		if i <= s.footSteps then
 			local p, q = edge(0, i - 1), edge(0, i)
-			local mid = ORIGIN + (p + q) / 2
-			local tread = (q - p).Magnitude
-			local bottom = yLow - 0.5
-			part(parent, "Step", V(s.width, capped - bottom, tread + 0.02), mid + V(0, (bottom + capped) / 2, 0), CASTLE_STONE, Enum.Material.Wood)
-			local carpet = part(parent, "Carpet", V(s.width - 2.6, 0.06, tread + 0.02), mid + V(0, capped + 0.03, 0), CARPET_COLOR, Enum.Material.Fabric)
-			carpet.CanCollide = false
+			part(parent, "Step", V(s.width, 1.2, (q - p).Magnitude + 0.02), ORIGIN + (p + q) / 2 + V(0, top - 0.6, 0), CASTLE_STONE, Enum.Material.Wood)
 		else
-			local a = a0 + (i - s.footSteps - 0.5) * da
-			fanSlice(parent, "Step", centre, a, math.abs(da) / 2, ri, ro, yLow - 0.5, capped, CASTLE_STONE, Enum.Material.Wood)
-			fanSlice(parent, "Carpet", centre, a, math.abs(da) / 2, ri + 1.3, ro - 1.3, capped, capped + 0.06, CARPET_COLOR, Enum.Material.Fabric, false)
+			fanSlice(parent, "Step", centre, a0 + (i - s.footSteps - 0.5) * da, math.abs(da) / 2, ri, ro, top - 1.2, top, CASTLE_STONE, Enum.Material.Wood)
 		end
-		-- the riser at the step's front edge, and its brass rod
-		local a, b = edge(-half + 1.3, i - 1), edge(half - 1.3, i - 1)
-		local up = (edge(0, i) - edge(0, i - 1)).Unit
-		local at = ORIGIN + (a + b) / 2 + V(0, yLow + i - 0.5, 0)
-		local across = (b - a).Unit
-		local riser = part(parent, "CarpetRiser", V(0.06, 1, (b - a).Magnitude), Vector3.zero, CARPET_COLOR, Enum.Material.Fabric)
-		riser.CFrame = CFrame.lookAt(at - up * 0.03, at - up * 0.03 + across)
-		riser.CanCollide = false
-		local rodAt = at - V(0, 0.38, 0) - up * 0.16
-		local rod = part(parent, "StairRod", V((b - a).Magnitude + 0.4, 0.14, 0.14), Vector3.zero, CASTLE_GOLD, Enum.Material.Metal)
-		rod.Shape = Enum.PartType.Cylinder
-		rod.CFrame = CFrame.lookAt(rodAt, rodAt + across) * CFrame.Angles(0, math.pi / 2, 0)
-		rod.CanCollide = false
 	end
-	-- panelled side walls following each edge
+	if HouseKit.libraryModel("House_StairCurved") then -- (both flights are one model: buildBowLanding)
+		hidePlain(parent, before)
+	end
 	local samples = n * 2
-	for _, o in { -half - 0.05, half + 0.05 } do
-		for k = 1, samples do
-			local p, q = ORIGIN + edge(o, (k - 1) / 2), ORIGIN + edge(o, k / 2)
-			local yp, yq = yLow + (k - 1) / 2, yLow + k / 2
-			local midP = (p + q) / 2
-			local h = (yp + yq) / 2 + 0.5 - yLow
-			local panel = part(parent, "Stringer", V(0.5, h, (q - p).Magnitude + 0.12), Vector3.zero, CASTLE_STONE_DARK, Enum.Material.Wood)
-			panel.CFrame = CFrame.lookAt(midP + V(0, yLow + h / 2, 0), q + V(0, yLow + h / 2, 0))
-			panel.CanCollide = false
-			local from, to = p + V(0, yp + 0.62, 0), q + V(0, yq + 0.62, 0)
-			local cap = part(parent, "StringerCap", V(0.62, 0.26, (to - from).Magnitude + 0.1), Vector3.zero, CASTLE_GOLD, Enum.Material.Metal)
-			cap.CFrame = CFrame.lookAt((from + to) / 2, to)
-			cap.CanCollide = false
-		end
-	end
 	for _, o in { -half + 0.3, half - 0.3 } do
 		for k = 1, samples do
 			balustrade(parent, edge(o, (k - 1) / 2) + V(0, yLow + (k - 1) / 2, 0), edge(o, k / 2) + V(0, yLow + k / 2, 0), RAIL_H, false, false, true)
@@ -448,21 +368,15 @@ end
 -- pair of columns over the way through to the corridor.
 local function buildBowLanding(parent)
 	local top = LEVEL - 0.03
-	local centre = ORIGIN + V(0, 0, 20)
-	local function disc(name, height, diameter, y, color, material)
-		local p = part(parent, name, V(height, diameter, diameter), Vector3.zero, color, material)
-		p.Shape = Enum.PartType.Cylinder
-		p.CFrame = CFrame.new(centre + V(0, y, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-		return p
-	end
-	railStyle(true)
+	local before = #parent:GetChildren()
+	local round = part(parent, "Landing", V(1.2, 14, 14), Vector3.zero, CASTLE_STONE, Enum.Material.Wood)
+	round.Shape = Enum.PartType.Cylinder
+	round.CFrame = CFrame.new(ORIGIN + V(0, top - 0.62, 20)) * CFrame.Angles(0, 0, math.pi / 2)
 	part(parent, "Landing", V(14, 1.2, 8), ORIGIN + V(0, top - 0.6, 16), CASTLE_STONE, Enum.Material.Wood)
-	disc("Landing", 1.2, 14, top - 0.62, CASTLE_STONE, Enum.Material.Wood)
-	disc("LandingBand", 0.5, 14.5, top - 1, CASTLE_STONE_DARK, Enum.Material.Wood).CanCollide = false
-	disc("LandingBand", 0.2, 15, top - 1.35, CASTLE_GOLD, Enum.Material.Metal).CanCollide = false
-	local rug = part(parent, "Carpet", V(11.4, 0.06, 8), ORIGIN + V(0, top + 0.03, 16), CARPET_COLOR, Enum.Material.Fabric)
-	rug.CanCollide = false
-	disc("Carpet", 0.06, 11.4, top + 0.02, CARPET_COLOR, Enum.Material.Fabric).CanCollide = false
+	local made = CFrame.new(ORIGIN) -- (these models keep the house's own origin)
+	if HouseKit.structure(parent, "StairLanding", made) and HouseKit.structure(parent, "StairCurved", made) then
+		hidePlain(parent, before)
+	end
 	railStyle(true, true)
 	local r, pieces = 6.7, 7
 	for j = 1, pieces do
@@ -474,7 +388,7 @@ local function buildBowLanding(parent)
 	railStyle(false)
 end
 
--- One staircase: solid steps (1 stud rise each) along its centre line from the foot up to the top, and
+-- One staircase: steps (1 stud rise each) along its centre line from the foot up to the top, and
 -- balustrades on the open sides. The grand flights are arcs (buildArcStairs).
 local function buildStairs(parent, graph, s)
 	local low, high = graph.rooms[s.low], graph.rooms[s.high]
@@ -494,6 +408,7 @@ local function buildStairs(parent, graph, s)
 	local tread = run / n
 	local cos = tread / math.sqrt(tread * tread + STEP * STEP)
 	local slope = (runDir * tread + V(0, STEP, 0)).Unit
+	local before = #parent:GetChildren()
 	for i = 1, n do
 		local mid = first + runDir * ((i - 0.5) * tread)
 		local centre = ORIGIN + V(mid.X, yLow + i * STEP - 0.55, mid.Z)
@@ -511,12 +426,19 @@ local function buildStairs(parent, graph, s)
 		p.CanCollide = collide
 	end
 	board("Soffit", 0, s.width - 0.5, 1.05, 2.2, 0.3 * tread, false)
+	for _, side in { -1, 1 } do
+		board("Stringer", side * (s.width / 2 + 0.1), 0.4, -0.2, 2.3, 0.25 * tread, true)
+	end
+	-- (made 9 wide, 20 long, 14 high, climbing toward its own +Z)
+	local foot = ORIGIN + first + V(0, yLow, 0)
+	if HouseKit.structure(parent, "StairStraight", CFrame.lookAt(foot, foot - runDir), V(s.width / 9, (yHigh - yLow) / 14, run / 20)) then
+		hidePlain(parent, before)
+	end
 	local segments = 4
 	local railPath = HouseGraph.stairPath(s, segments)
 	local upTo = math.max(1, math.floor(segments * (s.railTo or 1) + 0.5))
 	for _, side in { -1, 1 } do
 		local out = perp * side * (s.width / 2 + 0.1)
-		board("Stringer", side * (s.width / 2 + 0.1), 0.4, -0.2, 2.3, 0.25 * tread, true)
 		local base = part(parent, "NewelBase", V(1.2, STEP + 0.3, 1.2), ORIGIN + first + out + V(0, yLow + (STEP + 0.3) / 2, 0), RAIL_WOOD, Enum.Material.Wood)
 		base.CanCollide = false
 		for k = 1, upTo do

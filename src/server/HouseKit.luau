@@ -288,6 +288,24 @@ function HouseKit.libraryModel(name: string): Model?
 	return lib and lib:FindFirstChild(name)
 end
 
+-- The sculpted pieces of the house itself (AssetLibrary.House_<name>, blender/07_house): looks only, every part of them
+-- is passed through; what you stand on or bump into is a plain part beside them. `at` = where the piece's origin goes,
+-- `stretch` widens it along its own axes. Returns false if the library is missing (the plain parts then stay visible).
+function HouseKit.structure(parent, name: string, at: CFrame, stretch: Vector3?): boolean
+	local template = HouseKit.libraryModel("House_" .. name)
+	if not template then
+		return false
+	end
+	local by = stretch or Vector3.one
+	for _, source in template:GetChildren() do
+		local p = source:Clone()
+		p.Size *= by
+		p.CFrame = at * (CFrame.new(source.Position * by) * source.CFrame.Rotation)
+		p.Parent = parent
+	end
+	return true
+end
+
 -- A bare wax candle (the library candle without its holder), `h` high and `d` thick, standing on `foot`.
 function HouseKit.waxCandle(parent, foot: CFrame, h: number, d: number)
 	local template = HouseKit.libraryModel("NH_candle")
