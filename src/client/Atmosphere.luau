@@ -15,7 +15,10 @@ local Workspace = game:GetService("Workspace")
 
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
 
+local Clips = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Clips"))
+
 local BASE_FOV = 70
+local OWN_SETTLES = { "settle1", "settle2", "settle1", "settle2", "pipe", "overhead", "knock" } -- (somebody knocking: rare)
 local LEVELS = { menu = 0.55, day = 0.35, night = 0.5, stalk = 0.6, chase = 0.75 }
 local FADE = 1.6 -- volume per second
 local CHASE_IN, CHASE_OUT = 6, 0.3 -- the chase breaks in at once and leaves slowly
@@ -134,9 +137,15 @@ function Atmosphere.start(state: Instance, player: Player)
 				spot.Size = Vector3.one
 				spot.Position = root.Position + Vector3.new(math.cos(a) * 24, rng:NextNumber(-3, 12), math.sin(a) * 24)
 				spot.Parent = Workspace
-				oneShot(if rng:NextNumber() < 0.3 then Sounds.whisper else Sounds.creak, 0.3, spot).Ended:Once(function()
-					spot:Destroy()
-				end)
+				local own = OWN_SETTLES[rng:NextInteger(1, #OWN_SETTLES)]
+				if Clips.has(own) and rng:NextNumber() < 0.7 then
+					Clips.play(spot, own, 0.45, 90)
+					task.delay(6, spot.Destroy, spot)
+				else
+					oneShot(if rng:NextNumber() < 0.3 then Sounds.whisper else Sounds.creak, 0.3, spot).Ended:Once(function()
+						spot:Destroy()
+					end)
+				end
 			end
 		end
 	end)

@@ -475,11 +475,139 @@ def music_night():
     return tape(hall(x, .58, 5, 2200), .0008, soft=.8)
 
 
-ALL = {"hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5}
+# --- the house and who walks in it: many short sounds in one file each (every upload counts), cut out again by the game ---
+
+def grain(s, lo, hi, fall, rise=.001):
+    t = t_(s)
+    return band(noise(s), lo, hi) * np.minimum(1, t / rise) * np.exp(-t / fall)
+
+
+def creak(s, a, b, seed, woods=((310, .1), (690, .12), (1240, .15), (2100, .18))):
+    """Wood that sticks and slips: single knocks, `a` to `b` a second, through the board's own tones."""
+    r, n = np.random.default_rng(seed), int(s * SR)
+    x, at = np.zeros(n), 0.0
+    while at < s:
+        x[int(at * SR)] = r.uniform(.4, 1)
+        rate = a + (b - a) * at / s
+        at += (1 + r.normal(0, .16)) / max(12, rate * (1 + .35 * np.sin(9 * at + seed)))
+    out = sum(band(x, f * (1 - w), f * (1 + w)) * (1.2 - .2 * i) for i, (f, w) in enumerate(woods))
+    return out / np.abs(out).max()
+
+
+def foot(kind, seed):
+    """A shoe: the heel, a moment later the ball of the foot."""
+    r, s = np.random.default_rng(seed), .48
+    x, t = np.zeros(int(s * SR)), t_(.3)
+    for at, g in ((.0, 1), (.085 + .02 * r.random(), .45 + .15 * r.random())):
+        tune = r.uniform(.92, 1.08)
+        if kind == "rug":
+            put(x, grain(.3, 50, 330, .045, .004) * 1.6 + .12 * grain(.3, 900, 3000, .03, .01), at, g, False)
+        elif kind == "stone":
+            put(x, .9 * grain(.3, 1200, 5200, .007) + grain(.3, 280, 900, .022) + .5 * np.sin(2 * PI * 118 * tune * t) * np.exp(-t / .03), at, g, False)
+        else:
+            knock = sum(np.sin(2 * PI * f * tune * t + i) * np.exp(-t / d) for i, (f, d) in enumerate(((96, .05), (212, .035), (347, .022))))
+            put(x, .8 * knock + .9 * grain(.3, 150, 900, .016) + .2 * grain(.3, 1500, 4500, .005), at, g, False)
+    if kind == "stair":
+        put(x, creak(.34, r.uniform(38, 60), r.uniform(60, 95), seed) * env(.34, (0, 0), (.05, 1), (.34, 0)), .06, .3, False)
+    return room(x, .7 if kind == "stone" else .4, .22 if kind == "stone" else .1, 2600, seed) * env(s, (0, 1), (.4, 1), (s, 0))
+
+
+def air(s, lo, hi, peak=.5, voice=0.0, seed=1):
+    """One breath of a person: through the mouth, near."""
+    t = t_(s)
+    e = np.where(t < peak * s, (t / (peak * s)) ** 1.4, np.clip(1 - (t - peak * s) / ((1 - peak) * s), 0, 1) ** 1.7)
+    x = band(noise(s), lo, hi) + .5 * band(noise(s), lo * 2.2, hi * 1.8) * (.6 + .4 * wander(s, 9, seed))
+    return (x + voice * throat(210 + 40 * wander(s, 5, seed), np.full(len(t), .3), .5, .2, s, seed)) * e
+
+
+def struck(f, s, seed=0, parts=((1, 1, 1), (2.76, .5, .5), (5.4, .25, .22), (8.9, .12, .1))):
+    """Something small and hard that rings: brass, glass, a bell. parts: (times f, how loud, how long)."""
+    t = t_(s)
+    return sum(np.sin(2 * PI * f * q * t + seed + i) * g * np.exp(-t / (s * .28 * d)) for i, (q, g, d) in enumerate(parts)) * np.minimum(1, t / .0008)
+
+
+def mix(s, *layers):
+    x = np.zeros(int(s * SR))
+    for at, y, g in layers:
+        put(x, y, at, g, False)
+    return x * np.interp(t_(s), (0, s - min(.08, s / 5), s), (1, 1, 0))
+
+
+STEPS = {f"{kind}{i}": (lambda kind=kind, i=i: foot(kind, 300 + 10 * k + i)) for k, kind in enumerate(("wood", "rug", "stone", "stair")) for i in range(1, 5)}
+HOUSE = {
+    "doorOpen": lambda: room(mix(1.3, (0, grain(.1, 900, 4000, .006), .8), (.05, grain(.12, 200, 1400, .02), .8), (.1, creak(1.0, 34, 88, 5) * env(1.0, (0, 0), (.1, 1), (.5, .7), (1.0, 0)), .55)), .9, .2, 2600),
+    "doorShut": lambda: room(mix(1.2, (0, creak(.34, 80, 46, 6) * env(.34, (0, 0), (.08, 1), (.34, .4)), .4), (.3, thud(70, .6, 1.3), 1), (.36, grain(.1, 900, 4200, .006), .7)), .9, .2, 2400),
+    "wardrobeOpen": lambda: room(mix(1.0, (0, grain(.1, 500, 2600, .012), .5), (.03, creak(.75, 52, 120, 8, ((420, .1), (930, .12), (1720, .15))) * env(.75, (0, 0), (.08, 1), (.75, 0)), .6)), .4, .12, 3000),
+    "wardrobeShut": lambda: room(mix(.8, (0, creak(.24, 110, 70, 9, ((420, .1), (930, .12), (1720, .15))), .3), (.2, thud(105, .4, .8), .8), (.25, grain(.08, 700, 3000, .01), .5)), .4, .12, 2400),
+    "cloth": lambda: mix(.7, (0, band(noise(.6), 300, 2600) * env(.6, (0, 0), (.12, 1), (.25, .4), (.38, .8), (.6, 0)), 1)),
+    "settle1": lambda: room(mix(2.6, (0, creak(1.6, 14, 30, 11, ((190, .1), (420, .1), (800, .12))) * env(1.6, (0, 0), (.3, 1), (1.6, 0)), .8), (1.5, thud(60, .5, .5), .25)), 1.6, .45, 1500),
+    "settle2": lambda: room(mix(2.4, (0, thud(55, .7, .4), .5), (.5, thud(62, .7, .4), .3), (.8, creak(1.1, 26, 13, 12, ((230, .1), (510, .1))) * env(1.1, (0, 1), (1.1, 0)), .5)), 1.6, .45, 1400),
+    "knock": lambda: room(mix(2.6, (0, thud(88, .4, 1.2), .8), (.42, thud(85, .4, 1.2), .7), (.95, thud(90, .4, 1.2), 1)), 1.7, .4, 1700),
+    "pipe": lambda: room(mix(3.2, (0, iron(146, 2.4, 14, False), .5), (.33, iron(151, 2.2, 15, False), .3), (1.4, iron(139, 1.6, 16, False), .16)), 1.8, .5, 1500),
+    "overhead": lambda: room(mix(3.4, *((.1 + .62 * i + .05 * (i % 2), band(foot("wood", 400 + i), 50, 420), 1 - .12 * i) for i in range(5))), 1.4, .5, 900),
+}
+BODY = {
+    "pant1": lambda: mix(1.05, (0, air(.42, 900, 3600, .6, .02, 1), .8), (.46, air(.55, 500, 2200, .3, .03, 2), 1)),
+    "pant2": lambda: mix(1.05, (0, air(.4, 1000, 3900, .65, .03, 3), .85), (.44, air(.57, 480, 2000, .3, .04, 4), 1)),
+    "holdIn": lambda: mix(.8, (0, air(.6, 1100, 4200, .75, .02, 5), 1), (.6, grain(.12, 300, 1200, .02), .25)),
+    "letGo": lambda: mix(1.3, (0, air(1.2, 420, 1900, .16, .02, 6), 1)),
+    "gasp": lambda: mix(1.9, (0, air(.55, 1100, 5200, .7, .28, 7), 1.3), (.62, air(.42, 500, 2400, .3, .1, 8), .8), (1.08, air(.36, 1000, 4000, .6, .05, 9), .7), (1.45, air(.42, 480, 2100, .3, .05, 10), .6)),
+}
+BRASS = ((1, 1, 1), (2.32, .7, .8), (4.25, .5, .5), (6.6, .3, .3))
+THINGS = {
+    "crate": lambda: room(mix(1.2, (0, creak(.3, 60, 130, 21), .4), (.22, thud(120, .4, 1.4), .8), (.3, grain(.3, 400, 3000, .05), .5), (.45, struck(1870, .4, 1, BRASS), .1), (.52, struck(2410, .4, 2, BRASS), .08)), .5, .15, 3000),
+    "key": lambda: room(mix(1.4, *((at, struck(f, .8, i, BRASS), g) for i, (at, f, g) in enumerate(((0, 2310, .5), (.07, 2790, .4), (.16, 2050, .35), (.27, 3120, .25), (.4, 2480, .15))))), .9, .2, 5000),
+    "relicTake": lambda: room(mix(2.6, (0, grain(.15, 300, 1500, .03), .3), (.03, struck(587, 2.4, 1), .4), (.1, struck(622, 2.2, 2), .22)), 1.8, .35, 3500),
+    "relicPlace": lambda: room(mix(3.0, (0, grain(.2, 180, 1300, .03), 1), (.02, thud(66, .8, .8), .6), (.05, struck(294, 2.8, 3, BRASS), .3), (.05, struck(147, 2.8, 4, BRASS), .3)), 2.0, .35, 2500),
+    "coin": lambda: mix(.7, (0, struck(2960, .5, 1, BRASS), .4), (.06, struck(3420, .6, 2, BRASS), .35)),
+    "press": lambda: mix(.16, (0, grain(.1, 600, 2800, .009), .8), (.0, struck(410, .12, 1), .25)),
+    "bell": lambda: room(mix(9.0, *((at, struck(98, 6.5, i, ((1, .7, 1.2), (2.0, 1, 1), (2.41, .7, .8), (3.0, .5, .6), (4.05, .4, .4), (5.5, .25, .25))), 1) for i, at in enumerate((0, 2.4)))), 2.4, .3, 2600),
+    "win": lambda: hall(mix(6.5, *((at, felt(q, 5, .2, i), g) for i, (at, q, g) in enumerate(((0, "D2", .9), (0, "A3", .5), (.5, "D4", .5), (1.0, "F#4", .5), (1.6, "A4", .55), (2.5, "D5", .4)))))[None].repeat(2, 0), .4, 3.5, 3500).mean(0),
+    "fail": lambda: hall(mix(6.5, (0, thud(32, 1.5, .5), .9), *((at, felt(q, 6, .35, i), g) for i, (at, q, g) in enumerate(((0, "D1", 1.1), (0, "Eb2", .6), (.02, "A2", .4), (1.5, "Bb4", .25), (2.3, "A4", .25), (3.2, "Eb4", .2)))))[None].repeat(2, 0), .45, 4, 1800).mean(0),
+}
+SHEETS = {"steps": STEPS, "house": HOUSE, "body": BODY, "things": THINGS}
+GAP = .12                                                  # seconds of nothing between two of them
+
+
+def sheet(name):
+    """All sounds of one kind in a row, each as loud as the next; where they lie goes to src/shared/ClipTimes.luau."""
+    parts, times, at = [], [], 0
+    for clip, make in SHEETS[name].items():
+        x = make()
+        x = x * .8 / np.abs(x).max()
+        parts += [x, np.zeros(int(GAP * SR))]
+        times.append((clip, at / SR, (at + len(x)) / SR))
+        at += len(x) + int(GAP * SR)
+    path = os.path.join(HERE, "..", "src", "shared", "ClipTimes.luau")
+    old = open(path, encoding="utf8").read().splitlines() if os.path.exists(path) else []
+    keep = [q for q in old if q.startswith("\t") and f'"{name}"' not in q]
+    lines = sorted(keep + [f'\t{c} = {{ "{name}", {a:.3f}, {b:.3f} }},' for c, a, b in times])
+    open(path, "w", encoding="utf8", newline="\n").write("--!strict\n-- Written by audio/make.py: where each short sound lies in its file (seconds).\nreturn {\n" + "\n".join(lines) + "\n} :: { [string]: { any } }\n")
+    return np.concatenate(parts)
+
+
+def music_box():
+    """The relic: a comb of steel teeth plays the theme, one of them is missing, the drum ticks. In the house you follow it by ear."""
+    beat, s = .62, 32 * .62
+    x = np.zeros(int(s * SR))
+    tooth = ((1, 1, 1), (2.0, .25, .5), (6.27, .22, .12), (11.6, .1, .05))
+    tune = "A5 - Bb5 A5 G5 - E5 - F5 - A5 D6 - - . - C6 - A5 G5 - E5 - - Bb5 - A5 F5 D5 - - -".split()
+    for i, q in enumerate(tune):
+        if q not in "-.":
+            put(x, struck(hz(q) * (1 + .004 * np.sin(5 * i)), 2.6, i, tooth), i * beat + .012 * np.sin(3 * i), .5)
+        if i % 4 == 0:
+            put(x, struck(hz(("D4", "A4", "F4", "C4", "D4", "G4", "Bb4", "A4")[i // 4]), 2.6, i, tooth), i * beat, .32)
+    for i in range(128):
+        put(x, grain(.03, 2500, 7000, .002), i * beat / 4, .035)
+    return loop_room(x, .5, .12, 5000, 3)
+
+
+ALL = {"hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5,
+       "music_box": -20, "steps": None, "house": None, "body": None, "things": None}  # (None: every sound in it is already as loud as it should be)
 for name in sys.argv[1:] or ALL:
-    x = np.atleast_2d(globals()[name]())
+    x = np.atleast_2d(sheet(name) if name in SHEETS else globals()[name]())
     x = np.stack([sosfiltfilt(butter(2, 28, "high", fs=SR, output="sos"), c) if "music" not in name and "breath" not in name else c - c.mean() for c in x])
-    x *= 10 ** (ALL[name] / 20) / np.sqrt((x ** 2).mean())
+    x *= 10 ** (ALL[name] / 20) / np.sqrt((x ** 2).mean()) if ALL[name] else 1
     top = np.abs(x).max()
     if top > .97:                                          # rounds the peaks off instead of cutting them
         x = np.where(np.abs(x) > .6, np.sign(x) * (.6 + .37 * np.tanh((np.abs(x) - .6) / .37)), x)

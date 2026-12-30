@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
+local Clips = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Clips"))
 
 local OPEN_ANGLE = math.rad(90)
 local SWING_TIME = 0.32
@@ -27,9 +28,11 @@ local function swing(door, target: number)
 	end
 	door.moving = true
 	door.slab.CanCollide = false
-	-- The creak clip is long: play its start only, fading out just after the door stops.
-	door.creak.Volume = CREAK_VOLUME
-	door.creak:Play()
+	if not Clips.play(door.creak.Parent, if target == 0 then "doorShut" else "doorOpen", CREAK_VOLUME, 90) then
+		-- The creak clip is long: play its start only, fading out just after the door stops.
+		door.creak.Volume = CREAK_VOLUME
+		door.creak:Play()
+	end
 	door.creakId = (door.creakId or 0) + 1
 	local id = door.creakId
 	task.delay(SWING_TIME + 0.15, function()

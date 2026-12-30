@@ -28,6 +28,7 @@ local SurveyCode = require(script.Parent:WaitForChild("SurveyCode"))
 local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
 local HunterAnim = require(script.Parent:WaitForChild("HunterAnim"))
+local Foley = require(script.Parent:WaitForChild("Foley"))
 local remotes = ReplicatedStorage:WaitForChild("NightHunterRemotes")
 local state = Workspace:WaitForChild("NightHunterState")
 
@@ -240,6 +241,7 @@ local function localSound(id: string, volume: number, looped: boolean): Sound
 	return s
 end
 local atmosphere = Atmosphere.start(state, player)
+Foley.start(state, player)
 local heartbeat = localSound(Sounds.heartbeat, 0, true)
 local scare = localSound(Sounds.hunterCatch or Sounds.hunterGrowl, 2, false)
 

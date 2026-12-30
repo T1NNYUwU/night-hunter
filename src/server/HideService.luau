@@ -27,6 +27,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local Acoustics = require(Shared:WaitForChild("Acoustics"))
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
+local Clips = require(Shared:WaitForChild("Clips"))
 local Furniture = require(script.Parent.Furniture)
 
 local TICK = 0.5
@@ -100,6 +101,7 @@ function HideService.start(ctx)
 
 	-- Open (true) or close the spot: wardrobe doors swing out; a table's cloth lifts.
 	local function setOpen(spot, open: boolean, seconds: number)
+		Clips.play(spot.model.PromptPart, if spot.kind == "table" then "cloth" elseif open then "wardrobeOpen" else "wardrobeShut", 0.6, 60)
 		if spot.kind == "table" then
 			local cloth = spot.model:FindFirstChild("Cloth", true)
 			if cloth then

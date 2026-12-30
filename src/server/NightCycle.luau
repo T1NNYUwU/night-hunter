@@ -27,6 +27,7 @@ local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local Items = require(Shared:WaitForChild("Items"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local Clips = require(Shared:WaitForChild("Clips"))
 local OpponentModel = require(Shared:WaitForChild("OpponentModel"))
 local DefaultModel = require(Shared:WaitForChild("DefaultModel"))
 local Config = require(script.Parent.Config)
@@ -396,6 +397,7 @@ function NightCycle.start(house)
 					return
 				end
 				crate:Destroy()
+				Clips.at(crate.Position, "crate", 0.8)
 				advance(by, Items.REWARD.crate, room, crate.Position)
 			end)
 			crate.Parent = objectiveFolder
@@ -681,6 +683,17 @@ function NightCycle.start(house)
 		glow.Range = 9
 		glow.Brightness = 0.8
 		glow.Parent = relic
+		if RELIC_ART[index] == "MusicBox" and Sounds.musicBox then -- it plays by itself: followed by ear, it is found
+			local tune = Instance.new("Sound")
+			tune.SoundId = Sounds.musicBox
+			tune.Looped = true
+			tune.Playing = true
+			tune.Volume = 0.45
+			tune.RollOffMode = Enum.RollOffMode.InverseTapered
+			tune.RollOffMinDistance = 6
+			tune.RollOffMaxDistance = 55
+			tune.Parent = relic
+		end
 		return relic
 	end
 
@@ -812,6 +825,7 @@ function NightCycle.start(house)
 					local index = table.remove(held, 1)
 					by:SetAttribute("Relics", #held)
 					relicPart(index, socket.Position + Vector3.new(0, 0.06, 0), 180).Parent = objectiveFolder
+					Clips.at(socket.Position, "relicPlace", 0.9, 80)
 					setSocket(i, true)
 					relicsPlaced += 1
 					gateLight(0.9 + relicsPlaced * 0.3)

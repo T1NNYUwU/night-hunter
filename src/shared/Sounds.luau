@@ -15,6 +15,12 @@ local own: { [string]: string? } = {
 	hunterScream = nil, -- hunter_scream: it has heard you
 	hunterTear = nil, -- hunter_growl: it tears a hiding place open
 	hunterCatch = nil, -- hunter_catch: it has you
+	musicBox = nil, -- music_box: the relic of night 7 plays the theme by itself
+	-- sheets of many short sounds (Clips.luau cuts them out, ClipTimes.luau says where)
+	steps = nil, -- steps: feet on wood, rug, stone and stairs
+	house = nil, -- house: doors, wardrobes, what settles and knocks at night
+	body = nil, -- body: your own breath
+	things = nil, -- things: crates, keys, relics, coins, buttons, the clock, the end of the night
 }
 
 local Sounds: { [string]: string } = {
