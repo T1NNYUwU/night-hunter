@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
+local HouseKit = require(script.Parent.HouseKit)
 local Items = require(Shared:WaitForChild("Items"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 
@@ -41,7 +42,12 @@ end
 -- The model in your hand: a part named Handle with the rest welded to it. Cylinders lie along X,
 -- so CFrame.Angles(0, 0, pi/2) stands one up.
 local UP = CFrame.Angles(0, 0, math.pi / 2)
-local function buildModel(itemId: string, parent: Instance): BasePart
+local ART = { -- the sculpted model of each item, and how it lies on the plain one's handle
+	decoy = { "NoiseMaker", CFrame.Angles(0, math.pi / 2, 0) },
+	battery = { "Battery", CFrame.Angles(0, 0, -math.pi / 2) },
+	adrenaline = { "Adrenaline", CFrame.Angles(0, -math.pi / 2, 0) },
+}
+local function buildParts(itemId: string, parent: Instance): BasePart
 	local function attach(handle: BasePart, part: BasePart, offset: CFrame)
 		part.CFrame = handle.CFrame * offset
 		local weld = Instance.new("WeldConstraint")
@@ -70,6 +76,12 @@ local function buildModel(itemId: string, parent: Instance): BasePart
 		attach(handle, piece(parent, { shape = Enum.PartType.Cylinder, size = Vector3.new(0.4, 0.025, 0.025), color = Color3.fromRGB(210, 210, 215), material = Enum.Material.Metal }), CFrame.new(0.65, 0, 0))
 		return handle
 	end
+end
+
+local function buildModel(itemId: string, parent: Instance): BasePart
+	local handle = buildParts(itemId, parent)
+	HouseKit.wear(handle, ART[itemId][1], ART[itemId][2])
+	return handle
 end
 
 local function inventoryKey(itemId: string): string

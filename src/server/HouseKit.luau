@@ -307,6 +307,35 @@ function HouseKit.structure(parent, name: string, at: CFrame, stretch: Vector3?)
 	return true
 end
 
+-- Puts the sculpted model NH_<name> over something you hold: its middle on the handle's, turned by `turn` from "front to
+-- -Z, up to Y" to the way the handle lies. The plain parts stay, unseen. Without the library nothing changes.
+function HouseKit.wear(handle: BasePart, name: string, turn: CFrame?)
+	local template = HouseKit.libraryModel("NH_" .. name)
+	if not template then
+		return
+	end
+	for _, d in handle.Parent:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Transparency = 1
+		end
+	end
+	local art = template:Clone()
+	art.Name = "Art"
+	local middle = CFrame.new((art:GetBoundingBox()).Position)
+	art:PivotTo(handle.CFrame * (turn or CFrame.identity) * middle:Inverse() * art:GetPivot())
+	for _, d in art:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = false, false, false, false
+			d.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = handle, d
+			weld.Parent = d
+		end
+	end
+	art.Parent = handle
+end
+
 -- A bare wax candle (the library candle without its holder), `h` high and `d` thick, standing on `foot`.
 function HouseKit.waxCandle(parent, foot: CFrame, h: number, d: number)
 	local template = HouseKit.libraryModel("NH_candle")

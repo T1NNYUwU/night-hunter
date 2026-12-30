@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 
 local Acoustics = require(ReplicatedStorage:WaitForChild("NightHunter"):WaitForChild("Acoustics"))
 local Items = require(ReplicatedStorage:WaitForChild("NightHunter"):WaitForChild("Items"))
+local HouseKit = require(script.Parent.HouseKit)
 
 local SPRINT_SECONDS = 5 -- full stamina bar
 local STAMINA_REGEN = 0.15 -- bars per second while not sprinting (~7 s to refill)
@@ -153,6 +154,10 @@ function PlayerKit.start(hooks)
 			if extra:IsA("Tool") and extra ~= tool and extra:GetAttribute("ItemId") == nil then
 				extra:Destroy() -- the flashlight and shop items only (other kits left in StarterPack would add scripts)
 			end
+		end
+		local handle = tool:WaitForChild("Handle", 3)
+		if handle then
+			HouseKit.wear(handle, "Flashlight")
 		end
 		-- An ordinary inventory item: the player takes it out (1) and clicks to switch the light.
 		tool.Activated:Connect(function()
