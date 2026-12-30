@@ -25,9 +25,9 @@
 
 - [ ] 🔧 **ผี** `HunterRig` **(v03 ท่าใหม่ 6 ท่า รอตรวจ)** · 5.2 × 6.8 × 5.4 คลานสี่ขา (ลุกขึ้นตอนจับ) · 1 ตัว · 12,000 tris · 21 กระดูก · ภาพสี 2048 · ท่า Sleep, Listen, Crawl (10 studs/วิ), Charge (15), Search, Catch · `rig.py` เขียนท่าลง `src/client/HunterMoves.luau` ให้เกมเล่นเองผ่าน `HunterAnim.luau` ไม่ต้องอัปโหลด Animation
   - ผ้าปิดตา หูโต ผมยาว ชุดขาด มือยาวใช้เดิน **ไม่มีเลือด แผลเปิด หรืออวัยวะ** เพื่อไม่ให้เรทสูง (เกณฑ์: [Content ratings](https://create.roblox.com/docs/production/promotion/content-maturity))
-  - ท่า 4 ท่า ทำใน Blender อยู่ใน FBX แล้ว: `Crawl` (พอดี 10 studs/วินาที), `Charge` (15), `Listen` 5 วินาที, `Catch` 1.2 วินาที
+  - ท่าอยู่ใน FBX และใน `HunterMoves.luau`: `Sleep` 4 วินาที, `Listen` 5, `Crawl` 0.7 ต่อรอบ, `Charge` 0.47 ต่อรอบ, `Search` 1.2, `Catch` 1.2
   - ฐานร่างกาย ฟัน และภาพผิวจาก MakeHuman (CC0) · สร้างใหม่: `body.py`, `skin.py`, `rig.py` ดูท่า: `film.py`
-  - ตัวนี้ใช้กระดูก ไม่ใช่ Motor6D: ต้องแก้ `animateHunter` ใน `Client.client.luau` ให้เล่นท่าจาก Animation ที่อัปโหลดเอง
+  - ตัวนี้ใช้กระดูก ไม่ใช่ Motor6D: `HunterAnim.luau` หมุน Bone ตามท่าบนเครื่องผู้เล่น ไม่ใช้ Animation ที่อัปโหลด
 - [ ] 🔧 **ไฟฉาย** `Flashlight` **(v02 ทำใหม่ รอตรวจ)** · 0.35 × 0.35 × 1.4 · ชิ้นหลักชื่อ `Handle` · 1,166 tris
 - [ ] 🔧 **นาฬิกาปลุก** (Noise Maker) **(v02 ทำใหม่ รอตรวจ)** · ราว 0.8 · ชิ้นหลักชื่อ `Handle` ใช้ทั้งตอนถือและตอนขว้าง · 5,597 tris
 - [ ] 🔧 **ถ่านไฟฉาย** (Battery) **(v02 ทำใหม่ รอตรวจ)** · 0.42 × 0.9 · ชิ้นหลักชื่อ `Handle` · 952 tris

@@ -302,6 +302,10 @@ def music_chase():
             g = 1.5 if q in (0, 3, 5) else .85
             pan(x, drive(saw_[turn_[q]], 1.6), (bar * 7 + q) * e, g * .42, .7)
             pan(x, drive(saw_["D2" if part < 5 else "C#2" if part < 6 else "Eb2"], 1.6), (bar * 7 + q) * e, g * .4, .4)
+    for q, g, side in (("D2", .75, .4), ("A2", .4, .65), ("Eb3", .34, .3)):
+        v = bows([(q, s + 1)], 1, 6, 440 + int(100 * side), .3, .5, 9.7)[:len(x[0]) + SR]
+        for c, k in ((0, 1 - side), (1, side)):
+            x[c] += seam(v[:len(x[0]) + SR], s, 1.0)[:len(x[0])] * g * k * 1.4
     for bar, notes in ((4, ("D5", "Eb5", "A5")), (14, ("E5", "F5", "B5"))):      # and the violins climb into the silence
         d = 3 * 7 * e
         for i, q in enumerate(notes):
@@ -326,9 +330,9 @@ def music_chase():
     return tape(x, .001, soft=1.15)
 
 
-# --- the house's own music: a small string orchestra, a felt piano, a harpsichord two rooms away, one voice ---
-# One theme (A, B flat, A, G, E ...) over a bass that sinks by half-tones from D to A. The title plays it whole, the day
-# remembers it, the night has only pieces of it.
+# --- the house's own music: a small string orchestra, a felt piano, and nobody else ---
+# One theme (A, B flat, A, G, E ...) over a bass that sinks by half-tones from D to A. The lobby plays it whole, very
+# slowly; the day remembers it; the night has no tune at all.
 
 def hz(note):
     """D4, Bb3, C#5 ..."""
@@ -355,39 +359,48 @@ def body(x):
     return out
 
 
-def bows(line, beat, players=5, seed=0, soft=.25, vib=1.0, tremolo=0, lead=0):
-    """One part of the strings. line: (note or None, beats). It slides from note to note and breathes at every change of bow."""
-    total = sum(b for _, b in line) * beat + 1.2
-    n = int(total * SR)
-    pitch, level, at = np.zeros(n), np.zeros(n), 0.0
-    last = next(hz(q) for q, _ in line if q)
+def bows(line, beat, players=5, seed=0, soft=.25, vib=1.0, tremolo=0):
+    """One part of the strings. line: (note or None, beats). Nobody stops between two notes: the players turn their bows and
+    slide to the next note one after another, so the part as a whole never falls."""
+    notes = []
     for q, b in line:
-        i, j = int(at * SR), min(n, int((at + b * beat) * SR))
-        if q:
-            f, d = hz(q), (j - i) / SR
-            slide = np.minimum(1, t_(d + .01)[:j - i] / .09)
-            pitch[i:j] = last * (f / last) ** (slide * slide * (3 - 2 * slide))
-            level[i:j] = np.interp(np.arange(j - i) / SR, (0, min(soft, d * .4), d * .75, d), (.3, 1, .85, .3))
-            last = f
+        if notes and q and notes[-1][0] == q:              # held on, not played again
+            notes[-1][1] += b
         else:
-            pitch[i:j] = last
-        at += b * beat
-    pitch[pitch == 0] = last
-    level = sosfiltfilt(butter(1, 5, "low", fs=SR, output="sos"), level)
-    t, out = np.arange(n) / SR, np.zeros(n)
-    top = int(min(48, 8000 / pitch.max()))
+            notes.append([q, b])
+    total = sum(b for _, b in notes) * beat + 1.2
+    n = int(total * SR)
+    t, out, r = np.arange(n) / SR, np.zeros(n), np.random.default_rng(seed + 5000)
+    first = next(hz(q) for q, _ in notes if q)
+    top = int(min(48, 8000 / max(hz(q) for q, _ in notes if q)))
     wave = table([1 / k ** 1.12 for k in range(1, top + 1)])
+    smooth = butter(1, 1 / max(.12, soft), "low", fs=SR, output="sos")
     for i in range(players):
+        pitch, level, at, last = np.zeros(n), np.zeros(n), 0.0, first
+        for m, (q, b) in enumerate(notes):
+            late = ((i + r.uniform(.2, .8)) / players - .5) * min(2.4, b * beat * .5) if players > 1 and m else 0
+            i0 = max(0, int((at + late) * SR))
+            if q:
+                g = np.minimum(1, np.arange(n - i0) / SR / (.11 if players == 1 else .05))
+                pitch[i0:] = last * (hz(q) / last) ** (g * g * (3 - 2 * g))
+                level[i0:] = 1
+                if players > 1 and m:
+                    level[max(0, i0 - int(.12 * SR)):i0 + int(.12 * SR)] = 0
+                last = hz(q)
+            else:
+                pitch[i0:], level[i0:] = last, 0
+            at += b * beat
+        pitch[pitch == 0] = first
+        level[int(at * SR):] = 0
+        level = np.clip(sosfiltfilt(smooth, level), 0, None) * (1 + .16 * wander(total, .5, seed * 13 + i)[:n])
         k = seed * 31 + i
         f = pitch * (1 + (.0022 if players > 1 else 0) * wander(total, .6, k)[:n] + .0008 * wander(total, 9, k + 7)[:n])
         f = f * (1 + .0045 * vib * np.sin(2 * PI * (5.1 + .25 * i) * t + i * 2) * (.5 + .5 * wander(total, .8, k + 3)[:n]))
-        late = int(SR * .02 * i / max(1, players - 1) if players > 1 else 0)
-        v = tone(f, wave) * (1 + .12 * wander(total, 6, k + 5)[:n])
+        v = tone(f, wave) * (1 + .08 * wander(total, 5, k + 5)[:n])
         if tremolo:
             v = v * (.35 + .65 * np.abs(np.sin(PI * (tremolo + .4 * i) * t + i)))
-        out += np.roll(v, late)
-    grit = band(np.random.default_rng(seed + 900).standard_normal(n), 1800, 6000) * .05 * np.sqrt(players)
-    return body((out + grit) * np.clip(level, 0, None)) / players
+        out += (v + band(np.random.default_rng(k + 900).standard_normal(n), 1800, 6000) * .05) * level
+    return body(out) / players
 
 
 def felt(note, s=4.5, hard=.3, seed=0):
@@ -403,82 +416,27 @@ def felt(note, s=4.5, hard=.3, seed=0):
     return (out / 3 + knock) * np.minimum(1, t / .004) * np.minimum(1, (s - t) / .3)
 
 
-def quill(note, s=1.8):
-    """Harpsichord: plucked near the end of the string, two choirs an octave apart."""
-    f0, t, out = hz(note), t_(s), 0
-    for oct_, g in ((1, 1), (2, .45)):
-        for k in range(1, 30):
-            f = f0 * oct_ * k * (1 + .00005 * k * k)
-            if f < 8000:
-                out = out + g * abs(np.sin(PI * k * .11)) / k ** .55 * np.sin(2 * PI * f * t) * np.exp(-t * (1.6 + f / 1500))
-    return out * np.minimum(1, t / .001) * np.minimum(1, (s - t) / .1) * .4
-
-
-def singer(line, beat, seed=0):
-    """A woman far away, no words."""
-    total = sum(b for _, b in line) * beat + 1.2
-    x = bows(line, beat, 1, seed, .45, 0)                  # only for its length
-    n, t, at = len(x), np.arange(len(x)) / SR, 0.0
-    pitch, level = np.zeros(n), np.zeros(n)
-    last = next(hz(q) for q, _ in line if q)
-    for q, b in line:
-        i, j = int(at * SR), min(n, int((at + b * beat) * SR))
-        if q:
-            f = hz(q)
-            g = np.minimum(1, np.arange(j - i) / SR / .16)
-            pitch[i:j] = last * (f / last) ** (g * g * (3 - 2 * g))
-            level[i:j] = 1
-            last = f
-        else:
-            pitch[i:j] = last
-        at += b * beat
-    pitch[pitch == 0] = last
-    level = np.clip(sosfiltfilt(butter(1, 1.6, "low", fs=SR, output="sos"), level), 0, None)
-    f = pitch * (1 + .011 * np.sin(2 * PI * 5.4 * t + .8 * wander(total, 1, seed)[:n]) * level + .003 * wander(total, 8, seed + 1)[:n])
-    v = tone(f, table([1 / k ** 1.5 for k in range(1, int(min(24, 8000 / f.max())) + 1)]))
-    air = np.random.default_rng(seed).standard_normal(n) * .05
-    out = band(v, None, 700) * .5
-    for q, w, g in ((620, .16, 1), (1050, .14, .55), (2850, .1, .22), (3600, .1, .1)):
-        out = out + band(v + air, q * (1 - w), q * (1 + w)) * g
-    return out * level
-
-
 def hall(x, wet=.4, s=3.6, dark=3200):
     return np.stack([loop_room(c, s, wet, dark, 21 + i) for i, c in enumerate(x)])
 
 
-def music_menu():
-    """The title: a slow waltz for an empty ballroom."""
-    beat = 60 / 69
-    bar = 3 * beat
-    x = np.zeros((2, int(24 * bar * SR)))
-    lament = [("D2", "A3", "D4", "F4"), ("C#2", "A3", "C#4", "E4"), ("C2", "A3", "C4", "F4"), ("B1", "G3", "B3", "D4"),
-              ("Bb1", "G3", "Bb3", "D4"), ("A1", "G3", "A3", "C#4"), ("D2", "F3", "A3", "D4"), ("A1", "E3", "G3", "C#4")]
-    middle = [("Bb1", "F3", "Bb3", "D4"), ("A1", "F3", "A3", "C4"), ("G1", "G3", "Bb3", "D4"), ("F1", "F3", "A3", "D4"),
-              ("Eb2", "G3", "Bb3", "Eb4"), ("D2", "G3", "Bb3", "D4"), ("C#2", "E3", "A3", "C#4"), ("A1", "E3", "A3", "C#4")]
-    end = lament[:5] + [("A1", "G3", "Bb3", "Eb4"), ("D2", "F3", "A3", "D4"), ("D2", "F3", "A3", "D4")]
-    theme = [("A4", 2), ("Bb4", 1), ("A4", 1), ("G4", 1), ("E4", 1), ("F4", 2), ("A4", 1), ("D5", 3), ("D5", 1), ("C5", 1), ("Bb4", 1), ("A4", 2), ("C#5", 1), ("D5", 3), (None, 3)]
-    answer = [("F5", 2), ("D5", 1), ("C5", 3), ("Bb4", 1), ("C5", 1), ("D5", 1), ("A4", 3), ("G4", 1), ("Bb4", 1), ("Eb5", 1), ("D5", 2), ("Bb4", 1), ("A4", 1), ("C#5", 1), ("E5", 1), ("E5", 2), (None, 1)]
-    last = theme[:11] + [("Bb4", 1), ("A4", 1), ("G4", 1), ("A4", 3), (None, 3)]
-    for i, (low, *up) in enumerate(lament + middle + end):
-        at = i * bar
-        pan(x, felt(low, 5, .3, i), at, .85, .4)
-        for k, q in enumerate(up):
-            late = .012 * k + .01 * np.sin(i * 7 + k)      # hands, not a machine
-            pan(x, felt(q, 3, .16, i), at + beat + late + .01, .34, .45)
-            pan(x, felt(q, 3, .1, i), at + 2 * beat + late + .015, .24, .45)
-        if 8 <= i < 16:
-            for k, q in enumerate((up[0], up[1], up[2], up[1], up[2], up[0])):
-                pan(x, quill(q[:-1] + str(int(q[-1]) + 1)), at + k * beat / 2 + .01, .13, .85)
-    for k, (part, side, g) in enumerate(((0, .75, .5), (1, .35, .36), (2, .55, .32), (3, .3, .3))):
-        chords = lament + middle + end
-        pan(x, bows([(c[part], 3) for c in chords], beat, 4, 60 + k, .7, .7), 0, g, side)
-    pan(x, bows(theme, beat, 1, 5, .22, 1.5), 0, .8, .62)  # one cello player alone, high on the string
-    pan(x, singer(answer, beat, 6), 8 * bar, .85, .4)
-    pan(x, bows([(q and q[:-1] + str(int(q[-1]) - 1), b) for q, b in answer], beat, 5, 8, .3), 8 * bar, .4, .7)
-    pan(x, bows(last, beat, 7, 9, .25, 1.3), 16 * bar, .75, .25)
-    pan(x, singer(last, beat, 11), 16 * bar, .32, .5)
-    return tape(hall(x, .42), .0007, soft=.8)
+def music_lobby():
+    """Where players wait for each other: a room with a fire in it. It may run for ten minutes, under people talking: no beat,
+    nothing sharp, nothing that asks to be listened to. One piano, very slow, on strings that never stop."""
+    x = np.zeros((2, 112 * SR))
+    chords = [("D2", "A3", "E4", "F4"), ("Bb1", "F3", "A3", "D4"), ("F2", "A3", "C4", "E4"), ("C2", "G3", "A3", "E4"),
+              ("G1", "Bb3", "D4", "F4"), ("D2", "A3", "D4", "F4"), ("Eb2", "G3", "Bb3", "D4"), ("A1", "G3", "A3", "D4")]
+    for k in range(4):
+        pan(x, bows([(c[k], 14) for c in chords + chords[:1]], 1, 6, 60 + k, 3, .45)[:115 * SR] * env(115, (0, 0), (3, 1), (112, 1), (115, 0)), 0, (.5, .36, .3, .22)[k], (.6, .35, .55, .3)[k])
+    theme = ((2, "A4"), (4.6, "Bb4"), (6.3, "A4"), (8.1, "G4"), (10.4, "E4"), (16, "F4"), (18.8, "A4"), (21.4, "D5"),
+             (30, "C5"), (32.4, "A4"), (34.7, "G4"), (37.6, "E4"), (45, "G4"), (47.5, "A4"),
+             (58, "Bb4"), (60.5, "D5"), (62.4, "C5"), (65, "Bb4"), (72, "A4"), (74.8, "F4"), (77.5, "D4"),
+             (86, "Eb4"), (88.4, "G4"), (91, "Bb4"), (100, "A4"), (103, "G4"), (106, "E4"))
+    for i, (at, q) in enumerate(theme):
+        pan(x, felt(q, 7, .13, i), at, .42, .42)
+    for i, (at, q) in enumerate(((0.3, "D2"), (14.4, "Bb1"), (28.3, "F2"), (42.5, "C2"), (56.4, "G1"), (70.3, "D2"), (84.5, "Eb2"), (98.4, "A1"))):
+        pan(x, felt(q, 9, .1, 40 + i), at, .4, .5)
+    return tape(hall(x, .55, 4.5, 2400), .0007, soft=.7)
 
 
 def music_day():
@@ -488,38 +446,36 @@ def music_day():
     chords = [("D2", "A3", "E4", "F4"), ("Bb1", "F3", "A3", "D4"), ("G1", "Bb3", "D4", "E4"), ("A1", "E3", "A3", "D4"),
               ("D2", "F3", "A3", "D4"), ("C2", "E3", "A3", "F4"), ("Eb2", "G3", "Bb3", "D4"), ("A1", "E3", "G3", "C#4")]
     for k in range(4):
-        pan(x, bows([(c[k], 8) for c in chords], beat, 4, 100 + k, 2.4, .5), 0, (.42, .34, .3, .26)[k], (.7, .35, .55, .25)[k])
+        pan(x, bows([(c[k], 8) for c in chords], beat, 6, 100 + k, 2.4, .5), 0, (.42, .34, .3, .26)[k], (.7, .35, .55, .25)[k])
     keys = ((1, "A4"), (3, "Bb4"), (4, "A4"), (5.1, "G4"), (6.2, "E4"), (10, "F4"), (12.1, "A4"), (13.2, "D5"), (19, "D5"), (20.1, "C5"), (21.3, "Bb4"), (26, "A4"),
             (33, "A4"), (35, "Bb4"), (36, "A4"), (37.2, "G4"), (38.5, "F4"), (43, "C5"), (45.1, "A4"), (50, "Eb5"), (51.2, "D5"), (52.6, "Bb4"), (58.2, "E4"), (59.6, "G4"))
     for i, (at, q) in enumerate(keys):
         pan(x, felt(q, 5, .22, i), at, .5, .42)
         if i % 3 == 0:
             pan(x, felt(q[:-1] + str(int(q[-1]) - 2), 5, .2, i), at + .02, .4, .5)
-    return tape(hall(x, .5, 4.2, 2600), .0009, soft=.7)
+    return tape(hall(x, .58, 5.5, 2600), .0009, soft=.7)
 
 
 def music_night():
-    """You walk the house in the dark. Basses that hardly move, violins at the very top of the string, pieces of the theme from other rooms."""
-    s = 80
+    """You walk the house in the dark. Hardly music: basses that do not end, a few violins so high and thin that you are not
+    sure of them, long gaps for your own steps. No tune; twice a string of the piano, far below."""
+    s = 96
     x = np.zeros((2, s * SR))
-    pan(x, bows([("D2", 20), ("C#2", 12), ("D2", 16), ("Eb2", 12), ("D2", 20)], 1, 5, 200, 4, .3), 0, .75, .5)
-    pan(x, bows([("A2", 20), ("G2", 12), ("A2", 16), ("Bb2", 12), ("A2", 20)], 1, 4, 201, 4, .3), 0, .36, .65)
-    for at, notes, d, g, side in ((6, ("A5", "Bb5"), 11, .2, .15), (27, ("E5", "F5", "B5"), 12, .2, .85), (50, ("Eb5", "D5", "A5"), 13, .22, .2), (69, ("C#6", "D6"), 9, .14, .8)):
-        e = np.sin(PI * np.minimum(1, t_(d + 1.2) / d)) ** 1.6
-        for i, q in enumerate(notes):                      # they rub against each other and swell, never land
-            v = bows([(q, d)], 1, 3, 210 + int(at) + i, 3, .4, 0 if i else 11)
-            pan(x, v * e[:len(v)], at, g, side)
-    pan(x, bows([("A3", 2), ("Bb3", 1.4), ("A3", 1.2), ("G3", 1.2), ("E3", 4)], 1, 1, 220, .4, 1.6), 14, .62, .7)
-    pan(x, bows([("D4", 2), ("C4", 1.3), ("Bb3", 1.3), ("A3", 2), ("C#4", 4.5)], 1, 1, 221, .4, 1.6), 41, .55, .35)
-    pan(x, singer([("A4", 3), ("Bb4", 1.6), ("A4", 1.4), ("E4", 4)], 1, 222), 60, .42, .25)
-    for i, (at, q, g) in enumerate(((0, "D1", .8), (.03, "A1", .4), (22.5, "C#2", .55), (33, "F4", .22), (34.4, "E4", .2), (48, "Eb1", .8), (55, "Bb4", .16), (56.1, "A4", .16), (66.5, "D2", .5), (74, "G#3", .2))):
-        pan(x, felt(q, 7, .3, i), at, g, .3 + .05 * i)
-    for at, f, d, g, side in ((24, 131, 5, .13, .1), (62, 97, 6, .14, .9)):
-        pan(x, iron(f, d, int(f)) * np.sin(PI * t_(d) / d) ** 1.5, at, g, side)
-    return tape(hall(x, .55, 4.6, 2400), .0008, soft=.8)
+    for (notes, g, side, k) in (((("D2", 30), ("C#2", 18), ("D2", 28), ("Eb2", 20)), .8, .5, 200), ((("A2", 38), ("G#2", 22), ("A2", 36)), .3, .65, 201)):
+        v = bows(notes + notes[:1], 1, 6, k, 5, .25)[:(s + 5) * SR]
+        pan(x, v * env(s + 5, (0, 0), (5, 1), (s, 1), (s + 5, 0)) * (.72 + .28 * wander(s + 5, .12, k)), 0, g, side)
+    for at, notes, d, g, side in ((9, ("A5", "Bb5"), 15, .17, .15), (36, ("E5", "F5", "B5"), 17, .19, .85), (66, ("Eb5", "D5", "A5"), 18, .2, .25)):
+        for i, q in enumerate(notes):                      # they swell for ten seconds and are gone in two
+            v = bows([(q, d)], 1, 4, 210 + at + i, 3, .35)
+            pan(x, v * np.interp(np.arange(len(v)) / SR, (0, d * .78, d * .94, d + 1.2), (0, 1, .1, 0)) ** 1.5, at + 1.5 * i, g, side)
+    for at, q, g in ((0, "D1", .5), (57, "Eb1", .55)):
+        pan(x, felt(q, 10, .2, at), at, g, .45)
+    for at, f, d, g, side in ((28, 131, 6, .1, .1), (86, 97, 7, .11, .9)):
+        pan(x, iron(f, d, f) * np.sin(PI * t_(d) / d) ** 1.5, at, g, side)
+    return tape(hall(x, .58, 5, 2200), .0008, soft=.8)
 
 
-ALL = {"hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_menu": -20, "music_day": -25, "music_night": -24, "music_stalk": -25, "music_chase": -15.5}
+ALL = {"hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5}
 for name in sys.argv[1:] or ALL:
     x = np.atleast_2d(globals()[name]())
     x = np.stack([sosfiltfilt(butter(2, 28, "high", fs=SR, output="sos"), c) if "music" not in name and "breath" not in name else c - c.mean() for c in x])
