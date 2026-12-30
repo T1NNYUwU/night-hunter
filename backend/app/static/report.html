@@ -22,10 +22,11 @@ const BASE = new Set(["random", "oracle"]);
 const vsRule = (e, rule) => { const m = e.mcnemar_vs_rule; if (!m || !rule) return null;
   return m.p >= 0.05 ? ["same", "ไม่ต่างจาก Rule ชัดเจน"] : e.catch_rate > rule.catch_rate ? ["better", "เก่งกว่า Rule จริง"] : ["worse", "แย่กว่า Rule จริง"]; };
 const sec = (id, title, what, body) => `<section id="${id}" class="rsec"><h2>${title}</h2>${what ? `<p class="what">${what}</p>` : ""}${body}</section>`;
-let chosen = new URLSearchParams(location.search).get("set") || "";
+let chosen = new URLSearchParams(location.search).get("set") || "", code = new URLSearchParams(location.search).get("code") || "";
 function sets(available, selected) {
-  $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || ["ชุด " + setName(k), "ชุดใหม่ ยังไม่มีคำอธิบาย"];
-    return `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(d[0])}</b><small>${esc(d[1])}</small><code>${esc(k)}</code></button>`; }).join("")
+  $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || ["ชุด " + setName(k), "ชุดใหม่ ยังไม่มีคำอธิบาย"],
+      old = available.slice(available.indexOf(k) + 1).some((o) => setName(o) === setName(k));  // (oldest first)
+    return `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(d[0])}${old ? " (รุ่นก่อน)" : ""}</b><small>${esc(d[1])}${old ? " ใช้ปีศาจและบอทรุ่นก่อนหน้า" : ""}</small><code>${esc(k)}</code></button>`; }).join("")
     : '<p class="muted">ยังไม่มีผลตัวจำลอง</p>';
 }
 function summary(tree) {  // the answer first: which brain catches most, and is it really better than Rule
@@ -48,6 +49,7 @@ function summary(tree) {  // the answer first: which brain catches most, and is 
 async function load() {
   const v = chosen, q = new URLSearchParams();
   if (v) { const i = v.lastIndexOf("@"); q.set("experiment", v.slice(0, i)); q.set("commit", v.slice(i + 1)); }
+  if (code) q.set("code", code);
   let r;
   $("#out").style.opacity = 0.35;
   try { r = await getJSON("/v1/report?" + q); } catch (e) { $("#out").style.opacity = ""; return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
@@ -55,7 +57,7 @@ async function load() {
   $("#msg").innerHTML = "";
   chosen = r.meta.sim_selected || "";
   sets(r.meta.sim_available, chosen);
-  history.replaceState(null, "", location.pathname + (chosen ? "?set=" + encodeURIComponent(chosen) : ""));
+  history.replaceState(null, "", location.pathname + (chosen ? "?set=" + encodeURIComponent(chosen) + (code ? "&code=" + encodeURIComponent(code) : "") : ""));
   const tree = Object.values(r.sim)[0] || {}, setLabel = (SETS[setName(chosen || "@")] || [chosen])[0];
   const parts = [];
 
@@ -96,6 +98,10 @@ async function load() {
   let hu = hc.length ? tbl(["สมองปีศาจ", "คืน", "รอบ", "ผู้เล่นถูกจับ", "คืนที่มีคนถูกจับ"],
     hc.map(([c, e]) => `<tr>${td(esc(label(BRAIN, c)))}${td(e.nights, "num")}${td(e.runs, "num")}${td(withCi(e.catch_rate, e.catch_rate_ci95), "num")}${td(withCi(e.caught_any_rate, e.caught_any_ci95), "num")}</tr>`), "", [1, 2, 3, 4])
     : '<div class="notice">ยังไม่มีคืนที่คนเล่นจริง</div>';
+  // nights against different versions of the hunter are never added together: pick one
+  if (r.meta.human_codes.length) hu = `<p><label>รุ่นเกม <select id="code">${r.meta.human_codes.map((c) =>
+    `<option value="${esc(c.code)}"${c.code === r.meta.human_code ? " selected" : ""}>${esc(c.code.slice(0, 7))} (${c.nights} คืน)</option>`).join("")}</select></label>
+    <small>แต่ละรุ่นปีศาจไม่เหมือนกัน จึงไม่รวมเป็นตัวเลขเดียว</small></p>` + hu;
   if (ml) hu += `<h3 style="margin-top:24px">โอกาสถูกจับ เมื่อคิดว่าแต่ละรอบเล่นเก่งไม่เท่ากัน (mixed logit)</h3>` + (ml.effects ? `<p class="what">odds ratio มากกว่า 1 = สมองนี้จับได้บ่อยกว่า ${esc(label(BRAIN, ml.reference))} ช่วง CI ที่ไม่คร่อม 0 = ต่างกันจริง</p>` +
     tbl(["สมองปีศาจ", "odds ratio", "log-odds", "CI95 (log-odds)"], Object.entries(ml.effects).map(([c, e]) =>
       `<tr>${td(esc(label(BRAIN, c)))}${td(num(e.odds_ratio, 2), "num")}${td(num(e.log_odds, 2), "num")}${td(num(e.ci95[0], 2) + " ถึง " + num(e.ci95[1], 2), "num")}</tr>`), "", [1, 2, 3]) : `<p class="muted">${esc(ml.note)}</p>`);
@@ -128,5 +134,6 @@ async function load() {
   $("#toc").innerHTML = [...document.querySelectorAll("#out .rsec")].map((x) => `<a href="#${x.id}">${esc(x.querySelector("h2").textContent)}</a>`).join("");
 }
 $("#sets").addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (!b || b.dataset.k === chosen) return; chosen = b.dataset.k; sets([...document.querySelectorAll("#sets button")].map((x) => x.dataset.k), chosen); load(); });
+$("#out").addEventListener("change", (e) => { if (e.target.id === "code") { code = e.target.value; load(); } });
 load();
 </script></body></html>

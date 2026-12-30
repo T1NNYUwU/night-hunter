@@ -236,7 +236,7 @@ TM_BIN_S = 15
 TM_MAX_LOGS = 400  # ponytail: decompresses up to this many logs per report; cache per commit if it gets slow
 
 
-def _truth_mass_over_time(session, sim_commit: str | None) -> dict:
+def _truth_mass_over_time(session, sim_commit: str | None, this_code) -> dict:
     """Mean truth mass per TM_BIN_S-second bin of the night: sim logs of the selected commit by map and
     brain (condition), human nights by condition. [[bin start s, mean, rows], ...]."""
     from sqlalchemy import select
@@ -250,7 +250,7 @@ def _truth_mass_over_time(session, sim_commit: str | None) -> dict:
     q = (select(Night.source, Night.map_id, Night.condition, Night.git_commit, NightLog.gz)
          .join(NightLog, NightLog.night_id == Night.id).where(Night.schema == 2, Night.outcome != "aborted")
          # only the logs used below: counted human nights and the selected sim commit
-         .where(and_(*HUMAN_NIGHTS) | ((Night.source == "sim") & (Night.git_commit == sim_commit)))
+         .where(and_(*HUMAN_NIGHTS, this_code) | ((Night.source == "sim") & (Night.git_commit == sim_commit)))
          .order_by(Night.id.desc()).limit(TM_MAX_LOGS))
     for source, map_id, cond, commit, gz in session.execute(q).all():
         if source == "sim" and (sim_commit is None or commit != sim_commit):
@@ -276,6 +276,7 @@ NOTES = [
     "catch_rate = catches / player-nights; its Wilson CI treats players within a night as independent "
     "(they are not: they face the same hunter), so it is somewhat optimistic.",
     "caught_any_rate = share of nights with at least one catch; caught_any_ci95 is Wilson on nights.",
+    "human nights are one version of the game (see meta.human_code): versions have different hunters, so they are never pooled.",
     "sim is one experiment@commit (see meta.sim_selected); seeds are paired only inside that cell.",
     "sim survival is per map (bots pooled); a night with no catch is censored at its own duration "
     "(a collector quota win ends early). logrank_p_sim[map] tests all brains of that map together.",
@@ -284,10 +285,10 @@ NOTES = [
 ]
 
 
-def build_report(session, experiment: str | None = None, commit: str | None = None) -> dict:
+def build_report(session, experiment: str | None = None, commit: str | None = None, code: str | None = None) -> dict:
     from sqlalchemy import func, select
 
-    from .db import HUMAN_NIGHTS, Night, NightLog
+    from .db import HUMAN_NIGHTS, Night, NightLog, human_code
     from .logs import roster_entries
 
     sim, available = _select_sim(_sim_rows(session), experiment, commit)
@@ -306,7 +307,8 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
     sim_key = f"{sim[0]['experiment']}@{sim[0]['commit'][:7]}" if sim else None
 
     human = []
-    q = select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*HUMAN_NIGHTS)
+    code, codes, this_code = human_code(session, code)
+    q = select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*HUMAN_NIGHTS, this_code)
     pids: set = set()
     tracked = 0
     for n, gz in session.execute(q).all():
@@ -374,7 +376,7 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
     }
 
     tm, tm_map = defaultdict(list), defaultdict(lambda: defaultdict(list))
-    over_time = _truth_mass_over_time(session, sim[0]["commit"] if sim else None)
+    over_time = _truth_mass_over_time(session, sim[0]["commit"] if sim else None, this_code)
     for r in sim:
         if r["mean_truth_mass"] is not None:
             tm[r["brain"]].append(r["mean_truth_mass"])
@@ -390,7 +392,8 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
         "truth_mass_by_map": {m: {b: sum(v) / len(v) for b, v in sorted(bs.items())} for m, bs in sorted(tm_map.items())},
         "meta": {"sim_rows": len(sim), "human_nights": len(human), "human_players": len(pids), "human_nights_tracked": tracked,
                  "human_nights_afk": session.scalar(select(func.count(Night.id)).where(
-                     Night.source == "closed", Night.outcome != "aborted", Night.afk.is_(True))),
+                     Night.source == "closed", Night.outcome != "aborted", Night.afk.is_(True), this_code)),
+                 "human_code": code, "human_codes": codes,
                  "sim_selected": sim_key,
                  "sim_available": available, "sim_duplicate_seeds_dropped": dropped,
                  "sim_rows_catch_gt_players": bad,

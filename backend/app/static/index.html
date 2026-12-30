@@ -210,9 +210,10 @@ async function loadNight(human, graphP) {
   graphP.catch(() => {});
   try { [rep, human] = await Promise.all([getJSON("/v1/report"), getJSON("/v1/runs?source=human&limit=1000")]); }
   catch (e) { return showError($("#msg"), "โหลดข้อมูลไม่สำเร็จ: " + e.message); }
+  const played = human.filter((r) => r.source === "closed" && !r.afk && r.result !== "aborted");  // every version of the game
   $("#stats").innerHTML = [
-    ["คืนที่คนเล่นจริง", rep.meta.human_nights],
-    ["ผู้เล่นจริงที่มีรหัส (คน)", rep.meta.human_players],
+    ["คืนที่คนเล่นจริง", played.length],
+    ["ผู้เล่นจริงที่มีรหัส (คน)", new Set(played.flatMap((r) => r.pids)).size],
     ["คืนในตัวจำลอง", rep.meta.sim_rows.toLocaleString("en-US")],
   ].map(([t, v]) => `<div><span>${t}</span><b>${v}</b></div>`).join("");
 

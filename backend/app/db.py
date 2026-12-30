@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     create_engine,
+    func,
     inspect,
     select,
     text,
@@ -73,6 +74,18 @@ class Night(Base):
 # "public" nights before the closed playtest (2026-12-04) were the team testing the game and the logs,
 # so they are kept in the database but never used for results or training.
 HUMAN_NIGHTS = (Night.source == "closed", Night.outcome != "aborted", Night.afk.isnot(True))
+
+
+def human_code(session, code: str | None = None) -> tuple[str | None, list[dict], object]:
+    """Nights against different versions of the game's code are never pooled: the hunter is not the same one.
+    Returns the chosen version (the one asked for, else the one played last), every version with its counted
+    nights (last played first), and the filter for its nights. Nights without a version are "unknown"."""
+    version = func.coalesce(Night.git_commit, "unknown")
+    rows = session.execute(select(version, func.count(Night.id)).where(*HUMAN_NIGHTS)
+                           .group_by(version).order_by(func.max(Night.id).desc())).all()
+    codes = [{"code": c, "nights": n} for c, n in rows]
+    pick = next((c for c, _ in rows if code is None or c.startswith(code)), code)
+    return pick, codes, version == pick
 
 
 class NightLog(Base):
