@@ -22,6 +22,7 @@ local LISTEN_TICKS = 2 -- the hunter stops to listen when it reaches a room
 local SEARCH_TICKS = 2 -- ...and takes a second to open a closet
 local CATCH_BUMP = 0.3 -- walked into a room with someone in it (blind, so it may miss)
 local CATCH_CHARGE = 0.8 -- rushed at a sound made in this very room
+local DAY_SECONDS = 30 -- NightCycle's day (world "game")
 local BREATH_TICKS = Acoustics.BREATH.hold / DT -- a hidden bot holds its breath this long when the hunter is in its room
 local REVIVE_TICKS = 6 -- world "game": 3 s holding the revive prompt (NightCycle REVIVE_SECONDS)
 -- World "game": how far a bot hears the hunter walk. Its footsteps (HunterService: InverseTapered roll-off,
@@ -311,7 +312,7 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 				p.goal = closetIn(graph, myNode.room) or p.goal or p.node
 			end
 		elseif p.policy == "collector" then
-			local crateRoom = nearestCrateRoom(graph, world, myNode.room)
+			local crateRoom = if world.day then nil else nearestCrateRoom(graph, world, myNode.room) -- (by day it only looks round)
 			if crateRoom == p.node then
 				p.collecting = 2 -- 1 s to pry it open
 				return
@@ -398,7 +399,8 @@ end
 --     and the night is lost only when everyone is down at once,
 --   bots notice the hunter as players do: in their room, or hearing it walk within BOT_HEAR_STUDS,
 --   collector bots know a crate only once the team has been in its room (no markers: they search the
---     nearest unseen room; the 30 s day before the night is not simulated, so they start from the spawn).
+--     nearest unseen room),
+--   the 30 s day before the night is played too (opts.daySeconds; 0 = everyone starts in the spawn room),
 --   the hunter does not know where the team starts, and hears nothing while asleep (wakeTicks),
 --   result.caught = players downed at least once, result.downs = every down, result.revives.
 function Sim.runEpisode(opts)
@@ -492,6 +494,16 @@ function Sim.runEpisode(opts)
 			trajectories[i] = {}
 		end
 	end
+	-- The day before: everybody walks off from the spawn and looks round while the hunter sleeps in its lair. Nothing is
+	-- heard, collected or logged; what the team has seen and where it stands is what the night begins with.
+	world.day = true
+	for tick = 1 - math.floor((opts.daySeconds or if game then DAY_SECONDS else 0) / DT), 0 do
+		for _, p in players do
+			actPlayer(graph, rng, p, hunter, tick * DT, {}, world)
+			stepMover(p)
+		end
+	end
+	world.day = false
 	local maxTicks = math.floor((opts.seconds or 180) / DT)
 	local elapsed = 0
 

@@ -242,7 +242,7 @@ local function fitModel(graph, mapId: string, bots: { string }, settings, config
 				players = config.players or 2, seconds = config.seconds or 180,
 				quota = if bot == "collector" then settings.quota else nil,
 				lair = settings.lair, wakeTicks = settings.wakeTicks, patrolSpeed = settings.patrolSpeed, hearing = settings.hearing,
-				chargeSpeed = settings.chargeSpeed, world = settings.world,
+				chargeSpeed = settings.chargeSpeed, world = settings.world, daySeconds = settings.daySeconds,
 			})
 			for _, traj in r.trajectories do
 				table.insert(trajectories, traj)
@@ -282,7 +282,7 @@ function Experiment.settings(config)
 	assert(config.world == nil or config.world == "game", "experiment: world must be \"game\" or left out")
 	assert(config.night == nil or (type(config.night) == "number" and config.night >= 1 and config.night == math.floor(config.night)),
 		"experiment: night must be an integer >= 1")
-	for _, k in { "wakeTicks", "patrolSpeed", "hearing" } do
+	for _, k in { "wakeTicks", "patrolSpeed", "hearing", "daySeconds" } do
 		assert(config[k] == nil or (type(config[k]) == "number" and config[k] >= 0), "experiment: " .. k .. " must be a number >= 0")
 	end
 	local night = config.night and Difficulty.night(config.night) or {}
@@ -294,6 +294,7 @@ function Experiment.settings(config)
 		hearing = config.hearing or night.hearing or Sim.DEFAULTS.hearing,
 		quota = config.night and Difficulty.goal(config.night) or 3,
 		world = config.world,
+		daySeconds = config.daySeconds, -- nil = the game's 30 s in world "game"
 		night = config.night,
 	}
 end
@@ -334,6 +335,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						quota = if bot == "collector" then settings.quota else nil, -- 3 as Sim.compare, or the night's goal
 						chargeSpeed = settings.chargeSpeed,
 						world = settings.world,
+						daySeconds = settings.daySeconds,
 						lair = settings.lair,
 						wakeTicks = settings.wakeTicks,
 						patrolSpeed = settings.patrolSpeed,
@@ -348,6 +350,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 							gitCommit = gitCommit,
 							dirty = dirty,
 							configHash = configHash,
+							daySeconds = settings.daySeconds or if settings.world == "game" then 30 else 0,
 							lair = settings.lair or "default",
 							wakeTicks = settings.wakeTicks,
 							patrolSpeed = settings.patrolSpeed,

@@ -22,6 +22,20 @@ end
 table.sort(lens)
 assert(#lens >= 60 and lens[1] > 5 and lens[#lens] < 200, `travel lengths {lens[1]}..{lens[#lens]}`)
 
+-- the day before: the night does not find everybody in the spawn room, unless there was no day
+local home, away = 0, 0
+for seed = 1, 40 do
+	for _, day in { 0, 30 } do
+		local first = Sim.runEpisode({ seed = seed, brain = "rule", players = 2, policy = "collector", quota = 3, world = "game", keepLog = true, daySeconds = day }).log.players
+		if day == 0 then
+			home += if first[1].node == 1 then 1 else 0
+		elseif first[1].node ~= 1 then
+			away += 1
+		end
+	end
+end
+assert(home == 40 and away >= 30, `spawn room at nightfall: {home}/40 without a day, {40 - away}/40 with one`)
+
 -- revive happens, downs can exceed distinct players caught, and a night ends only when both are down
 local revives, extraDowns = 0, 0
 for seed = 1, 40 do
