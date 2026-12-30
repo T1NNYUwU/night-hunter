@@ -31,3 +31,6 @@ blender/**/*.fbx
 blender/**/*.png
 blender/**/*.jpg
 blender/**/*.mp4
+
+# Our sounds: audio/make.py makes them again
+audio/*.ogg

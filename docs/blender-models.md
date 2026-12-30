@@ -23,7 +23,7 @@
 
 ## 1. ผีและของที่ผู้เล่นถือ
 
-- [ ] 🔧 **ผี** `HunterRig` **(v02 ทำใหม่ รอตรวจ)** · 5.2 × 6.8 × 5.4 คลานสี่ขา (ลุกขึ้นตอนจับ) · 1 ตัว · 12,000 tris · 21 กระดูก · ภาพสี 2048
+- [ ] 🔧 **ผี** `HunterRig` **(v03 ท่าใหม่ 6 ท่า รอตรวจ)** · 5.2 × 6.8 × 5.4 คลานสี่ขา (ลุกขึ้นตอนจับ) · 1 ตัว · 12,000 tris · 21 กระดูก · ภาพสี 2048 · ท่า Sleep, Listen, Crawl (10 studs/วิ), Charge (15), Search, Catch · `rig.py` เขียนท่าลง `src/client/HunterMoves.luau` ให้เกมเล่นเองผ่าน `HunterAnim.luau` ไม่ต้องอัปโหลด Animation
   - ผ้าปิดตา หูโต ผมยาว ชุดขาด มือยาวใช้เดิน **ไม่มีเลือด แผลเปิด หรืออวัยวะ** เพื่อไม่ให้เรทสูง (เกณฑ์: [Content ratings](https://create.roblox.com/docs/production/promotion/content-maturity))
   - ท่า 4 ท่า ทำใน Blender อยู่ใน FBX แล้ว: `Crawl` (พอดี 10 studs/วินาที), `Charge` (15), `Listen` 5 วินาที, `Catch` 1.2 วินาที
   - ฐานร่างกาย ฟัน และภาพผิวจาก MakeHuman (CC0) · สร้างใหม่: `body.py`, `skin.py`, `rig.py` ดูท่า: `film.py`
