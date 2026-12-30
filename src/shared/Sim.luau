@@ -22,7 +22,7 @@ local LISTEN_TICKS = 2 -- the hunter stops to listen when it reaches a room
 local SEARCH_TICKS = 2 -- ...and takes a second to open a closet
 local CATCH_BUMP = 0.3 -- walked into a room with someone in it (blind, so it may miss)
 local CATCH_CHARGE = 0.8 -- rushed at a sound made in this very room
-local BREATH_TICKS = 12 -- a hidden bot holds its breath 6 s when the hunter is in its room
+local BREATH_TICKS = Acoustics.BREATH.hold / DT -- a hidden bot holds its breath this long when the hunter is in its room
 local REVIVE_TICKS = 6 -- world "game": 3 s holding the revive prompt (NightCycle REVIVE_SECONDS)
 -- World "game": how far a bot hears the hunter walk. Its footsteps (HunterService: InverseTapered roll-off,
 -- 16 to 130 studs) are at a quarter of full volume at 64 studs; it is seen when in the same room.
@@ -271,9 +271,9 @@ local function actPlayer(graph, rng, p, hunter, now: number, sounds, world)
 			end
 		else
 			if sameRoom then
-				table.insert(sounds, { room = myNode.room, node = p.node, loudness = Acoustics.LOUDNESS.breath })
+				table.insert(sounds, { room = myNode.room, loudness = Acoustics.LOUDNESS.breath })
 			end
-			p.breath = math.min(1, p.breath + 1 / 8)
+			p.breath = math.min(1, p.breath + DT / Acoustics.BREATH.recover)
 		end
 	end
 
@@ -399,6 +399,7 @@ end
 --   bots notice the hunter as players do: in their room, or hearing it walk within BOT_HEAR_STUDS,
 --   collector bots know a crate only once the team has been in its room (no markers: they search the
 --     nearest unseen room; the 30 s day before the night is not simulated, so they start from the spawn).
+--   the hunter does not know where the team starts, and hears nothing while asleep (wakeTicks),
 --   result.caught = players downed at least once, result.downs = every down, result.revives.
 function Sim.runEpisode(opts)
 	assert(opts.world == nil or opts.world == "game", "Sim: unknown world " .. tostring(opts.world))
@@ -444,7 +445,7 @@ function Sim.runEpisode(opts)
 	local brainRng = Rng.new(opts.seed + 7919)
 	local brain = if opts.brain == "random" or opts.brain == "oracle"
 		then newBaseline(opts.brain, graph, brainRng, players)
-		else HunterBrain.new(opts.brain, graph, brainRng, SPAWN_ROOM, { model = opts.model, planner = opts.planner })
+		else HunterBrain.new(opts.brain, graph, brainRng, if opts.world == "game" then nil else SPAWN_ROOM, { model = opts.model, planner = opts.planner })
 
 	local log = nil
 	if opts.keepLog then
@@ -587,6 +588,9 @@ function Sim.runEpisode(opts)
 		end
 		local closest, closestHops = nil, math.huge
 		local heardHere = false
+		if game and not awake then
+			sounds = {} -- asleep: it hears nothing, and nothing is kept for later
+		end
 		for _, sound in sounds do
 			local hops = graph.dist[hunterRoom][sound.room]
 			if rng:NextNumber() < Acoustics.hearChance(sound.loudness, hops, hearing) then

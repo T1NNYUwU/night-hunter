@@ -6,8 +6,8 @@
 --               a creak; sneak in = almost silent. So running into a wardrobe right in front of
 --               the hunter gets you found.
 --   breathing   while the hunter is in your room you breathe audibly (a small chance it hears
---               you each tick) unless you hold your breath (SPACE / BREATH button). Hold it too
---               long and you gasp — loud.
+--               you each tick, and then it knows only the room) unless you hold your breath (SPACE /
+--               BREATH button). Hold it too long and you gasp — loud, and it knows which spot.
 --   searching   the hunter opens a spot when it suspects it enough (its belief there passes a
 --               threshold, or it heard the spot). Whoever is inside is caught. The hidden player
 --               sees that suspicion as a meter (the hunter's real belief about their spot).
@@ -29,8 +29,6 @@ local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Furniture = require(script.Parent.Furniture)
 
 local TICK = 0.5
-local BREATH_SECONDS = 6 -- how long you can hold your breath
-local BREATH_RECOVER_SECONDS = 4 -- empty to full while breathing normally
 local USE_COOLDOWN = 1
 local DOOR_OPEN_DEGREES = 100
 -- Entry noise uses the fastest speed of the last moments: you stop at the wardrobe to open it,
@@ -60,6 +58,7 @@ function HideService.start(ctx)
 	local hiddenIn = {} -- [Player] = node
 	local saved = {} -- [Player] = { [BasePart] = transparency }
 	local lastUse = {}
+	local wantsHold = {} -- [Player] = pressing the breath button (held again as soon as there is air)
 	local recentSpeed = {} -- [Player] = fastest horizontal speed lately (decays)
 
 	------------------------------------------------------------ animation
@@ -183,6 +182,7 @@ function HideService.start(ctx)
 		player:SetAttribute("Hidden", 0)
 		player:SetAttribute("HideKind", "")
 		player:SetAttribute("Suspicion", 0)
+		wantsHold[player] = nil
 		setBreath(player, false)
 
 		local character = player.Character
@@ -271,10 +271,8 @@ function HideService.start(ctx)
 		if type(holding) ~= "boolean" or not hiddenIn[player] then
 			return
 		end
-		if holding and (player:GetAttribute("Breath") or 0) < 0.15 then
-			return -- not enough air to hold it again yet
-		end
-		setBreath(player, holding)
+		wantsHold[player] = holding
+		setBreath(player, holding and (player:GetAttribute("Breath") or 0) >= Acoustics.BREATH.resume)
 	end)
 
 	------------------------------------------------------------ breathing + suspicion
@@ -297,25 +295,25 @@ function HideService.start(ctx)
 		acc -= TICK
 		local hunterRoom = hunter.hunterRoom()
 		local awake = hunter.isActive()
+		for _, player in Players:GetPlayers() do -- out of hiding you catch your breath too
+			local air = player:GetAttribute("Breath") or 1
+			if not hiddenIn[player] and air < 1 then
+				player:SetAttribute("Breath", (Acoustics.breathStep(air, false, false, TICK)))
+			end
+		end
 		for player, node in hiddenIn do
 			local spot = spots[node]
-			local breath = player:GetAttribute("Breath") or 1
-			local holding = player:GetAttribute("HoldingBreath") == true
-			if holding then
-				breath -= TICK / BREATH_SECONDS
-				if breath <= 0 then
-					breath = 0
-					setBreath(player, false)
-					hunter.emitSound(spot.room, spot.model.Eye.Position, "gasp", node, player)
-					if ctx.telemetry then
-						ctx.telemetry.event("gasp", player, { node = node })
-					end
+			local breath, holding, gasped = Acoustics.breathStep(player:GetAttribute("Breath") or 1,
+				player:GetAttribute("HoldingBreath") == true, wantsHold[player] == true, TICK)
+			setBreath(player, holding)
+			if gasped then
+				wantsHold[player] = nil -- let go and press again
+				hunter.emitSound(spot.room, spot.model.Eye.Position, "gasp", node, player)
+				if ctx.telemetry then
+					ctx.telemetry.event("gasp", player, { node = node })
 				end
-			else
-				breath = math.min(1, breath + TICK / BREATH_RECOVER_SECONDS)
-				if awake and hunterRoom == spot.room then
-					hunter.emitSound(spot.room, spot.model.Eye.Position, "breath", node, player)
-				end
+			elseif not holding and awake and hunterRoom == spot.room then
+				hunter.emitSound(spot.room, nil, "breath", nil, player) -- it hears that someone is in here, not where
 			end
 			player:SetAttribute("Breath", breath)
 			player:SetAttribute("Suspicion", if awake then hunter.suspicionAt(player, node) else 0)
@@ -331,6 +329,7 @@ function HideService.start(ctx)
 		end
 		saved[player] = nil
 		lastUse[player] = nil
+		wantsHold[player] = nil
 		recentSpeed[player] = nil
 	end)
 

@@ -2,6 +2,8 @@
 -- the 52-node graph) change? Runs the `belief` and `pomcp` hunters twice on the same seeds:
 -- once on the particles, once on an exact filter fed the same observations, same motion model and same 3%
 -- random injection. Reports the belief error, the cost per update, and the catch rate.
+-- The exact filter drifts with OpponentModel.uniform (0.35 per tick in a room); ParticleFilter has used 0.06 since
+-- 2026-12-13, so without a model the two now differ by that too (published numbers: commit c261acc).
 --   lune run sim/filter_check
 local shim = require("./shim")
 local Sim = shim.load("Sim")

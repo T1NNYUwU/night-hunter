@@ -46,6 +46,7 @@ local REPORT_SECONDS = 8
 local LAST_NIGHT = 7
 local REVIVE_SECONDS = 3
 local WAKE_SECONDS = 8 -- the hunter stays asleep for the first seconds of the night
+local AWAY_SECONDS = 90 -- nobody moved, hid or did anything this long: a lost night goes back to the title
 
 local SCHEDULE = Difficulty.SCHEDULE
 local RELICS = { "Music Box", "Silver Locket", "Porcelain Doll", "Old Photograph" } -- the relics of night 7
@@ -103,6 +104,7 @@ function NightCycle.start(house)
 	local downsThisNight = 0
 	local lair = HouseGraph.DEFAULT_LAIR
 	local wakeAt = 0
+	local lastActive = 0 -- server time someone last walked, hid or did something (AWAY_SECONDS)
 
 	local stateFolder = Workspace:FindFirstChild("NightHunterState") or Instance.new("Folder")
 	stateFolder.Name = "NightHunterState"
@@ -191,6 +193,7 @@ function NightCycle.start(house)
 		house = house,
 		hunter = hunter,
 		onItemUsed = function(player, itemId)
+			lastActive = Workspace:GetServerTimeNow()
 			telemetry.event("item", player, { item = itemId })
 		end,
 		phase = function()
@@ -331,6 +334,7 @@ function NightCycle.start(house)
 
 	local function advance(player: Player, coins: number, room: number, position: Vector3)
 		progress += 1
+		lastActive = Workspace:GetServerTimeNow()
 		econ.addCoins(player, coins)
 		hunter.emitSound(room, position, "crate", nil, player) -- every objective is loud work
 		local at = position - origin
@@ -902,6 +906,7 @@ function NightCycle.start(house)
 
 	local function startRun()
 		night = 1
+		lastActive = Workspace:GetServerTimeNow()
 		econ.resetRun()
 		telemetry.beginRun()
 		runCondition = nil
@@ -1016,6 +1021,15 @@ function NightCycle.start(house)
 			return
 		end
 		local now = Workspace:GetServerTimeNow()
+		if phase == "Day" or phase == "Night" then
+			for _, player in Players:GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local v = root and root.AssemblyLinearVelocity
+				if (v and Vector3.new(v.X, 0, v.Z).Magnitude > 1) or (hide and hide.isHidden(player)) then
+					lastActive = now -- (a teleport to the spawn has no velocity, so it never counts)
+				end
+			end
+		end
 		if phase == "Day" and now >= phaseEndsAt then
 			beginNight()
 		elseif phase == "Night" then
@@ -1050,6 +1064,8 @@ function NightCycle.start(house)
 				beginDay()
 			elseif result == "Complete" then
 				toTitle()
+			elseif now - lastActive >= AWAY_SECONDS then
+				toTitle() -- nobody is playing (AFK): wait for PLAY instead of starting night after night
 			else
 				startRun() -- the hunter won: straight back to night 1
 			end

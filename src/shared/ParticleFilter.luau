@@ -16,7 +16,7 @@ export type Filter = {
 	rng: any,
 }
 
-local MOVE_PROB_ROOM = 0.35 -- per 0.5 s tick, chance a player standing in a room moves on
+local MOVE_PROB_ROOM = 0.06 -- per 0.5 s tick, chance a player standing in a room moves on (real players: 0.066, docs/hunter-hearing-2026-12.md)
 local MOVE_PROB_HIDE = 0.08 -- hidden players tend to stay hidden
 local MISS_LIKELIHOOD = 0.02 -- "I can see this node and nobody is there"
 local INJECT_RATIO = 0.03 -- a few random guesses per tick, so a wrong belief can recover
