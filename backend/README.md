@@ -75,7 +75,7 @@ DATABASE_URL=sqlite:///$TMPDIR/results.db ADMIN_API_KEY=<admin-key> GAME_API_KEY
 NIGHTHUNTER_ADMIN_KEY=<admin-key> lune run sim/experiment experiments/main.json --post http://127.0.0.1:8078
 ```
 
-Leave out `--post` to run without uploading. Experiments live in `experiments/*.json` (brains, bots,
+Leave out `--post` to run without uploading; `backend/publish.ps1` uploads what is already in `out/` and then trains the player model. Experiments live in `experiments/*.json` (brains, bots,
 maps, seeds). Commit your changes first: each upload records the git commit and whether the tree was dirty.
 
 Pages and data (open in a browser, no key needed):

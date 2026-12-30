@@ -36,7 +36,7 @@ from sqlalchemy.exc import IntegrityError
 from . import analysis as an
 from . import logs as lg
 from . import stats as st
-from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, SimResult, make_sessionmaker
+from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, SimResult, human_code, make_sessionmaker
 from .routes_v2 import store_many_v2, store_sim
 from .schemas import NightBatch, SimBatch
 from .train import train as run_training
@@ -91,13 +91,13 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
     logs: dict = {}  # a stored night's log never changes: keep the decoded ones (ponytail: bounded by clear at 64)
 
-    def cached_report(session, experiment: str | None, commit: str | None) -> dict:
-        key = (experiment, commit, data_version(session))
+    def cached_report(session, experiment: str | None, commit: str | None, code: str | None = None) -> dict:
+        key = (experiment, commit, code, data_version(session))
         with report_lock:
             if key not in reports:
                 if len(reports) > 16:
                     reports.clear()
-                reports[key] = an.build_report(session, experiment, commit)
+                reports[key] = an.build_report(session, experiment, commit, code)
             return reports[key]
 
     @asynccontextmanager
@@ -252,8 +252,9 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
                     first += 1
         return {"trackedNights": tracked, "uniquePlayers": len(pids), "firstNights": first, "repeatNights": repeat}
 
-    def compute_stats(session) -> dict:
-        nights = session.scalars(select(Night).where(*HUMAN_NIGHTS)).all()
+    def compute_stats(session, code: str | None = None) -> dict:
+        code, codes, this_code = human_code(session, code)
+        nights = session.scalars(select(Night).where(*HUMAN_NIGHTS, this_code)).all()
         groups: dict[str, list[Night]] = defaultdict(list)
         for n in nights:
             groups[n.condition].append(n)
@@ -285,6 +286,8 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
                     tests[f"{name} vs {BASELINE}"] = {"z": z, "p": p}
         active = session.scalar(select(ModelVersion).where(ModelVersion.active))
         return {
+            "code": code,
+            "codes": codes,
             "totalNights": len(nights),
             "conditions": conditions,
             "winRateTests": tests,
@@ -293,18 +296,18 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         }
 
     @app.get("/v1/stats")
-    def get_stats(session=Depends(get_session)):
-        return compute_stats(session)
+    def get_stats(code: str | None = None, session=Depends(get_session)):
+        return compute_stats(session, code)
 
     @app.get("/v1/report")
-    def get_report(experiment: str | None = None, commit: str | None = None, session=Depends(get_session)):
-        return cached_report(session, experiment, commit)
+    def get_report(experiment: str | None = None, commit: str | None = None, code: str | None = None, session=Depends(get_session)):
+        return cached_report(session, experiment, commit, code)
 
     @app.get("/v1/report/figures/{name}.png")
-    def report_figure(name: str, experiment: str | None = None, commit: str | None = None, session=Depends(get_session)):
+    def report_figure(name: str, experiment: str | None = None, commit: str | None = None, code: str | None = None, session=Depends(get_session)):
         if name not in an.FIGURES:
             raise HTTPException(status_code=404, detail="not found")
-        return Response(an.render_figure(name, cached_report(session, experiment, commit)), media_type="image/png")
+        return Response(an.render_figure(name, cached_report(session, experiment, commit, code)), media_type="image/png")
 
     @app.get("/v1/runs")
     def list_runs(
