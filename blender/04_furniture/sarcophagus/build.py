@@ -1,5 +1,4 @@
-"""Stone tomb; on the lid a lady lies in her mantle, hands together, head on a pillow
-(figure: "Tomb effigy of a woman", Migo's Workshop, CC BY 4.0, thinned and toned)."""
+"""Stone tomb of a knight; on the lid lie his sword and weathered shield (Poly Haven antique_estoc and kite_shield, CC0)."""
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_kit"))
@@ -22,6 +21,7 @@ p.box("Stone", (W - .3, D - .3, .2), (0, 0, 2.35))
 p.box("Stone", (W, D, .35), (0, 0, 2.62))
 p.box("Stone", (W - .5, D - .5, .15), (0, 0, 2.87))
 a = Adopt("sarcophagus")
-a.take("../sketchfab/tomb_effigy/light.glb", w=2.95, d=8.2, h=.8, at=(0, 0, 2.93), faces=9999, tone=(.62, .5))
+a.take("antique_estoc", d=7.4, w=1.75, h=.3, tilt=-90, at=(0, -.1, 2.9), faces=900, tone=(.75, .05))
+a.take("kite_shield", w=2.3, d=3.7, h=.55, tilt=-90, at=(0, 1.2, 2.82), faces=2300, tone=(.5, .1))
 a.kit(p)
 a.save()

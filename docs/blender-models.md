@@ -42,12 +42,12 @@
 - [ ] **กุญแจทองเหลือง** `Key` **(v02 ทำใหม่ รอตรวจ)** · 0.35 × 0.15 × 1.2 · 1,088 tris
 - [ ] **กล่องดนตรี** (Music Box) **(v04 ทำใหม่ รอตรวจ)** · ราว 1.1 · 8,358 tris
 - [ ] **ล็อกเก็ตเงิน** (Silver Locket) **(v03 ทำใหม่ รอตรวจ)** · ราว 1.1 · 9,550 tris
-- [ ] **ตุ๊กตากระเบื้อง** (Porcelain Doll) **(ไม่ผ่าน รอโมเดลต้นแบบ)** · ราว 1.1
+- [ ] **ตุ๊กตากระเบื้อง** `PorcelainDoll` **(v03 ทำใหม่ ยังไม่เข้าเกม)** · 0.86 × 1.07 × 1.23 · รูปทรงหัวและมือจาก MakeHuman (CC0) ผิวกระเบื้องวาดเองใน `figure.py` ห้ามใช้ภาพผิวสำเร็จรูป · 8,951 tris
 - [ ] **รูปถ่ายเก่า** (Old Photograph) **(v03 ทำใหม่ รอตรวจ)** · ราว 1.1 · 2,302 tris
 - [x] 🔧 **หัวสิงโตอ้าปากในกรอบไม้** `LionGate` **(v03 อยู่ในเกมแล้ว)** · กรอบ 9 × 11.8 ตั้งบนพื้น · แผงคอติดแผ่นหินทั้งวง · แยกขากรรไกร `Jaw` หมุนที่บานพับ (อ้า 38 องศา) · 17,907 tris · ในเกมปรับ `SurfaceAppearance.Color` ของหัวเป็น 196,180,150
 - [x] 🔧 **แท่นวางของเควส ×4** `OfferingStand` **(v01 อยู่ในเกมแล้ว)** · เสาหินอ่อน เบาะกำมะหยี่ สูง 3.15 · จุดวาง `Socket1` ถึง `Socket4` · 5,970 tris
 - [x] **ต้นไม้ในกระถางหินดำ ×4** `HallPlant` **(v01 อยู่ในเกมแล้ว)** · Poly Haven anthurium_botany_01 (CC0) · 5,967 tris
-- [ ] 🔧 **ประตูหน้าบ้าน** `FrontDoor` **(v02 ทำใหม่ รอตรวจ)** · 10 × 13 × 0.5 · 1 บาน · ชิ้นหลักชื่อ `DoorSlab` แยกจากกรอบหิน · 5,965 tris
+- [ ] 🔧 **ประตูหน้าบ้าน** `FrontDoor` **(v03 ทำใหม่ ยังไม่เข้าเกม)** · ช่อง 10 × 9.6 · 2 บาน ที่เคาะหัวสิงโต แยก `DoorLeft` `DoorRight` `DoorFrame` · 12,402 tris
 - [ ] **รังผี** `Lair` **(v01 ทำใหม่ รอตรวจ)** · กองผ้าขี้ริ้ว + เทียน 8 เล่มวงกว้าง 9 · 5,636 tris
 
 ## 3. ที่ซ่อน
@@ -104,17 +104,17 @@
 
 ### สุสานและห้องเก็บศพ
 - [ ] โลงไม้ `coffin` **(v02 ทำใหม่ รอตรวจ)** · **2.9 × 1.3 × 7.8** (เดิม 4.5 × 2 × 12) · 8 · 556 tris
-- [ ] โลงหิน `sarcophagus` **(v02 ทำใหม่ รอตรวจ)** · 4 × 3.7 × 9 · 4 · 5,968 tris
+- [ ] โลงหิน `sarcophagus` **(v04 ทำใหม่ ยังไม่เข้าเกม)** · 4 × 3.7 × 9 · 4 · ดาบและโล่หินบนฝา · 5,837 tris
 - [ ] รูปปั้นผู้ไว้อาลัย `mourner` **(v02 ทำใหม่ รอตรวจ)** · 2.6 × 7 × 2.6 · 5 · 5,968 tris
 
 ## 5. ของตกแต่ง
 
 - [ ] เปียโน `piano` **(v02 ทำใหม่ รอตรวจ)** · **8.1 × 5.1 × 8.3** (เดิม 12.4 × 7.9 × 12.7) ในเกมขยาย 1.25 เท่า · 1 · 5,970 tris
 - [ ] เก้าอี้เปียโน `pianoBench` **(v01 ทำใหม่ รอตรวจ)** · 3.7 × 1.8 × 1.7 ในเกมขยาย 1.25 เท่า · 1 · 5,280 tris
-- [ ] เตาผิงหินอ่อนครีม `fireplace` **(v05 ทำใหม่ รอตรวจ)** · 9.4 × 15 × 3.5 · 2 · 7,797 tris
-- [ ] เตาผิงไม้แกะสลัก `fireplaceOak` **(v01 ชิ้นใหม่ รอตรวจ)** · 9.4 × 15 × 3.5 · 2 · 7,797 tris
-- [ ] เตาผิงหินอ่อนดำ `fireplaceBlack` **(v01 ชิ้นใหม่ รอตรวจ)** · 9.4 × 15 × 3.5 · 1 · 7,797 tris
-- [ ] เตาผิงหินเทา `fireplaceGrey` **(v01 ชิ้นใหม่ รอตรวจ)** · 9.4 × 15 × 3.5 · 1 · 7,797 tris
+- [ ] เตาผิงหินอ่อนครีม `fireplace` **(v06 ทำใหม่ ยังไม่เข้าเกม)** · 9.4 × 15 × 3.5 · 2 · 8,063 tris
+- [ ] เตาผิงไม้แกะสลัก `fireplaceOak` **(v02 ทำใหม่ ยังไม่เข้าเกม)** · 9.4 × 15 × 3.5 · 2 · 8,063 tris
+- [ ] เตาผิงหินอ่อนดำ `fireplaceBlack` **(v02 ทำใหม่ ยังไม่เข้าเกม)** · 9.4 × 15 × 3.5 · 1 · 8,063 tris
+- [ ] เตาผิงหินเทา `fireplaceGrey` **(v02 ทำใหม่ ยังไม่เข้าเกม)** · 9.4 × 15 × 3.5 · 1 · 8,063 tris
 - [ ] โล่กับดาบไขว้ `trophy` **(v01 ชิ้นใหม่ รอตรวจ)** · 3.2 × 3.7 × 0.8 · 1 · 6,896 tris
 - [ ] กองหนังสือ `bookPile` **(v01 ชิ้นใหม่ รอตรวจ)** · 1.1 × 0.4 × 0.9 · 2 · 2,094 tris
 - [ ] แจกันลายคราม `vase` **(v01 ชิ้นใหม่ รอตรวจ)** · 0.9 × 1.6 × 0.9 · 1 · 2,599 tris
@@ -129,7 +129,7 @@
 - [ ] รูปคุณนาง `painting2` **(v01 ทำใหม่ รอตรวจ)** · 3 × 4 × 0.24 · 20 · 938 tris
 - [ ] รูปครอบครัว `painting3` **(v01 ทำใหม่ รอตรวจ)** · 5 × 3.75 × 0.24 · 20 · 938 tris
 - [ ] กระจก `mirror` **(v02 ทำใหม่ รอตรวจ)** · 3 × 4.8 × 0.6 · 7 · 4,077 tris
-- [ ] เขากวางติดผนัง `antlers` **(v02 ทำใหม่ รอตรวจ)** · 3 × 2.8 × 2.8 · 1 · 5,280 tris
+- [ ] หัววัวติดผนัง `antlers` **(v03 ทำใหม่ ยังไม่เข้าเกม)** · 2.5 × 3.2 × 2.5 · 1 · 5,479 tris
 - [ ] พรม `rug` **(v02 ทำใหม่ รอตรวจ)** · หลายขนาด · 17 (แผ่นเรียบ เปลี่ยนแค่ลายก็พอ) · 1,198 tris
 - [x] ม้าโยก `rockingHorse` **(v03 ทำใหม่: ท่าควบบนราง มีอาน บังเหียน โกลน ที่จับ อยู่ในเกมแล้ว รอตรวจ)** · 4 × 3.3 × 1.1 (ในเกม 4.6 × 3.8 × 1.2) · 1 · 8,358 tris
 - [ ] บล็อกของเล่น `toyBlocks` **(v02 ทำใหม่ รอตรวจ)** · 3.6 × 0.8 × 1.6 · 2 · 5,804 tris
@@ -221,14 +221,8 @@
 
 ## ที่มาของโมเดลต้นแบบ
 
-Poly Haven (CC0 ไม่ต้องให้เครดิต): kite_shield, antique_estoc, brass_goblets, antique_ceramic_vase_01, book_encyclopedia_set_01, dark_brick_wall, ArmChair_01, Chandelier_03, ClassicConsole_01, ClassicNightstand_01, GothicBed_01, GothicCabinet_01, GothicCommode_01, Rockingchair_01, Sofa_01, WoodenChair_01, WoodenTable_01, alarm_clock_01, bench_vice_01, brass_candleholders, brass_vase_03, chinese_screen_panels, electric_stove, fancy_picture_frame_01, gallinera_chair, gothic_coffee_table, gothic_statue, horse_statue_01, jug_01, lantern_chandelier_01, large_castle_door, lion_head, mantel_clock_01, marble_bust_01, old_bed_frame, ornate_mirror_01, painted_wooden_bench, planter_pot_clay, power_box_01, side_table_tall_01, standing_picture_frame_02, treasure_chest, vintage_cabinet_01, vintage_grandfather_clock_01, vintage_oil_lamp, vintage_pocket_watch, vintage_suitcase, wine_barrel_01, wooden_bookshelf_worn, wooden_bucket_02, wooden_crate_01, wooden_crate_02
+Poly Haven (CC0 ไม่ต้องให้เครดิต): bull_head, kite_shield, antique_estoc, brass_goblets, antique_ceramic_vase_01, book_encyclopedia_set_01, dark_brick_wall, ArmChair_01, Chandelier_03, ClassicConsole_01, ClassicNightstand_01, GothicBed_01, GothicCabinet_01, GothicCommode_01, Rockingchair_01, Sofa_01, WoodenChair_01, WoodenTable_01, alarm_clock_01, bench_vice_01, brass_candleholders, brass_vase_03, chinese_screen_panels, electric_stove, fancy_picture_frame_01, gallinera_chair, gothic_coffee_table, gothic_statue, horse_statue_01, jug_01, lantern_chandelier_01, large_castle_door, lion_head, mantel_clock_01, marble_bust_01, old_bed_frame, ornate_mirror_01, painted_wooden_bench, planter_pot_clay, power_box_01, side_table_tall_01, standing_picture_frame_02, treasure_chest, vintage_cabinet_01, vintage_grandfather_clock_01, vintage_oil_lamp, vintage_pocket_watch, vintage_suitcase, wine_barrel_01, wooden_bookshelf_worn, wooden_bucket_02, wooden_crate_01, wooden_crate_02
 
 ใช้ได้ฟรีแบบ CC0: รูปปั้นสิงโต "Lion Statue - optimized" ของ Thomas Flynn (Sketchfab)
-
-**ต้องใส่เครดิตในเกม (CC BY 4.0)**
-
-- "Fireplace" ของ Mark Bai (Sketchfab) ใช้ในเตาผิงทุกแบบ
-- "White-Tailed Deer Skull With Antlers" ของ RISD Nature Lab (Sketchfab) ใช้ใน `antlers`
-- "Tomb effigy of a woman" ของ Migo's Workshop (Sketchfab) ใช้ใน `sarcophagus`
 
 ภาพคนเก่า (CC0) ปรับสีให้เก่าอย่างเดียว: Cleveland Museum of Art 1947.206 (เจ้าของบ้าน), 1980.267 (คุณนาง), 2017.8.2 (ล็อกเก็ต), 2024.16 (รูปถ่าย) และ Metropolitan Museum of Art "A Family Group" DP159187 (ครอบครัว)

@@ -31,13 +31,14 @@ class Adopt:
         self.here = os.path.dirname(os.path.abspath(os.sys.argv[os.sys.argv.index("--python") + 1]))
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False, split=None, warp=None):
+    def take(self, source, k=None, w=None, d=None, h=None, at=(0, 0, 0), spin=0, tilt=0, roll=0, faces=5000, only=None, skip=(), tone=(.8, .85), cut=None, whole=False, drop=(), lamps=None, swap=None, hinge=None, bare=False, split=None, warp=None, weld=False):
         """at: where the middle of its foot goes. only / skip: parts by name. tone: brightness and saturation. cut: z below which it is taken off (source size, 0 to 1).
         whole: size and place it as if every part of the model were taken. drop: materials left out. lamps(size, faces) picks loose pieces that shine.
         swap: {material: kit picture} puts our own picture there. hinge: the part of the model whose origin becomes the pivot of the open part().
         bare: leaves the model's own candles out and prints where they stood (put the kit's candle there).
         split: (part, pivot, pick) puts the faces whose middle pick() accepts, in their final place, into a part of their own.
         split may go on with seams (bend, axis, where): clean cuts where co[axis] - bend(co) = where. bend must not depend on that axis.
+        weld: joins points that a glb keeps apart, or thinning tears the skin.
         warp(co): moves every point, last of all. tone may be a function (colour, occlusion/roughness/metal) -> colour;
         it then gets the sheen of the kit's own brass (full metal is dead in a room lit by candles)."""
         before = set(bpy.data.objects)
@@ -58,6 +59,8 @@ class Adopt:
                 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != i], context="FACES")
                 for f in bm.faces:
                     f.material_index = 0
+                if weld:
+                    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
                 if bm.faces:
                     parts.append((m, bm))
         for o in new:

@@ -4,4 +4,4 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_kit"))
 from hearth import hearth
 
-hearth("fireplace", (.5, .75), "Stone")
+hearth("fireplace", "OldMarble", "OldMarble", "Stone", (1.5, .12, 1, .93, .82))
