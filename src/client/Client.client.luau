@@ -29,6 +29,7 @@ local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
 local TorchArm = require(script.Parent:WaitForChild("TorchArm"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
 local HunterAnim = require(script.Parent:WaitForChild("HunterAnim"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 local Foley = require(script.Parent:WaitForChild("Foley"))
 local remotes = ReplicatedStorage:WaitForChild("NightHunterRemotes")
 local state = Workspace:WaitForChild("NightHunterState")
@@ -69,8 +70,8 @@ ContextActionService:BindAction("NightHunterCrouch", function(_, inputState)
 	return Enum.ContextActionResult.Sink
 end, true, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
 
-ContextActionService:SetTitle("NightHunterSprint", "RUN")
-ContextActionService:SetTitle("NightHunterCrouch", "SNEAK")
+ContextActionService:SetTitle("NightHunterSprint", "วิ่ง")
+ContextActionService:SetTitle("NightHunterCrouch", "ย่อง")
 TouchLayout.place("NightHunterSprint", 2, 0)
 TouchLayout.place("NightHunterCrouch", 3, 0)
 
@@ -116,14 +117,15 @@ ContextActionService:BindAction("NightHunterShop", function(_, inputState)
 	end
 	return Enum.ContextActionResult.Sink
 end, true, Enum.KeyCode.V, Enum.KeyCode.ButtonSelect)
-ContextActionService:SetTitle("NightHunterShop", "SHOP")
+ContextActionService:SetTitle("NightHunterShop", "ร้านค้า")
 TouchLayout.place("NightHunterShop", 0, 3)
 
 local function label(props)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = props.bg or 1
-	l.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-	l.TextColor3 = props.color or Color3.new(1, 1, 1)
+	l.BackgroundColor3 = Theme.INK
+	l.TextColor3 = props.color or Theme.BONE
+	l.RichText = true
 	l.Font = props.font or Enum.Font.GothamMedium
 	l.TextSize = props.size or 15
 	l.Size = props.frame
@@ -144,23 +146,30 @@ padding.PaddingLeft = UDim.new(0, 10)
 padding.PaddingTop = UDim.new(0, 8)
 padding.PaddingBottom = UDim.new(0, 8)
 padding.Parent = info
+info.LineHeight = 1.2
+local infoEdge = Instance.new("Frame") -- a thin red line down its left side
+infoEdge.Size = UDim2.new(0, 2, 1, 16)
+infoEdge.Position = UDim2.fromOffset(-10, -8)
+infoEdge.BackgroundColor3 = Theme.BLOOD
+infoEdge.BorderSizePixel = 0
+infoEdge.Parent = info
 info.AutomaticSize = Enum.AutomaticSize.Y -- grows with its text (fuse nights name the rooms); 64 is the least
-local wallet = label({ bg = 0.35, frame = UDim2.fromOffset(280, 26), pos = UDim2.fromOffset(12, 116), size = 13, color = Color3.fromRGB(255, 220, 150), alignX = Enum.TextXAlignment.Left })
+local wallet = label({ bg = 0.35, frame = UDim2.fromOffset(280, 26), pos = UDim2.fromOffset(12, 116), size = 13, color = Theme.BRASS, alignX = Enum.TextXAlignment.Left })
 local walletPadding = Instance.new("UIPadding")
 walletPadding.PaddingLeft = UDim.new(0, 10)
 walletPadding.Parent = wallet
-local debugInfo = label({ frame = UDim2.fromOffset(280, 20), pos = UDim2.fromOffset(12, 146), size = 12, color = Color3.fromRGB(160, 160, 170), alignX = Enum.TextXAlignment.Left })
+local debugInfo = label({ frame = UDim2.fromOffset(280, 20), pos = UDim2.fromOffset(12, 146), size = 12, color = Theme.ASH, alignX = Enum.TextXAlignment.Left })
 debugInfo.Visible = RunService:IsStudio()
 
-local peaceTag = label({ frame = UDim2.fromOffset(520, 22), pos = UDim2.fromScale(0.5, 0), anchor = Vector2.new(0.5, 0), size = 13, font = Enum.Font.GothamBold, color = Color3.fromRGB(120, 255, 170), stroke = 0.4 })
-local banner = label({ frame = UDim2.fromOffset(780, 90), pos = UDim2.fromScale(0.5, 0.22), anchor = Vector2.new(0.5, 0.5), size = 32, font = Enum.Font.GothamBold, stroke = 0.4 })
-local downNotice = label({ frame = UDim2.fromOffset(620, 70), pos = UDim2.fromScale(0.5, 0.62), anchor = Vector2.new(0.5, 0.5), size = 22, font = Enum.Font.GothamBold, color = Color3.fromRGB(255, 90, 90), stroke = 0.3 })
+local peaceTag = label({ frame = UDim2.fromOffset(520, 22), pos = UDim2.fromScale(0.5, 0), anchor = Vector2.new(0.5, 0), size = 13, font = Enum.Font.GothamBold, color = Theme.BRASS, stroke = 0.4 })
+local banner = label({ frame = UDim2.fromOffset(780, 130), pos = UDim2.fromScale(0.5, 0.22), anchor = Vector2.new(0.5, 0.5), size = 32, font = Enum.Font.GothamBold, stroke = 0.4 })
+local downNotice = label({ frame = UDim2.fromOffset(620, 70), pos = UDim2.fromScale(0.5, 0.62), anchor = Vector2.new(0.5, 0.5), size = 22, font = Enum.Font.GothamBold, color = Theme.ALARM, stroke = 0.3 })
 
 -- Status (bottom left, clear of the hotbar in the bottom centre):
 --   STAMINA  a slim bar that only shows while you are using it or it is refilling
 --   BATTERY  five cells, shown while the flashlight is in your hand (below it, "[1] FLASHLIGHT")
 -- What an item just did (or why it could not): Economy sets ItemNote + ItemNoteUntil.
-local itemNote = label({ frame = UDim2.fromOffset(520, 30), pos = UDim2.fromScale(0.5, 0.72), anchor = Vector2.new(0.5, 0.5), size = 20, font = Enum.Font.GothamBold, color = Color3.fromRGB(255, 225, 160), stroke = 0.3 })
+local itemNote = label({ frame = UDim2.fromOffset(520, 30), pos = UDim2.fromScale(0.5, 0.72), anchor = Vector2.new(0.5, 0.5), size = 20, font = Enum.Font.GothamBold, color = Theme.BRASS, stroke = 0.3 })
 local status = Instance.new("Frame")
 status.Name = "Status"
 status.Size = UDim2.fromOffset(190, 52)
@@ -172,19 +181,14 @@ status.Parent = gui
 local staminaBack = Instance.new("Frame")
 staminaBack.Size = UDim2.fromOffset(190, 6)
 staminaBack.Position = UDim2.fromOffset(0, 40)
-staminaBack.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+staminaBack.BackgroundColor3 = Theme.INK
 staminaBack.BorderSizePixel = 0
 staminaBack.Parent = status
 local staminaFill = Instance.new("Frame")
 staminaFill.Size = UDim2.fromScale(1, 1)
-staminaFill.BackgroundColor3 = Color3.fromRGB(150, 205, 255)
+staminaFill.BackgroundColor3 = Theme.BONE
 staminaFill.BorderSizePixel = 0
 staminaFill.Parent = staminaBack
-for _, f in { staminaBack, staminaFill } do
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(1, 0)
-	c.Parent = f
-end
 
 local batteryRow = Instance.new("Frame")
 batteryRow.Size = UDim2.fromOffset(190, 28)
@@ -196,15 +200,12 @@ for i = 1, 5 do
 	local cell = Instance.new("Frame")
 	cell.Size = UDim2.fromOffset(34, 9)
 	cell.Position = UDim2.fromOffset((i - 1) * 39, 2)
-	cell.BackgroundColor3 = Color3.fromRGB(255, 214, 120)
+	cell.BackgroundColor3 = Theme.BRASS
 	cell.BorderSizePixel = 0
 	cell.Parent = batteryRow
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 2)
-	c.Parent = cell
 	cells[i] = cell
 end
-local batteryHint = label({ parent = batteryRow, frame = UDim2.fromOffset(190, 14), pos = UDim2.fromOffset(0, 14), size = 11, color = Color3.fromRGB(190, 190, 198), alignX = Enum.TextXAlignment.Left, stroke = 0.5 })
+local batteryHint = label({ parent = batteryRow, frame = UDim2.fromOffset(190, 14), pos = UDim2.fromOffset(0, 14), size = 12, color = Theme.ASH, alignX = Enum.TextXAlignment.Left, stroke = 0.5 })
 
 -- Red edges that thicken as the hunter gets close (four gradient strips = a cheap vignette).
 local vignette = {}
@@ -606,10 +607,13 @@ end
 ---------------------------------------------------------------- text
 
 local RESULT_TEXT = {
-	Win = "NIGHT SURVIVED",
-	Fail = "THE HUNTER WINS — back to night 1",
-	Complete = "YOU ESCAPED THE HOUSE!",
+	Win = "รอดคืนนี้แล้ว",
+	Fail = "ปีศาจจับได้ทุกคน\n" .. '<font size="20">เริ่มใหม่จากคืนที่ 1</font>',
+	Complete = "หนีออกจากคฤหาสน์ได้แล้ว",
 }
+
+local PHASE_TEXT = { Waiting = "รอเริ่ม", Day = "กลางวัน", Night = "กลางคืน", Report = "จบคืน" }
+local LEVEL_TEXT = { [-1] = "ชั้นใต้ดิน", [0] = "ชั้น 1", [1] = "ชั้น 2" }
 
 local function clock(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
@@ -631,9 +635,9 @@ while true do
 		end
 		debugInfo.Visible = playing and RunService:IsStudio()
 	end
-	peaceTag.Text = if state:GetAttribute("Peace") == true then "PEACE MODE: no hunter, no music, the night never ends" .. (if RunService:IsStudio() then "  (P to turn off)" else "") else ""
+	peaceTag.Text = if state:GetAttribute("Peace") == true then "โหมดสงบ: ไม่มีปีศาจ ไม่มีเพลง คืนไม่จบ" .. (if RunService:IsStudio() then "  (กด P เพื่อปิด)" else "") else ""
 
-	-- Where am I: "FLOOR 1  ·  Library" (floors: basement, floor 1, floor 2)
+	-- Where am I: "ชั้น 1  Library" (rooms keep their names: that is how players call them to each other)
 	local whereText = ""
 	local house = Workspace:FindFirstChild("NightHunterHouse")
 	local origin = house and house:GetAttribute("Origin")
@@ -641,12 +645,12 @@ while true do
 	local roomId = origin and root and HouseGraph.roomAt(root.Position - origin)
 	if roomId then
 		local r = HouseGraph.ROOMS[roomId]
-		whereText = ("%s  ·  %s"):format(HouseGraph.LEVEL_NAMES[r.level] or "", r.name)
+		whereText = ("%s  %s"):format(LEVEL_TEXT[r.level] or "", r.name)
 	end
-	info.Text = ("NIGHT %d / %d   ·   %s %s\n%s\n%s"):format(
+	info.Text = ('<b>คืนที่ %d / %d</b>   %s %s\n<font color="#968e86">%s</font>\n%s'):format(
 		night,
 		state:GetAttribute("LastNight") or 7,
-		string.upper(phase),
+		PHASE_TEXT[phase] or phase,
 		clock(left),
 		whereText,
 		state:GetAttribute("ObjectiveText") or ""
@@ -656,18 +660,18 @@ while true do
 	debugInfo.Position = UDim2.fromOffset(12, 82 + infoHeight)
 
 	-- Wallet line: coins, the relics, the key, and the adrenaline timer (items show in the hotbar).
-	local parts = { ("%d coins"):format(player:GetAttribute("Coins") or 0) }
+	local parts = { ("%d เหรียญ"):format(player:GetAttribute("Coins") or 0) }
 	if (player:GetAttribute("Relics") or 0) > 0 then
-		table.insert(parts, ("RELICS x%d: set them on the stands before the lion"):format(player:GetAttribute("Relics")))
+		table.insert(parts, ("ของเก่า x%d: เอาไปวางที่แท่นหน้าสิงโต"):format(player:GetAttribute("Relics")))
 	end
 	if player:GetAttribute("HasKey") then
-		table.insert(parts, "KEY: unlock the front door!")
+		table.insert(parts, "มีกุญแจแล้ว: ไปไขประตูหน้า")
 	end
 	local boostLeft = (player:GetAttribute("AdrenalineUntil") or 0) - Workspace:GetServerTimeNow()
 	if boostLeft > 0 then
-		table.insert(parts, ("ADRENALINE %ds"):format(math.ceil(boostLeft)))
+		table.insert(parts, ("อะดรีนาลีน %d วิ"):format(math.ceil(boostLeft)))
 	end
-	wallet.Text = table.concat(parts, "  ·  ")
+	wallet.Text = table.concat(parts, "     ")
 	debugInfo.Text = ("[debug] brain %s · %s · %.3f ms · G/M/B/P"):format(
 		string.upper(state:GetAttribute("Mode") or "?"),
 		state:GetAttribute("HunterMode") or "?",
@@ -680,7 +684,7 @@ while true do
 	local staminaShown = stamina < 0.99 or player:GetAttribute("Stance") == "sprint"
 	staminaBack.BackgroundTransparency = if staminaShown then 0.35 else 1
 	staminaFill.BackgroundTransparency = if staminaShown then 0 else 1
-	staminaFill.BackgroundColor3 = if stamina < 0.2 then Color3.fromRGB(255, 120, 100) else Color3.fromRGB(150, 205, 255)
+	staminaFill.BackgroundColor3 = if stamina < 0.2 then Theme.ALARM else Theme.BONE
 
 	local held = player.Character ~= nil and player.Character:FindFirstChild("Flashlight") ~= nil
 	local on = player:GetAttribute("Flashlight") == true
@@ -688,29 +692,31 @@ while true do
 	for i, cell in cells do
 		cell.Visible = held
 		cell.BackgroundTransparency = if i <= filled then (if on then 0 else 0.35) else 0.85
-		cell.BackgroundColor3 = if battery < 0.25 then Color3.fromRGB(255, 110, 90) else Color3.fromRGB(255, 214, 120)
+		cell.BackgroundColor3 = if battery < 0.25 then Theme.ALARM else Theme.BRASS
 	end
 	batteryHint.Position = UDim2.fromOffset(0, if held then 14 else 0)
-	batteryHint.Text = if held then (if on then "FLASHLIGHT ON  ·  click to turn off" else "click to turn the light on") else "[1]  FLASHLIGHT"
+	batteryHint.Text = if held then (if on then "คลิกเพื่อปิดไฟ" else "คลิกเพื่อเปิดไฟ") else "[1]  ไฟฉาย"
 
 	if phase == "Waiting" then
 		banner.Text = ""
 	elseif phase == "Day" then
-		banner.Text = ("DAY %d — get ready (%s)\nThe hunter sleeps in the %s  ·  V: shop"):format(night, clock(left), state:GetAttribute("LairRoom") or "?")
-		banner.TextColor3 = Color3.fromRGB(255, 220, 150)
+		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s     %s</font>'):format(
+			night, clock(left), state:GetAttribute("LairRoom") or "?",
+			if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "แตะปุ่มร้านค้าเพื่อซื้อของ" else "กด V เปิดร้านค้า")
+		banner.TextColor3 = Theme.BONE
 	elseif phase == "Report" then
 		local result = state:GetAttribute("Result") or ""
 		banner.Text = RESULT_TEXT[result] or result
-		banner.TextColor3 = if result == "Fail" then Color3.fromRGB(255, 90, 90) else Color3.fromRGB(120, 255, 150)
+		banner.TextColor3 = if result == "Fail" then Theme.ALARM else Theme.BRASS
 	elseif phase == "Night" and (state:GetAttribute("WakeAt") or 0) > 0 then
 		local wake = (state:GetAttribute("WakeAt") or 0) - Workspace:GetServerTimeNow()
-		banner.Text = ("NIGHT %d — %s\nIt is blind. It hears everything. Wakes in %d…"):format(night, state:GetAttribute("ObjectiveText") or "", math.max(0, math.ceil(wake)))
-		banner.TextColor3 = Color3.fromRGB(255, 120, 120)
+		banner.Text = ('คืนที่ %d\n<font size="20">%s</font>\n<font size="20">มันตาบอด แต่ได้ยินทุกอย่าง ตื่นในอีก %d วินาที</font>'):format(night, state:GetAttribute("ObjectiveText") or "", math.max(0, math.ceil(wake)))
+		banner.TextColor3 = Theme.ALARM
 	else
 		banner.Text = ""
 	end
 
 	itemNote.Text = if (player:GetAttribute("ItemNoteUntil") or 0) > Workspace:GetServerTimeNow() then player:GetAttribute("ItemNote") or "" else ""
-	downNotice.Text = if player:GetAttribute("Downed") then "YOU ARE DOWN — a teammate can hold E on you to revive" else ""
+	downNotice.Text = if player:GetAttribute("Downed") then "คุณล้มแล้ว เพื่อนกด E ค้างที่ตัวคุณเพื่อช่วยได้" else ""
 	task.wait(0.1)
 end

@@ -6,8 +6,8 @@
 
 local SurveyCode = {}
 
-local BONE = Color3.fromRGB(226, 216, 200)
-local BLOOD = Color3.fromRGB(176, 22, 26)
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local BLOOD, BONE = Theme.BLOOD, Theme.BONE
 
 function SurveyCode.mount(gui: ScreenGui, state: Instance, player: Player)
 	local frame = Instance.new("Frame")

@@ -61,14 +61,14 @@ end
 -- Swings away from `from`, the position of whoever pushes it.
 local function open(door, from: Vector3)
 	door.isOpen = true
-	door.prompt.ActionText = "Close"
+	door.prompt.ActionText = "ปิด"
 	local away = if door.hinge:PointToObjectSpace(from).Z > 0 then -1 else 1
 	swing(door, away * door.side * OPEN_ANGLE) -- (the leaf reaches out along -side: a yaw of +a takes its tip toward local Z = side)
 end
 
 local function close(door)
 	door.isOpen = false
-	door.prompt.ActionText = "Open"
+	door.prompt.ActionText = "เปิด"
 	swing(door, 0)
 end
 
@@ -78,8 +78,8 @@ function DoorService.start(house)
 		local promptPart = leaf:IsDescendantOf(house.root) and leaf.Parent:FindFirstChild("DoorPrompt")
 		if promptPart then
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Open"
-			prompt.ObjectText = "Door"
+			prompt.ActionText = "เปิด"
+			prompt.ObjectText = "ประตู"
 			prompt.KeyboardKeyCode = Enum.KeyCode.E
 			prompt.MaxActivationDistance = 9
 			prompt.RequiresLineOfSight = false

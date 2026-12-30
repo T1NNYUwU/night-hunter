@@ -464,7 +464,7 @@ end
 -- everything. You can make out the room, but the corners belong to the dark.
 local function applyLighting()
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Density = 0.26 -- (thin enough that a lit doorway at the far end of a corridor still shows: lights are landmarks)
+	atmosphere.Density = 0.22 -- (thin enough that a lit doorway at the far end of a corridor still shows: lights are landmarks)
 	atmosphere.Offset = 0
 	atmosphere.Color = Color3.fromRGB(26, 32, 40) -- a cold blue-grey haze, the candles the only warm light
 	atmosphere.Decay = Color3.fromRGB(10, 12, 16)

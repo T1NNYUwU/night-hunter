@@ -237,8 +237,8 @@ end
 --   A fixture never casts a shadow from its own lamp: the chandelier's stem and the lamp's brass frame stood
 --   round their lights and blacked the rooms out.
 local LIGHTS = {
-	["Ceiling light/Bulb"] = { 0.8, 28, true },
-	["Chandelier/ChandelierGlow"] = { 0.9, nil, true },
+	["Ceiling light/Bulb"] = { 1.1, 38, true },
+	["Chandelier/ChandelierGlow"] = { 1.2, 52, true },
 	["Fireplace/Flame"] = false, -- candles on the mantel: the fire below them is the light
 	["Wall sconce/Flame"] = { 0.8, 14 },
 	["StandingCandelabra/Flame"] = { 0.9, 14, false, true }, -- one light for its five candles, not five

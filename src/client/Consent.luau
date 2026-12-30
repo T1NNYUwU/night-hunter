@@ -7,9 +7,8 @@
 
 local Consent = {}
 
-local BLOOD = Color3.fromRGB(176, 22, 26)
-local BONE = Color3.fromRGB(226, 216, 200)
-local ASH = Color3.fromRGB(150, 142, 134)
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local BLOOD, BONE, ASH = Theme.BLOOD, Theme.BONE, Theme.ASH
 
 Consent.TEXT = table.concat({
 	"งานวิจัยเรื่อง AI ของเกม (KMUTT)",

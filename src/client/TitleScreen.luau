@@ -9,9 +9,8 @@ local Workspace = game:GetService("Workspace")
 
 local TitleScreen = {}
 
-local BLOOD = Color3.fromRGB(176, 22, 26)
-local BONE = Color3.fromRGB(226, 216, 200)
-local ASH = Color3.fromRGB(150, 142, 134)
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local BLOOD, BONE, ASH = Theme.BLOOD, Theme.BONE, Theme.ASH
 local MARGIN = 0.075
 
 local HELP = [[
@@ -31,9 +30,9 @@ local HELP = [[
 หยิบออกมาแล้วคลิก (หรือแตะ) เพื่อใช้ตอนกลางคืน
 ตัวทำเสียง: โยนไปล่อปีศาจ · แบตเตอรี่: เติมไฟฉาย · อะดรีนาลีน: วิ่งเร็ว 6 วินาที
 
-<b>คอม</b>  Shift วิ่ง · C ย่อง · 1 ไฟฉาย คลิกเปิด/ปิด · E ใช้ ประตู ช่วยเพื่อน
+<b>คอม</b>  Shift วิ่ง · C ย่อง · 1 ไฟฉาย คลิกเปิด/ปิด · E เปิดประตู หยิบของ ช่วยเพื่อน
   V ร้านค้า · SPACE ค้าง กลั้นหายใจ
-<b>มือถือ</b>  ปุ่ม RUN / SNEAK / SHOP · แตะไอเทมในแถบด้านล่าง
+<b>มือถือ</b>  ปุ่ม วิ่ง / ย่อง / ร้านค้า · แตะไอเทมในแถบด้านล่าง
   ตอนซ่อน: กดปุ่มใหญ่ค้างเพื่อกลั้นหายใจ ปุ่มเล็กเพื่อออก
 ]]
 
@@ -91,7 +90,7 @@ local function menuLine(parent, text: string, y: number, primary: boolean)
 	return b
 end
 
--- onPlay() is called when the player presses PLAY.
+-- onPlay() is called when the player presses the first line.
 function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPlay: () -> ())
 	local frame = Instance.new("Frame")
 	frame.Name = "Title"
@@ -121,9 +120,9 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 
 	label(content, { frame = UDim2.fromOffset(700, 100), pos = UDim2.new(MARGIN, 0, 0.5, -270), size = 104, font = Enum.Font.Creepster, color = BLOOD, text = "7 NIGHTS", alignY = Enum.TextYAlignment.Center })
 	label(content, { frame = UDim2.fromOffset(700, 100), pos = UDim2.new(MARGIN, 0, 0.5, -178), size = 104, font = Enum.Font.Creepster, color = BONE, text = "HUNTER", alignY = Enum.TextYAlignment.Center })
-	label(content, { frame = UDim2.fromOffset(520, 28), pos = UDim2.new(MARGIN, 2, 0.5, -74), size = 20, font = Enum.Font.GothamMedium, color = ASH, text = "It is blind. It hears everything." })
+	label(content, { frame = UDim2.fromOffset(520, 28), pos = UDim2.new(MARGIN, 2, 0.5, -74), size = 20, font = Enum.Font.GothamMedium, color = ASH, text = "มันตาบอด แต่ได้ยินทุกอย่าง" })
 
-	local play = menuLine(content, "PLAY", -20, true)
+	local play = menuLine(content, "เล่น", -20, true)
 	local how = menuLine(content, "วิธีเล่น", 34, false)
 	local stats = label(content, { frame = UDim2.fromOffset(420, 22), pos = UDim2.new(MARGIN, 2, 0.5, 106), size = 15, color = Color3.fromRGB(116, 110, 106) })
 
@@ -197,10 +196,10 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 			dismissed = false -- back at the title after a run: show it again
 		end
 		lastPhase = phase
-		play.Text = if phase == "Waiting" then "PLAY" else "JOIN THE NIGHT"
+		play.Text = if phase == "Waiting" then "เล่น" else "เข้าร่วมคืนนี้"
 		local best = player:GetAttribute("BestNight") or 0
 		local escapes = player:GetAttribute("Escapes") or 0
-		stats.Text = if best > 0 then ("Best night %d   ·   Escapes %d"):format(best, escapes) else ""
+		stats.Text = if best > 0 then ("ไปได้ไกลสุดคืนที่ %d     หนีรอด %d ครั้ง"):format(best, escapes) else ""
 		notice.Visible = state:GetAttribute("DataSource") == "public"
 		frame.Visible = not dismissed
 	end

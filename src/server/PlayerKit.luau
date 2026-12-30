@@ -37,7 +37,7 @@ local function buildFlashlight(): Tool
 	tool.Name = "Flashlight"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
-	tool.ToolTip = "Click or F: on / off"
+	tool.ToolTip = "คลิกเพื่อเปิด/ปิดไฟ"
 	-- Hold it pointing forward, a little to the side, like a torch.
 	tool.Grip = CFrame.new(0, -0.1, 0.5) * CFrame.Angles(0, 0, 0)
 

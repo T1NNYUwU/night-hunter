@@ -143,8 +143,8 @@ function HideService.start(ctx)
 			if node and graph.nodes[node] and promptPart then
 				local kind = model:GetAttribute("Kind") or "wardrobe"
 				local p = Instance.new("ProximityPrompt")
-				p.ActionText = "Hide"
-				p.ObjectText = if kind == "table" then "Under the table" else "Wardrobe"
+				p.ActionText = "ซ่อน"
+				p.ObjectText = if kind == "table" then "ใต้โต๊ะ" else "ตู้เสื้อผ้า"
 				p.HoldDuration = 0
 				p.MaxActivationDistance = 6
 				p.RequiresLineOfSight = false

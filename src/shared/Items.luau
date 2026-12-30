@@ -8,22 +8,22 @@ local Items = {
 	order = { "decoy", "battery", "adrenaline" },
 	list = {
 		decoy = {
-			name = "Noise Maker",
+			name = "นาฬิกาปลุก",
 			price = 20,
 			max = 3,
-			desc = "An alarm clock: throw it ahead of you and it rings where it lands. The hunter goes to check.",
+			desc = "โยนไปข้างหน้า มันจะดังตรงที่ตก แล้วปีศาจจะไปดู",
 		},
 		battery = {
-			name = "Battery",
+			name = "แบตเตอรี่",
 			price = 10,
 			max = 3,
-			desc = "Refills your flashlight. Not usable while it is full.",
+			desc = "เติมแบตไฟฉายจนเต็ม ใช้ไม่ได้ถ้าแบตยังเต็มอยู่",
 		},
 		adrenaline = {
-			name = "Adrenaline",
+			name = "อะดรีนาลีน",
 			price = 25,
 			max = 2,
-			desc = "Refills your stamina, then 6 seconds of fast running that costs none.",
+			desc = "หายเหนื่อยทันที แล้ววิ่งเร็วโดยไม่เหนื่อย 6 วินาที",
 		},
 	} :: { [string]: Item },
 }

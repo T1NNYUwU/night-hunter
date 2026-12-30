@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Theme = require(script.Parent:WaitForChild("Theme"))
 local Items = require(ReplicatedStorage:WaitForChild("NightHunter"):WaitForChild("Items"))
 
 local ShopPanel = {}
@@ -15,14 +16,15 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 	panel.Size = UDim2.fromOffset(340, 74 + #Items.order * 84)
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.Position = UDim2.new(1, -16, 0.5, 0)
-	panel.BackgroundColor3 = Color3.fromRGB(16, 12, 14)
-	panel.BackgroundTransparency = 0.1
+	panel.BackgroundColor3 = Theme.INK
+	panel.BackgroundTransparency = 0.08
+	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.ZIndex = 10
 	panel.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = panel
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Theme.EDGE
+	stroke.Parent = panel
 	local fit = Instance.new("UIScale") -- shrink to fit a landscape phone (about 360 px tall)
 	fit.Parent = panel
 
@@ -32,7 +34,8 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 	header.Position = UDim2.fromOffset(10, 8)
 	header.Font = Enum.Font.GothamBold
 	header.TextSize = 20
-	header.TextColor3 = Color3.fromRGB(255, 220, 150)
+	header.TextColor3 = Theme.BONE
+	header.RichText = true
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	header.ZIndex = 11
 	header.Parent = panel
@@ -41,8 +44,8 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 	close.Size = UDim2.fromOffset(32, 32)
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, -8, 0, 8)
-	close.BackgroundColor3 = Color3.fromRGB(60, 40, 40)
-	close.TextColor3 = Color3.new(1, 1, 1)
+	close.BackgroundTransparency = 1
+	close.TextColor3 = Theme.ASH
 	close.Font = Enum.Font.GothamBold
 	close.TextSize = 18
 	close.Text = "X"
@@ -56,7 +59,8 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, -20, 0, 76)
 		row.Position = UDim2.fromOffset(10, 48 + (i - 1) * 84)
-		row.BackgroundColor3 = Color3.fromRGB(30, 24, 28)
+		row.BackgroundColor3 = Color3.fromRGB(24, 18, 20)
+		row.BorderSizePixel = 0
 		row.ZIndex = 11
 		row.Parent = panel
 
@@ -66,7 +70,8 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		title.Position = UDim2.fromOffset(8, 4)
 		title.Font = Enum.Font.GothamBold
 		title.TextSize = 16
-		title.TextColor3 = Color3.new(1, 1, 1)
+		title.TextColor3 = Theme.BONE
+		title.RichText = true
 		title.TextXAlignment = Enum.TextXAlignment.Left
 		title.ZIndex = 12
 		title.Parent = row
@@ -76,9 +81,9 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		desc.Size = UDim2.new(1, -110, 0, 44)
 		desc.Position = UDim2.fromOffset(8, 26)
 		desc.Font = Enum.Font.Gotham
-		desc.TextSize = 12
+		desc.TextSize = 13
 		desc.TextWrapped = true
-		desc.TextColor3 = Color3.fromRGB(190, 185, 180)
+		desc.TextColor3 = Theme.ASH
 		desc.TextXAlignment = Enum.TextXAlignment.Left
 		desc.TextYAlignment = Enum.TextYAlignment.Top
 		desc.Text = item.desc
@@ -89,8 +94,7 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		buy.Size = UDim2.fromOffset(92, 40)
 		buy.AnchorPoint = Vector2.new(1, 0.5)
 		buy.Position = UDim2.new(1, -8, 0.5, 0)
-		buy.BackgroundColor3 = Color3.fromRGB(150, 40, 40)
-		buy.TextColor3 = Color3.new(1, 1, 1)
+		buy.BorderSizePixel = 0
 		buy.Font = Enum.Font.GothamBold
 		buy.TextSize = 15
 		buy.Modal = true
@@ -128,14 +132,15 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		local camera = workspace.CurrentCamera
 		fit.Scale = if camera then math.min(1, (camera.ViewportSize.Y - 24) / panel.Size.Y.Offset) else 1
 		local coins = player:GetAttribute("Coins") or 0
-		header.Text = ("SHOP   ·   %d coins"):format(coins)
+		header.Text = ('ร้านค้า     <font color="#c4a468">%d เหรียญ</font>'):format(coins)
 		for id, row in rows do
 			local item = Items.list[id]
 			local owned = player:GetAttribute("Inv_" .. id) or 0
-			row.title.Text = ("%s   %d/%d"):format(item.name, owned, item.max)
+			row.title.Text = ('%s   <font color="#968e86">%d/%d</font>'):format(item.name, owned, item.max)
 			local canBuy = coins >= item.price and owned < item.max
-			row.buy.Text = if owned >= item.max then "FULL" else ("%d c"):format(item.price)
-			row.buy.BackgroundColor3 = if canBuy then Color3.fromRGB(150, 40, 40) else Color3.fromRGB(60, 56, 58)
+			row.buy.Text = if owned >= item.max then "เต็มแล้ว" else ("%d เหรียญ"):format(item.price)
+			row.buy.BackgroundColor3 = if canBuy then Color3.fromRGB(110, 26, 28) else Color3.fromRGB(40, 34, 36)
+			row.buy.TextColor3 = if canBuy then Theme.BONE else Theme.ASH
 			row.buy.AutoButtonColor = canBuy
 		end
 	end

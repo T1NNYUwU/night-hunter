@@ -56,9 +56,9 @@ mostly darkness, a cold blue-grey fill, small warm pools.
 
 ## Current values
 
-- Ceiling lamp 0.8 / range 28, chandelier 0.9, sconce 0.8 / 14, standing candelabra 0.9 / 14 (one light),
+- Ceiling lamp 1.1 / range 38, chandelier 1.2 / 52 (2026-12-31: every room's own light reaches its walls; was 0.8 / 28 and 0.9 / 48), sconce 0.8 / 14, standing candelabra 0.9 / 14 (one light),
   table candelabra 0.7 / 11 (one light), candle 0.5 / 9, fireplace 1.0 / 18. House total: 107 lights.
-- Ambient: day (46, 50, 60), night (20, 23, 32). Haze density 0.26. Grade contrast 0.1.
+- Ambient: day (64, 69, 82), night (36, 40, 52); was (46, 50, 60) and (20, 23, 32), too dark to read a room. Haze density 0.22. Grade contrast 0.1.
   Bloom 0.25 / size 10 / threshold 1.3.
 - Torch: cool white (232, 238, 255). Six cones, 14° to 74°, each ring about half as bright as the one inside
   it (centre 3.5); the four bright ones cast shadows. Spill 0.35 / range 10 at the lens. Bounce: a point light 1.5 studs in front of the lit

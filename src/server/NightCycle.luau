@@ -50,18 +50,18 @@ local WAKE_SECONDS = 8 -- the hunter stays asleep for the first seconds of the n
 local AWAY_SECONDS = 90 -- nobody moved, hid or did anything this long: a lost night goes back to the title
 
 local SCHEDULE = Difficulty.SCHEDULE
-local RELICS = { "Music Box", "Silver Locket", "Porcelain Doll", "Old Photograph" } -- the relics of night 7
+local RELICS = { "กล่องดนตรี", "ล็อกเก็ตเงิน", "ตุ๊กตากระเบื้อง", "รูปถ่ายเก่า" } -- the relics of night 7
 
 -- Difficulty per night (hunter speeds, hearing, objective size): src/shared/Difficulty.luau, shared with Sim.
 local PATROL_SPEED = Difficulty.PATROL_SPEED
 local CHARGE_SPEED = Difficulty.CHARGE_SPEED
 local HEARING = Difficulty.HEARING
 
--- The house is lit a little by day (to plan and shop), and nearly dark at night. Ambient is the fill light: cold
+-- The house is lit a little by day (to plan and shop), and dim at night: a room can be read from its door, its corners cannot. Ambient is the fill light: cold
 -- blue-grey against the warm lamps, and never zero, so floor, wall and doorway stay apart even in the dark.
 local MOODS = {
-	day = { Ambient = Color3.fromRGB(46, 50, 60), OutdoorAmbient = Color3.fromRGB(46, 50, 62), Brightness = 0.25 },
-	night = { Ambient = Color3.fromRGB(20, 23, 32), OutdoorAmbient = Color3.fromRGB(18, 21, 32), Brightness = 0.08 },
+	day = { Ambient = Color3.fromRGB(64, 69, 82), OutdoorAmbient = Color3.fromRGB(62, 67, 82), Brightness = 0.25 },
+	night = { Ambient = Color3.fromRGB(36, 40, 52), OutdoorAmbient = Color3.fromRGB(32, 36, 50), Brightness = 0.08 },
 }
 local function setMood(name: string, seconds: number)
 	if seconds <= 0 then
@@ -257,23 +257,23 @@ function NightCycle.start(house)
 
 	local function objectiveText(): string
 		if objective == "supplies" then
-			return ("Collect supply crates  %d / %d"):format(progress, goal)
+			return ("เก็บลังเสบียง  %d / %d"):format(progress, goal)
 		elseif objective == "power" then
 			local rooms = {}
 			for room in brokenFuses do
 				table.insert(rooms, HouseDecor.THEMES[room].name)
 			end
 			table.sort(rooms)
-			local where = if #rooms > 0 then "\nHumming in: " .. table.concat(rooms, ", ") else ""
-			return ("Fix the fuse boxes  %d / %d%s"):format(progress, goal, where)
+			local where = if #rooms > 0 then "\nได้ยินเสียงไฟช็อตที่: " .. table.concat(rooms, ", ") else ""
+			return ("ซ่อมกล่องไฟ  %d / %d%s"):format(progress, goal, where)
 		elseif stage == "out" then
-			return "The front door is open: walk out into the dark"
+			return "ประตูหน้าเปิดแล้ว เดินออกไปเลย"
 		elseif stage == "door" then
-			return "You have the key: unlock the FRONT DOOR in the hall"
+			return "ได้กุญแจแล้ว ไปไขประตูหน้าในโถง"
 		elseif stage == "key" then
-			return "The lion has opened its mouth: take the key from its tongue"
+			return "สิงโตอ้าปากแล้ว หยิบกุญแจจากลิ้นของมัน"
 		end
-		return ("Find the relics in the mansion and set them on the stands before the lion in the hall  %d / %d"):format(relicsPlaced, #RELICS)
+		return ("หาของเก่าในคฤหาสน์ แล้ววางบนแท่นหน้าสิงโตในโถง  %d / %d"):format(relicsPlaced, #RELICS)
 	end
 
 	local function pushState()
@@ -322,7 +322,7 @@ function NightCycle.start(house)
 		downsThisNight += 1
 		telemetry.event("down", player, { node = HouseGraph.nodeAt(graph, root.Position - origin, 2.6) or 0 })
 		player:SetAttribute("Downed", true) -- PlayerKit freezes movement and switches the light off
-		local p = prompt(root, "Revive", player.DisplayName, REVIVE_SECONDS)
+		local p = prompt(root, "ช่วยเพื่อน", player.DisplayName, REVIVE_SECONDS)
 		p.Triggered:Connect(function(by: Player)
 			if by ~= player and not downed[by] then
 				revive(player)
@@ -391,7 +391,7 @@ function NightCycle.start(house)
 			crate.Color = Color3.fromRGB(170, 125, 60)
 			crate.Material = Enum.Material.WoodPlanks
 			dress(crate, "Crate", CFrame.new(0, -0.95, 0))
-			local p = prompt(crate, "Collect", "Supply crate", 0.6)
+			local p = prompt(crate, "เก็บ", "ลังเสบียง", 0.6)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or not crate.Parent then
 					return
@@ -574,7 +574,7 @@ function NightCycle.start(house)
 				end
 				calm()
 			end
-			local p = prompt(box, "Fix fuse", "Fuse box", 2.5)
+			local p = prompt(box, "ซ่อม", "กล่องไฟ", 2.5)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or fixed then
 					return
@@ -718,7 +718,7 @@ function NightCycle.start(house)
 		if not anchor or doorPrompt then
 			return
 		end
-		doorPrompt = prompt(anchor, "Unlock", "Front door", 1.5)
+		doorPrompt = prompt(anchor, "ไขกุญแจ", "ประตูหน้า", 1.5)
 		doorPrompt.MaxActivationDistance = 12
 		doorPrompt.Triggered:Connect(function(by: Player)
 			if phase == "Night" and stage == "door" and not downed[by] and by:GetAttribute("HasKey") then
@@ -770,7 +770,7 @@ function NightCycle.start(house)
 		glow.Range = 10
 		glow.Brightness = 1.2
 		glow.Parent = key
-		local p = prompt(key, "Take key", "Old brass key", 1)
+		local p = prompt(key, "หยิบกุญแจ", "กุญแจทองเหลืองเก่า", 1)
 		p.Triggered:Connect(function(by: Player)
 			if phase ~= "Night" or downed[by] or keyTaken then
 				return
@@ -796,7 +796,7 @@ function NightCycle.start(house)
 		for _, index in indices do
 			local room = table.remove(candidates, rng:NextInteger(1, #candidates))
 			local relic = relicPart(index, floorPoint(room, 0), rng:NextNumber(0, 360))
-			local p = prompt(relic, "Take", RELICS[index], 0.8)
+			local p = prompt(relic, "หยิบ", RELICS[index], 0.8)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or not relic.Parent then
 					return
@@ -815,7 +815,7 @@ function NightCycle.start(house)
 		for i = 1, HouseDecor.SOCKETS do
 			local socket = lionGate and lionGate:FindFirstChild("Socket" .. i)
 			if socket then
-				local p = prompt(socket, "Place relic", "Empty stand", 0.8)
+				local p = prompt(socket, "วางของเก่า", "แท่นว่าง", 0.8)
 				p.Triggered:Connect(function(by: Player)
 					local held = carried[by]
 					if phase ~= "Night" or downed[by] or stage ~= "relics" or not p.Enabled or not held or #held == 0 then
