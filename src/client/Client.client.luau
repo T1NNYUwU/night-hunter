@@ -26,6 +26,7 @@ local Consent = require(script.Parent:WaitForChild("Consent"))
 local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
 local SurveyCode = require(script.Parent:WaitForChild("SurveyCode"))
 local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
+local TorchArm = require(script.Parent:WaitForChild("TorchArm"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
 local HunterAnim = require(script.Parent:WaitForChild("HunterAnim"))
 local Foley = require(script.Parent:WaitForChild("Foley"))
@@ -34,6 +35,7 @@ local state = Workspace:WaitForChild("NightHunterState")
 
 player.CameraMode = Enum.CameraMode.LockFirstPerson
 FlashlightBeam.start() -- the light follows the camera, not the swinging hand
+task.spawn(TorchArm.start) -- and the arm holds the torch up to where you look
 -- The flashlight is a normal inventory item: Roblox's own hotbar shows it (press 1, or tap it).
 pcall(function()
 	game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)

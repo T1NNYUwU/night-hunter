@@ -8,6 +8,7 @@
 -- How LOUD a player is is not decided here: HunterService measures real movement speed.
 --
 -- Attributes on each Player (read by the HUD):
+--   Aim (Vector3: where a player looks, for the arm that holds the torch)
 --   Stance ("walk"|"sprint"|"crouch"), Stamina (0..1), Flashlight (bool), Battery (0..1), Downed (bool)
 
 local Players = game:GetService("Players")
@@ -84,10 +85,16 @@ function PlayerKit.start(hooks)
 	local stanceRemote = Instance.new("RemoteEvent")
 	stanceRemote.Name = "SetStance"
 	stanceRemote.Parent = remotes
+	-- Where a player with a flashlight looks: every client turns that player's arm there (TorchArm). Only for show:
+	-- nothing on the server reads it, so a client that lies about it gains nothing.
+	local aimRemote = Instance.new("UnreliableRemoteEvent")
+	aimRemote.Name = "SetAim"
+	aimRemote.Parent = remotes
 	remotes.Parent = ReplicatedStorage
 
 	local wanted = {} -- [Player] = stance the client asked for
 	local lastToggle = {}
+	local lastAim = {}
 
 	local function flashlightOf(player: Player): Tool?
 		local character = player.Character
@@ -188,11 +195,23 @@ function PlayerKit.start(hooks)
 	Players.PlayerRemoving:Connect(function(player)
 		wanted[player] = nil
 		lastToggle[player] = nil
+		lastAim[player] = nil
 	end)
 
 	stanceRemote.OnServerEvent:Connect(function(player, stance)
 		if type(stance) == "string" and STANCES[stance] then
 			wanted[player] = stance
+		end
+	end)
+
+	aimRemote.OnServerEvent:Connect(function(player, look)
+		local now = os.clock()
+		if now - (lastAim[player] or 0) < 0.08 or typeof(look) ~= "Vector3" then
+			return
+		end
+		if math.abs(look.Magnitude - 1) < 0.05 then -- (false for NaN too)
+			lastAim[player] = now
+			player:SetAttribute("Aim", look)
 		end
 	end)
 
