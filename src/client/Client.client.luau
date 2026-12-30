@@ -280,14 +280,47 @@ heartbeat:Play()
 
 local shakeUntil = 0
 local wasDown = false
+local caughtAt: number? = nil
+
+-- The moment you are caught: your eyes are pulled to its face, then everything goes black and you lie there.
+local CATCH_SECONDS = 1.2
+local FACE = 2.8 -- studs between your eyes and its face, at the least
+local function catchView(camera: Camera, hunterModel: Model?)
+	local t = os.clock() - (caughtAt :: number)
+	if t > CATCH_SECONDS or not hunterModel or not hunterModel.PrimaryPart then
+		caughtAt = nil
+		camera.FieldOfView = 70
+		flash.BackgroundColor3 = Color3.new(0, 0, 0)
+		flash.BackgroundTransparency = 0
+		local wake = TweenService:Create(flash, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 })
+		wake.Completed:Connect(function()
+			flash.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+		end)
+		wake:Play()
+		return
+	end
+	local bone = hunterModel:FindFirstChild("Head", true)
+	local face = if bone and bone:IsA("Bone") then bone.TransformedWorldCFrame.Position
+		elseif bone and bone:IsA("BasePart") then bone.Position
+		else hunterModel.PrimaryPart.Position
+	local eye = camera.CFrame.Position
+	local away = eye - face
+	if away.Magnitude < FACE then
+		eye = face + (if away.Magnitude > 0.1 then away.Unit else hunterModel:GetPivot().LookVector) * FACE
+	end
+	local turn = 1 - (1 - math.min(1, t / 0.18)) ^ 3 -- (your head is there in a fifth of a second)
+	camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(eye, face), turn)
+	camera.FieldOfView = 70 - 22 * turn
+end
 
 player:GetAttributeChangedSignal("Downed"):Connect(function()
 	local down = player:GetAttribute("Downed") == true
 	if down and not wasDown then
-		-- Jumpscare: red flash and a hard shake.
-		flash.BackgroundTransparency = 0.05
-		TweenService:Create(flash, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
+		-- Jumpscare: a short red flash, a hard shake, and the hunter's face (catchView).
+		flash.BackgroundTransparency = 0.45
+		TweenService:Create(flash, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
 		shakeUntil = os.clock() + 0.8
+		caughtAt = os.clock()
 		scare:Play()
 	end
 	wasDown = down
@@ -470,6 +503,10 @@ RunService:BindToRenderStep("NightHunterView", Enum.RenderPriority.Camera.Value 
 	heartbeat.PlaybackSpeed = 1 + closeness * 0.5
 	for _, f in vignette do
 		f.BackgroundTransparency = 1 - closeness * (0.55 + 0.25 * pulse)
+	end
+
+	if caughtAt then
+		catchView(camera, hunterModel)
 	end
 
 	-- Shake: jumpscare, or a light tremor when it is right next to you.

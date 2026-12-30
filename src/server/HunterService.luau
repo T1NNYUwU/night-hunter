@@ -37,6 +37,7 @@ local Sounds = require(Shared:WaitForChild("Sounds"))
 local TICK = 0.5
 local LISTEN_SECONDS = 1.0 -- pause in each room it reaches while searching
 local SEARCH_SECONDS = 1.2 -- opening a closet
+local CATCH_SECONDS = 1.2 -- it stays over whoever it caught (the length of the Catch movement)
 local CHARGE_MEMORY = 2.5 -- keeps rushing at the last precise sound this long
 local LURE_SECONDS = 6 -- a heard noise maker: it goes to check, deaf to other sounds except right next to it
 local CATCH_RADIUS = 3.5
@@ -232,6 +233,14 @@ function HunterService.start(house, hooks)
 		end
 		caught += 1
 		hunter.charge = nil
+		-- It turns on its victim and stays over them for a moment (the client shows that: CatchView).
+		local victim = getRoot(player)
+		local toward = victim and Vector3.new(victim.Position.X - hunter.pos.X, 0, victim.Position.Z - hunter.pos.Z)
+		if toward and toward.Magnitude > 0.1 then
+			hunter.facing = toward.Unit
+			model:PivotTo(CFrame.lookAt(hunter.pos, hunter.pos + hunter.facing))
+		end
+		hunter.holdUntil = os.clock() + CATCH_SECONDS
 		if hooks and hooks.onCaught then
 			hooks.onCaught(player)
 		end
@@ -522,6 +531,9 @@ function HunterService.start(house, hooks)
 	end
 
 	local function move(dt: number)
+		if os.clock() < (hunter.holdUntil or 0) then
+			return
+		end
 		if hunter.dwell > 0 then
 			hunter.dwell -= dt
 			if hunter.dwell <= 0 and hunter.dwellIsSearch then

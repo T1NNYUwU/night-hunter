@@ -91,6 +91,7 @@ function NightCycle.start(house)
 	local rng = Random.new()
 	local downed = {} -- [Player] = ProximityPrompt
 	local endNight -- forward declaration
+	local lastDownAt: number? = nil -- when nobody was left standing
 
 	local phase = "Waiting"
 	local night = 1
@@ -1056,7 +1057,12 @@ function NightCycle.start(house)
 				end
 			end
 			if present > 0 and standing == 0 then
-				endNight("Fail")
+				lastDownAt = lastDownAt or now
+				if now - lastDownAt >= 1.2 then -- (the last one caught sees its face before the hunter is put away)
+					endNight("Fail")
+				end
+			else
+				lastDownAt = nil
 			end
 		elseif phase == "Report" and now >= phaseEndsAt then
 			if result == "Win" then

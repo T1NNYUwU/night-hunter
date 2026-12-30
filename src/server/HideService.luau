@@ -15,7 +15,8 @@
 -- One player per spot. A hidden player is invisible, anchored, and their flashlight is off.
 --
 -- Player attributes: Hidden (node id, 0 = not hidden), HideKind ("wardrobe"|"table"),
---   HideEye (CFrame for the client camera), Breath (0..1), HoldingBreath (bool), Suspicion (0..1)
+--   HideEye (CFrame for the client camera), Breath (0..1), HoldingBreath (bool), Suspicion (0..1),
+--   BreathHeard (bool: the hunter is in this room, so it hears you breathe)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -182,6 +183,7 @@ function HideService.start(ctx)
 		player:SetAttribute("Hidden", 0)
 		player:SetAttribute("HideKind", "")
 		player:SetAttribute("Suspicion", 0)
+		player:SetAttribute("BreathHeard", false)
 		wantsHold[player] = nil
 		setBreath(player, false)
 
@@ -316,6 +318,7 @@ function HideService.start(ctx)
 				hunter.emitSound(spot.room, nil, "breath", nil, player) -- it hears that someone is in here, not where
 			end
 			player:SetAttribute("Breath", breath)
+			player:SetAttribute("BreathHeard", awake and hunterRoom == spot.room) -- (the big "hold your breath" sign)
 			player:SetAttribute("Suspicion", if awake then hunter.suspicionAt(player, node) else 0)
 		end
 	end)

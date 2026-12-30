@@ -8,12 +8,15 @@
 --            and the hunter's suspicion of this spot (its real belief)
 --   keys     E to get out (phone: the small button). On a phone the stock touch controls and the
 --            hotbar are hidden while you hide; text is Thai.
--- Players attributes read: Hidden, HideKind, HideEye, Breath, HoldingBreath, Suspicion.
+--   sign     a big SPACE key the moment the hunter is in your room and you are breathing
+-- Players attributes read: Hidden, HideKind, HideEye, Breath, HoldingBreath, BreathHeard, Suspicion.
 
 local ContextActionService = game:GetService("ContextActionService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+
+local Acoustics = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Acoustics"))
 
 local HideView = {}
 
@@ -173,6 +176,23 @@ function HideView.mount(gui: ScreenGui, player: Player, remotes: Folder)
 		remotes:WaitForChild("Unhide"):FireServer()
 	end)
 
+	-- The sign: a key you cannot miss, beating like a heart, in the middle of the gap you look through.
+	local sign = frame(root, { size = UDim2.fromOffset(330, 104), pos = UDim2.fromScale(0.5, 0.62), anchor = Vector2.new(0.5, 0.5), transparency = 1, z = 8 })
+	sign.Visible = false
+	local signScale = Instance.new("UIScale")
+	signScale.Parent = sign
+	local key = frame(sign, { size = UDim2.new(1, -90, 0, 52), pos = UDim2.fromScale(0.5, 0), anchor = Vector2.new(0.5, 0), color = Color3.fromRGB(16, 13, 12), transparency = 0.15, z = 8 })
+	local keyCorner = Instance.new("UICorner")
+	keyCorner.CornerRadius = UDim.new(0, 6)
+	keyCorner.Parent = key
+	local keyEdge = Instance.new("UIStroke")
+	keyEdge.Color = Color3.fromRGB(205, 190, 160)
+	keyEdge.Thickness = 2
+	keyEdge.Parent = key
+	local keyName = text(key, { frame = UDim2.fromScale(1, 1), pos = UDim2.fromScale(0.5, 0), size = 26, color = Color3.fromRGB(235, 222, 195), text = "SPACE" })
+	keyName.ZIndex = 9
+	local signText = text(sign, { frame = UDim2.new(1, 0, 0, 40), pos = UDim2.new(0.5, 0, 0, 60), size = 26, color = Color3.fromRGB(235, 222, 195) })
+
 	-- The stock thumbstick, jump and action buttons do nothing in a wardrobe and cover the view.
 	local function setStockTouch(on: boolean)
 		if not touch then
@@ -317,12 +337,23 @@ function HideView.mount(gui: ScreenGui, player: Player, remotes: Folder)
 		breathFill.Size = UDim2.fromScale(breath, 1)
 		breathFill.BackgroundColor3 = if holding and breath < 0.3 then Color3.fromRGB(255, 120, 90) else Color3.fromRGB(140, 210, 255)
 		suspicionFill.Size = UDim2.fromScale(math.clamp(suspicion, 0, 1), 1)
+		local mustHold = player:GetAttribute("BreathHeard") == true and not holding
+		sign.Visible = mustHold
+		if mustHold then
+			local ready = breath >= Acoustics.BREATH.resume
+			key.Visible = ready and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+			keyName.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "A" else "SPACE"
+			signText.Text = if ready then "กดค้าง กลั้นหายใจ" else "หายใจให้ทันก่อน..."
+			signScale.Scale = if ready then 1 + 0.06 * math.abs(math.sin(os.clock() * 5)) else 0.9
+		end
 		warn.Text = if suspicion >= 0.85 then "มันกำลังมาที่นี่"
 			elseif holding and breath < 0.3 then "...กลั้นได้อีกไม่นาน"
 			elseif holding then "กำลังกลั้นหายใจ..."
 			else ""
 		local where = if kind == "table" then "ใต้โต๊ะ" else "ในตู้"
-		breathButton.BackgroundColor3 = if holding then Color3.fromRGB(70, 150, 210) else Color3.fromRGB(40, 90, 130)
+		breathButton.BackgroundColor3 = if holding then Color3.fromRGB(70, 150, 210)
+			elseif mustHold then Color3.fromRGB(150, 35, 35):Lerp(Color3.fromRGB(215, 70, 60), math.abs(math.sin(os.clock() * 5)))
+			else Color3.fromRGB(40, 90, 130)
 		hint.Text = if touch then ("ซ่อนอยู่%s   ·   ลากนิ้วเพื่อมอง"):format(where)
 			else ("ซ่อนอยู่%s   ·   E ออก   ·   กด SPACE ค้างเพื่อกลั้นหายใจ   ·   ขยับเมาส์เพื่อมอง"):format(where)
 		return true
