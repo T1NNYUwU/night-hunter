@@ -1,6 +1,7 @@
 --!nonstrict
 -- What the house sounds and feels like, on this client only.
---   music    menu / day / night / chase tracks that cross-fade (ids in Sounds.luau)
+--   music    menu / day / night / stalk / chase tracks that cross-fade (ids in Sounds.luau): stalk while the hunter is
+--            near, chase only while it is after someone and a few seconds longer
 --   fear     colour drains, the view tightens and blurs a little as the hunter gets close
 --   storm    lightning through the windows, thunder a moment later (nights only)
 --   storm    on RAINY nights: rain on the roof, lightning through the windows, thunder a moment later
@@ -15,8 +16,10 @@ local Workspace = game:GetService("Workspace")
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
 
 local BASE_FOV = 70
-local LEVELS = { menu = 0.55, day = 0.35, night = 0.5, chase = 0.75 }
+local LEVELS = { menu = 0.55, day = 0.35, night = 0.5, stalk = 0.6, chase = 0.75 }
 local FADE = 1.6 -- volume per second
+local CHASE_IN, CHASE_OUT = 6, 0.3 -- the chase breaks in at once and leaves slowly
+local CHASE_HOLD = 3 -- seconds it goes on after the hunter has lost you
 local RAINY = { [2] = true, [3] = true, [5] = true, [7] = true } -- the nights it rains
 
 local Atmosphere = {}
@@ -26,7 +29,7 @@ function Atmosphere.start(state: Instance, player: Player)
 	for name in LEVELS do
 		local s = Instance.new("Sound")
 		s.Name = "Music_" .. name
-		s.SoundId = if name == "night" then Sounds.ambience else Sounds[name]
+		s.SoundId = if name == "night" then Sounds.ambience else Sounds[name] or ""
 		s.Looped = true
 		s.Volume = 0
 		s:SetAttribute("Managed", true) -- peace mode does not touch these: update() sets their volume
@@ -58,6 +61,7 @@ function Atmosphere.start(state: Instance, player: Player)
 	blur.Parent = Lighting
 
 	local fear = 0
+	local chaseUntil = 0
 	local flash = 0
 
 	local function isQuietNight(): boolean
@@ -189,14 +193,22 @@ function Atmosphere.start(state: Instance, player: Player)
 	function atmosphere.update(dt: number, closeness: number, titleOpen: boolean)
 		local phase = state:GetAttribute("Phase")
 		local peace = state:GetAttribute("Peace") == true
-		local chased = closeness > 0.15 or state:GetAttribute("HunterMode") == "charge"
+		if state:GetAttribute("HunterMode") == "charge" then
+			chaseUntil = os.clock() + CHASE_HOLD
+		end
+		local near = closeness > 0.15
+		local chased = os.clock() < chaseUntil or (near and not Sounds.stalk)
 		local want = if titleOpen then "menu"
 			elseif peace then nil
-			elseif phase == "Night" then (if chased then "chase" else "night")
+			elseif phase == "Night" then (if chased then "chase" elseif near then "stalk" else "night")
 			else "day"
 		for name, s in tracks do
 			local target = if name == want then LEVELS[name] else 0
-			s.Volume += math.clamp(target - s.Volume, -FADE * dt, FADE * dt)
+			if name == "chase" and target > 0 and s.Volume == 0 then
+				s.TimePosition = 0 -- from its first blow
+			end
+			local up, down = if name == "chase" then CHASE_IN else FADE, if name == "chase" then CHASE_OUT else FADE
+			s.Volume += math.clamp(target - s.Volume, -down * dt, up * dt)
 		end
 
 		for name, bed in beds do

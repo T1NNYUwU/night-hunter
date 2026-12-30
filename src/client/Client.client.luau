@@ -27,6 +27,7 @@ local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
 local SurveyCode = require(script.Parent:WaitForChild("SurveyCode"))
 local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
+local HunterAnim = require(script.Parent:WaitForChild("HunterAnim"))
 local remotes = ReplicatedStorage:WaitForChild("NightHunterRemotes")
 local state = Workspace:WaitForChild("NightHunterState")
 
@@ -240,7 +241,7 @@ local function localSound(id: string, volume: number, looped: boolean): Sound
 end
 local atmosphere = Atmosphere.start(state, player)
 local heartbeat = localSound(Sounds.heartbeat, 0, true)
-local scare = localSound(Sounds.hunterGrowl, 2, false)
+local scare = localSound(Sounds.hunterCatch or Sounds.hunterGrowl, 2, false)
 
 -- Peace mode silences EVERY sound (music, heartbeat, footsteps, the flashlight click...). Roblox has no
 -- master volume, so each Sound is set to 0 (its own volume is remembered) and new ones are caught.
@@ -298,10 +299,81 @@ end)
 -- breathes, and the head twitches while it stands still listening.
 local hunterAnim = { phase = 0, lastPos = nil, speed = 0, twitch = CFrame.new(), nextTwitch = 0 }
 
+-- The skinned hunter: its movements (HunterAnim), its blows on the floor in time with them, its breath.
+local skinned = { model = nil, anim = nil, slam = nil, breath = nil, tear = nil, mode = nil, wall = nil, hall = nil }
+
+local function bodySound(root: BasePart, id: string?, volume: number, reach: number, looped: boolean): Sound?
+	if not id then
+		return nil
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume
+	s.Looped = looped
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 14
+	s.RollOffMaxDistance = reach
+	s.Parent = root
+	return s
+end
+
+-- In another room its blows come through the walls: the top is gone and the house answers them.
+local function throughWalls(root: BasePart): boolean
+	local house = Workspace:FindFirstChild("NightHunterHouse")
+	local origin = house and house:GetAttribute("Origin")
+	local camera = Workspace.CurrentCamera
+	if not origin or not camera then
+		return false
+	end
+	return HouseGraph.roomAt(root.Position - origin) ~= HouseGraph.roomAt(camera.CFrame.Position - origin)
+end
+
+local function dressHunter(model: Model, root: BasePart)
+	skinned.model = model
+	skinned.slam = bodySound(root, Sounds.hunterSlam, 1, 130, false)
+	skinned.breath = bodySound(root, Sounds.hunterBreath, 0.8, 45, true)
+	skinned.tear = bodySound(root, Sounds.hunterTear, 1.3, 80, false)
+	if skinned.slam then
+		skinned.wall = Instance.new("EqualizerSoundEffect")
+		skinned.wall.HighGain, skinned.wall.MidGain, skinned.wall.LowGain = -30, -12, 2
+		skinned.wall.Parent = skinned.slam
+		skinned.hall = Instance.new("ReverbSoundEffect")
+		skinned.hall.DecayTime, skinned.hall.WetLevel, skinned.hall.DryLevel = 2.2, -4, 0
+		skinned.hall.Parent = skinned.slam
+	end
+	skinned.anim = HunterAnim.new(model, function(strength)
+		local slam = skinned.slam
+		if slam then
+			local far = throughWalls(root)
+			skinned.wall.Enabled, skinned.hall.Enabled = far, far
+			slam.PlaybackSpeed = (1.12 - 0.12 * strength) * (0.94 + math.random() * 0.12)
+			if not peaceMuted then
+				slam.Volume = 1.6 * strength
+			end
+			slam:Play()
+		end
+	end)
+end
+
+local function watchCatch(p: Player)
+	p:GetAttributeChangedSignal("Downed"):Connect(function()
+		if p:GetAttribute("Downed") and skinned.anim then
+			skinned.anim.catch()
+		end
+	end)
+end
+Players.PlayerAdded:Connect(watchCatch)
+for _, p in Players:GetPlayers() do
+	watchCatch(p)
+end
+
 local function animateHunter(model: Model, dt: number)
 	local root = model.PrimaryPart
 	if not root then
 		return
+	end
+	if skinned.model ~= model then
+		dressHunter(model, root)
 	end
 	local pos = root.Position
 	if hunterAnim.lastPos and dt > 0 then
@@ -309,6 +381,20 @@ local function animateHunter(model: Model, dt: number)
 		hunterAnim.speed += (v - hunterAnim.speed) * math.min(1, dt * 8)
 	end
 	hunterAnim.lastPos = pos
+	if skinned.anim then
+		local mode = state:GetAttribute("HunterMode")
+		skinned.anim.update(dt, mode, hunterAnim.speed)
+		if mode == "search-closet" and skinned.mode ~= mode and skinned.tear then
+			skinned.tear:Play()
+		end
+		skinned.mode = mode
+		local breath = skinned.breath
+		local still = hunterAnim.speed < 1 and mode ~= "search-closet"
+		if breath and breath.Playing ~= still then
+			breath.Playing = still
+		end
+		return
+	end
 	local gait = math.clamp(hunterAnim.speed / 12, 0, 1.4)
 	hunterAnim.phase += dt * (2 + hunterAnim.speed * 0.45)
 	local s = math.sin(hunterAnim.phase)

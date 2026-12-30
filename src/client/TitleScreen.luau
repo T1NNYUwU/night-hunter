@@ -175,7 +175,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 			owned = true
 			camera.CameraType = Enum.CameraType.Scriptable
 			local t = os.clock() - camStart
-			local eye = origin + Vector3.new(-5 + math.sin(t * 0.09) * 5, 7.5 + math.sin(t * 0.13) * 0.5, 80 + math.sin(t * 0.06) * 2)
+			local eye = origin + Vector3.new(-5 + math.sin(t * 0.09) * 5, 7.5 + math.sin(t * 0.13) * 0.5, 68 + math.sin(t * 0.06) * 2)
 			camera.CFrame = CFrame.lookAt(eye, origin + Vector3.new(3, 9, 27))
 			camera.FieldOfView = 62
 		elseif owned then

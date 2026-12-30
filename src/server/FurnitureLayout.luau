@@ -31,11 +31,10 @@ local rooms = {}
 
 -- FLOOR 1 --------------------------------------------------------------------------------------------
 
-rooms[1] = function(f) -- Entrance Hall (72 x 92). Measured from (0, 10). Imperial stair at the back, the lion under its landing (z +17) with four stands before it, carpet from the front door.
-	f.rug(0, 65, 18, 34, RED, 0.1)
+rooms[1] = function(f) -- Entrance Hall (72 x 80). Measured from (0, 10). Imperial stair at the back, the lion under its landing (z +17) with four stands before it, the compass (z +43.6) before the front door.
 	for _, x in { -12, 12 } do
-		f.piece("pedestal", x, 78, 0)
-		f.piece("candelabra", x, 78, 0, { y = 3 })
+		f.piece("pedestal", x, 66, 0)
+		f.piece("candelabra", x, 66, 0, { y = 3 })
 	end
 	for _, x in { -16, 16 } do
 		f.piece("pedestal", x, 52, 0)
@@ -51,20 +50,20 @@ rooms[1] = function(f) -- Entrance Hall (72 x 92). Measured from (0, 10). Imperi
 		f.piece("standingCandelabra", sx * 13.5, 23, 0)
 	end
 	for _, x in { -32, 32 } do
-		f.piece("planter", x, 76, 0)
+		f.piece("planter", x, 64, 0)
 	end
 	f.wall("clock", "S", 25)
 	f.wall("clock", "S", -25)
 	f.art("N", -12, 2.8, 3.9, nil, { kind = "antlers", y = 11 })
 	f.art("N", 12, 4, 5, Color3.fromRGB(70, 50, 40))
 	for _, side in { "W", "E" } do -- under the galleries
-		for _, z in { 14, 50, 68 } do -- (the doors to the library and dining room are at z +31)
+		for _, z in { 14, 50, 59 } do -- (the doors to the library and dining room are at z +31)
 			f.art(side, z, 4, 5)
 		end
 	end
 	for _, s in { -1, 1 } do
-		f.piece("sofa", s * 33.4, 68, s * 90)
-		f.piece("gothicChair", s * 18, 79.9, 0) -- either side of the front door
+		f.piece("sofa", s * 33.4, 56, s * 90)
+		f.piece("gothicChair", s * 18, 67.9, 0) -- either side of the front door
 	end
 end
 
@@ -219,7 +218,7 @@ rooms[10] = function(f) -- Landing: the rear balcony (z -7..+5), the bowed landi
 		f.wall("chair", "S", x * 0.375)
 	end
 	for _, side in { "W", "E" } do
-		f.rug(if side == "W" then -31.5 else 31.5, 41, 6, 66, RED)
+		f.rug(if side == "W" then -31.5 else 31.5, 35, 6, 54, RED)
 		f.art(side, 38, 3, 4, Color3.fromRGB(70, 60, 50))
 	end
 	for _, x in { -20, 20 } do

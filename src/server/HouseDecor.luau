@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 51 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 52 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Where the last night's relics go. Local to the house.
 HouseDecor.LION_POS = V(0, 6.4, 26.75) -- the lion's head on the wall under the landing
@@ -313,7 +313,7 @@ end
 
 -- Where a room's ceiling light hangs: the middle of its rectangle (`center` can be a standing point instead).
 local function lightSpot(room): Vector3
-	return V((room.x0 + room.x1) / 2, room.floorY, if room.id == 10 then 70 else (room.z0 + room.z1) / 2) -- (the hall's hangs over the carpet, clear of the lion)
+	return V((room.x0 + room.x1) / 2, room.floorY, if room.id == 10 then 62 else (room.z0 + room.z1) / 2) -- (the hall's hangs over the open floor, clear of the lion)
 end
 
 -- Dark beams across the room every ~8 studs (along its shorter side), under the ceiling.
@@ -557,51 +557,55 @@ end
 
 ---------------------------------------------------------------- the hall
 
--- The front door the players escape through: one slab in the entrance gap, drawn on both faces.
--- NightCycle finds the Model "FrontDoor" (its PrimaryPart is the slab) and swings it open.
+-- The front door the players escape through: two carved leaves in the entrance gap (blender/02_quest/FrontDoor).
+-- NightCycle finds the Model "FrontDoor" and swings its Models LeafL and LeafR, whose pivots are their hinges.
 local function frontDoor(m, origin, seg)
 	local w, h = Geometry.doorSize(seg)
 	local door = Instance.new("Model")
 	door.Name = "FrontDoor"
-	local pos = origin + (if seg.axisX then V(seg.doorAt, seg.floorY + h / 2, seg.line) else V(seg.line, seg.floorY + h / 2, seg.doorAt))
-	local cf = CFrame.new(pos) * (if seg.axisX then CFrame.new() else CFrame.Angles(0, math.pi / 2, 0))
-	local slab = box(door, "DoorSlab", V(w + 0.1, h + 0.1, 0.5), cf, WOOD_DARK, Enum.Material.Wood)
-	for _, sz in { -1, 1 } do
-		for _, sx in { -1, 1 } do
-			for _, py in { -h / 4, h / 4 } do
-				box(door, "Panel", V(w / 2 - 1.2, h / 2 - 1.6, 0.12), cf * CFrame.new(sx * (w / 4), py, sz * 0.28), WOOD, Enum.Material.Wood, false)
+	local at = origin + (if seg.axisX then V(seg.doorAt, seg.floorY, seg.line) else V(seg.line, seg.floorY, seg.doorAt))
+	local foot = CFrame.new(at) * (if seg.axisX then CFrame.new() else CFrame.Angles(0, math.pi / 2, 0)) -- the room is on the -Z side
+	local art = HouseKit.libraryModel("House_FrontDoor")
+	for name, sx in { LeafL = -1, LeafR = 1 } do -- (LeafL stands at -X)
+		local leaf = Instance.new("Model")
+		leaf.Name = name
+		local slab = box(leaf, "DoorSlab", V(w / 2, h, 0.5), foot * CFrame.new(sx * w / 4, h / 2, 0), WOOD_DARK, Enum.Material.Wood)
+		if art then
+			slab.Transparency = 1
+			for _, p in art:GetChildren() do
+				if p:IsA("BasePart") and p.Name:find(if sx < 0 then "DoorLeft" else "DoorRight") then
+					local c = p:Clone()
+					c.CFrame = foot * p.CFrame
+					c.Parent = leaf
+				end
 			end
 		end
-		for _, y in { -h / 2 + 1.5, h / 2 - 1.5 } do
-			box(door, "Strap", V(w - 0.6, 0.45, 0.18), cf * CFrame.new(0, y, sz * 0.3), HouseKit.METAL, Enum.Material.Metal, false)
-		end
-		for _, sx in { -1, 1 } do
-			box(door, "Ring", V(0.2, 1.4, 1.4), cf * CFrame.new(sx * 0.65, -0.5, sz * 0.5), HouseKit.BRASS, Enum.Material.Metal, false)
+		leaf.PrimaryPart = slab
+		slab.PivotOffset = CFrame.new(sx * w / 4, -h / 2, 0)
+		leaf.Parent = door
+	end
+	if art then
+		for _, p in art:GetChildren() do
+			if p:IsA("BasePart") and p.Name:find("DoorFrame") then
+				local c = p:Clone()
+				c.CFrame = foot * p.CFrame
+				c.Parent = m
+			end
 		end
 	end
-	local anchor = box(door, "DoorPrompt", V(0.5, 0.5, 0.5), cf * CFrame.new(0, -h / 2 + 3, -1.4), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
+	local anchor = box(door, "DoorPrompt", V(0.5, 0.5, 0.5), foot * CFrame.new(0, 3, -1.4), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, false)
 	anchor.Transparency = 1
 	anchor.CanQuery = false
-	door.PrimaryPart = slab
-	door.WorldPivot = cf
 	door.Parent = m
-	-- behind it nothing but the dark: a black chamber deep enough for the door to swing out into. Walk in and you are out
+	-- behind it nothing but the dark: a black chamber deep enough for the leaves to swing out into. Walk in and you are out
 	-- (NightCycle listens to ExitTrigger).
-	for _, w2 in { { V(14, h + 1, 1), V(-1, h / 2, 13.5) }, { V(1, h + 1, 13), V(-8.5, h / 2, 7) }, { V(1, h + 1, 13), V(6.5, h / 2, 7) }, { V(16, 1, 14), V(-1, h + 1, 7.05) }, { V(16, 1, 13.5), V(-1, -0.5, 7.27) } } do
-		box(m, "Dark", w2[1], cf * CFrame.new(w2[2] - V(0, h / 2, 0)), Color3.new(0, 0, 0), Enum.Material.Neon).CastShadow = false -- (Neon: black in any light)
+	for _, w2 in { { V(14, h + 1, 1), V(0, h / 2, 13.5) }, { V(1, h + 1, 13), V(-7, h / 2, 7) }, { V(1, h + 1, 13), V(7, h / 2, 7) }, { V(16, 1, 14), V(0, h + 1, 7.05) }, { V(16, 1, 13.5), V(0, -0.5, 7.27) } } do
+		box(m, "Dark", w2[1], foot * CFrame.new(w2[2]), Color3.new(0, 0, 0), Enum.Material.Neon).CastShadow = false -- (Neon: black in any light)
 	end
-	local exit = box(m, "ExitTrigger", V(w + 3, h, 1), cf * CFrame.new(0, 0, 4.5), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, false)
+	local exit = box(m, "ExitTrigger", V(w + 3, h, 1), foot * CFrame.new(0, h / 2, 5.5), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, false)
 	exit.Transparency = 1
 	exit.CanQuery = false
 	exit.CanTouch = true
-	-- a heavy stone frame around it
-	local stone = Color3.fromRGB(96, 80, 66)
-	local frameCF = cf * CFrame.new(0, -h / 2, 0)
-	for _, sx in { -1, 1 } do
-		box(m, "DoorFrame", V(1.4, h + 1, 2), frameCF * CFrame.new(sx * (w / 2 + 0.65), (h + 1) / 2, 0), stone, Enum.Material.Sandstone, false)
-	end
-	box(m, "DoorFrame", V(w + 3.6, 1.4, 2.1), frameCF * CFrame.new(0, h + 0.65, 0), stone, Enum.Material.Sandstone, false)
-	box(m, "DoorFrameKey", V(1.6, 2.2, 2.2), frameCF * CFrame.new(0, h + 1, 0), stone:Lerp(Color3.new(1, 1, 1), 0.1), Enum.Material.Sandstone, false)
 end
 
 -- The hall's centrepiece: a bronze lion's head on the round wall under the landing, looking at the front door, and four
@@ -697,9 +701,9 @@ local function lionGate(shell, origin)
 	local tiles = Instance.new("Model")
 	tiles.Name = "Checker floor"
 	for ix = 0, 8 do
-		for iz = 0, 11 do
+		for iz = 0, 9 do
 			if (ix + iz) % 2 == 0 then
-				local tile = box(tiles, "Tile", V(8, 0.05, math.min(8, 92 - iz * 8)), CFrame.new(origin + V(-36 + ix * 8 + 4, 0.025, iz * 8 + math.min(8, 92 - iz * 8) / 2)), Color3.fromRGB(64, 64, 70), Enum.Material.Marble, false)
+				local tile = box(tiles, "Tile", V(8, 0.05, 8), CFrame.new(origin + V(-36 + ix * 8 + 4, 0.025, iz * 8 + 4)), Color3.fromRGB(64, 64, 70), Enum.Material.Marble, false)
 				tile.CanQuery = false
 				tile.CastShadow = false
 			end
@@ -713,9 +717,9 @@ local function lionGate(shell, origin)
 	local arcade = Instance.new("Model")
 	arcade.Name = "Gallery beams"
 	for _, sx in { -1, 1 } do
-		box(arcade, "GalleryBeam", V(1, 1.4, 72), CFrame.new(origin + V(sx * 27, LEVEL - 0.9, 48)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
+		box(arcade, "GalleryBeam", V(1, 1.4, 60), CFrame.new(origin + V(sx * 27, LEVEL - 0.9, 42)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
 	end
-	box(arcade, "GalleryBeam", V(55, 1.4, 1), CFrame.new(origin + V(0, LEVEL - 0.9, 84)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
+	box(arcade, "GalleryBeam", V(55, 1.4, 1), CFrame.new(origin + V(0, LEVEL - 0.9, 72)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
 	box(arcade, "GalleryBeam", V(20, 1.4, 1), CFrame.new(origin + V(-17, LEVEL - 0.9, 12)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
 	box(arcade, "GalleryBeam", V(20, 1.4, 1), CFrame.new(origin + V(17, LEVEL - 0.9, 12)), Color3.fromRGB(44, 28, 20), Enum.Material.Wood, false)
 	arcade.Parent = shell

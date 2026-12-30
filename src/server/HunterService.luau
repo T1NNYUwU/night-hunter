@@ -84,14 +84,14 @@ local function buildHunterModel(parent)
 	steps.Name = "Steps"
 	steps.SoundId = Sounds.hunterSteps
 	steps.Looped = true
-	steps.Volume = 2.2
+	steps.Volume = if Sounds.hunterSlam then 0 else 2.2 -- then each blow is played by the clients, in time with the walk
 	steps.RollOffMode = Enum.RollOffMode.InverseTapered
 	steps.RollOffMinDistance = 16
 	steps.RollOffMaxDistance = 130
 	steps.Parent = root
 	local growl = Instance.new("Sound")
 	growl.Name = "Growl"
-	growl.SoundId = Sounds.hunterGrowl
+	growl.SoundId = Sounds.hunterScream or Sounds.hunterGrowl
 	growl.Volume = 1.5
 	growl.RollOffMinDistance = 10
 	growl.RollOffMaxDistance = 90

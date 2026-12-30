@@ -2,7 +2,22 @@
 -- Every sound the game plays, in one place. All are free Creator Store audio (see docs/assets.md
 -- for sources). If one does not play in your place (audio privacy) or you dislike it, swap the id here.
 
-return {
+-- Our own sounds, made by audio/make.py. Upload audio/NAME.ogg, then put its id here; while an id is nil the
+-- game keeps the sound it had.
+local own: { [string]: string? } = {
+	menu = nil, -- music_lobby: the title now, the lobby later; it may run for ten minutes under people talking
+	day = nil, -- music_day: a quiet hour, the theme half remembered
+	ambience = nil, -- music_night: walking the dark house, hardly music
+	stalk = nil, -- music_stalk: the hunter is near and does not know
+	chase = nil, -- music_chase: it is after you
+	hunterSlam = nil, -- hunter_slam: one hand comes down, in time with the walk
+	hunterBreath = nil, -- hunter_breath: looped on the hunter while it sleeps or listens
+	hunterScream = nil, -- hunter_scream: it has heard you
+	hunterTear = nil, -- hunter_growl: it tears a hiding place open
+	hunterCatch = nil, -- hunter_catch: it has you
+}
+
+local Sounds: { [string]: string } = {
 	ambience = "rbxassetid://138890398994853", -- "Horror Cinematic Dark Scary Ambience" (DistrokidOfficial), looped at night
 	heartbeat = "rbxassetid://9043365842", -- "HEARTBEAT 02 96BPM" (APM Music), louder as the hunter gets close
 	hunterSteps = "rbxassetid://9114166413", -- "Dragon Footsteps 23" (Pro Sound Effects), heavy steps on the hunter
@@ -22,3 +37,7 @@ return {
 	hearth = "rbxassetid://9112780193", -- "Fireplace Constant Burning Flame 1" (Pro Sound Effects), looped on every lit fireplace
 	hunterGrowl = "rbxassetid://2184044761", -- "Monster Growl" (Freesound, ztrees1), when it charges and when it catches you
 }
+for name, id in own do
+	Sounds[name] = id
+end
+return Sounds

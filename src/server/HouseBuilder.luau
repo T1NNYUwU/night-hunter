@@ -51,9 +51,9 @@ local RAILS = {
 	{ -27, 12, -7.3, 12, LEVEL },
 	{ 7.3, 12, 27, 12, LEVEL },
 	-- the galleries round the hall: both sides and across the front
-	{ -27, 12, -27, 84, LEVEL },
-	{ 27, 12, 27, 84, LEVEL },
-	{ -27, 84, 27, 84, LEVEL },
+	{ -27, 12, -27, 72, LEVEL },
+	{ 27, 12, 27, 72, LEVEL },
+	{ -27, 72, 27, 72, LEVEL },
 	-- the servants' back stair: the hole in the servants' hall (top reached from the north end) ...
 	{ 62, -45, 62, -25, 0 },
 	{ 62, -25, 71, -25, 0 },
@@ -602,7 +602,7 @@ function HouseBuilder.build(graph, opts)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = V(5, 0.4, 5)
-	spawn.Position = ORIGIN + V(0, 0.2, 84) -- in the open front of the hall, inside the front door
+	spawn.Position = ORIGIN + V(0, 0.2, 73) -- in the open front of the hall, inside the front door
 	spawn.Color = Color3.fromRGB(70, 110, 160)
 	spawn.Transparency = 0.6
 	spawn.Parent = root

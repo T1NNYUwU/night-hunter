@@ -53,7 +53,7 @@ local STEP_RISE = 1
 -- hunter makes its lair in.
 local ROOM_DEFS = {
 	-- floor 1 (level 0)
-	{ name = "Entrance Hall", level = 0, x0 = -36, z0 = 0, x1 = 36, z1 = 92, anchor = { 0, 10 } }, -- (measured from under the balcony: the stairs stand in the middle)
+	{ name = "Entrance Hall", level = 0, x0 = -36, z0 = 0, x1 = 36, z1 = 80, anchor = { 0, 10 } }, -- (measured from under the balcony: the stairs stand in the middle)
 	{ name = "Library", level = 0, x0 = -72, z0 = 20, x1 = -36, z1 = 48, holes = { { x0 = -64, z0 = 21, x1 = -44, z1 = 29 } } },
 	{ name = "Dining Room", level = 0, x0 = 36, z0 = 20, x1 = 72, z1 = 48 },
 	{ name = "Study", level = 0, x0 = -72, z0 = 0, x1 = -36, z1 = 20 },
@@ -63,9 +63,9 @@ local ROOM_DEFS = {
 	{ name = "Servants' Hall", level = 0, x0 = 22, z0 = -54, x1 = 72, z1 = -16, holes = { { x0 = 62, z0 = -45, x1 = 71, z1 = -25 } } },
 	{ name = "Main Corridor", level = 0, x0 = -72, z0 = -16, x1 = 72, z1 = 0, kind = "passage" },
 	-- floor 2 (level 1)
-	{ name = "Landing", level = 1, x0 = -36, z0 = 0, x1 = 36, z1 = 92, anchor = { 0, 7 }, kind = "passage",
+	{ name = "Landing", level = 1, x0 = -36, z0 = 0, x1 = 36, z1 = 80, anchor = { 0, 7 }, kind = "passage",
 		-- the balcony along the back of the hall and a narrow gallery down each side; the rest is open to the hall
-		holes = { { x0 = -27, z0 = 12, x1 = 27, z1 = 84 } } },
+		holes = { { x0 = -27, z0 = 12, x1 = 27, z1 = 72 } } },
 	{ name = "Upper Corridor", level = 1, x0 = -72, z0 = -16, x1 = 72, z1 = 0, kind = "passage" },
 	{ name = "Nursery", level = 1, x0 = -72, z0 = 0, x1 = -36, z1 = 20 }, -- (the small room next to the lady's)
 	{ name = "Lady's Bedroom", level = 1, x0 = -72, z0 = 20, x1 = -36, z1 = 48 },

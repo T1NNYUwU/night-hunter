@@ -33,6 +33,7 @@ local Config = require(script.Parent.Config)
 local Telemetry = require(script.Parent.Telemetry)
 local HouseDecor = require(script.Parent.HouseDecor)
 local HouseGeometry = require(script.Parent.HouseGeometry)
+local HouseKit = require(script.Parent.HouseKit)
 local HunterService = require(script.Parent.HunterService)
 local PlayerKit = require(script.Parent.PlayerKit)
 local Economy = require(script.Parent.Economy)
@@ -235,8 +236,14 @@ function NightCycle.start(house)
 	local objectiveFolder = Instance.new("Folder")
 	objectiveFolder.Name = "Objectives"
 	objectiveFolder.Parent = house.root
-	local frontDoor = house.root:FindFirstChild("FrontDoor", true) -- a Model; its PrimaryPart is the slab
-	local frontDoorHome = if frontDoor then frontDoor:GetPivot() else nil
+	local frontDoor = house.root:FindFirstChild("FrontDoor", true) -- a Model holding the Models LeafL and LeafR (pivot = hinge)
+	local leafHome = {} -- [leaf] = where it stands when shut
+	for _, name in { "LeafL", "LeafR" } do
+		local leaf = frontDoor and frontDoor:FindFirstChild(name)
+		if leaf then
+			leafHome[leaf] = leaf:GetPivot()
+		end
+	end
 	local lionGate = house.root:FindFirstChild("LionGate", true)
 	local jaw = lionGate and lionGate:FindFirstChild("Jaw")
 	local jawHome = if jaw then jaw:GetPivot() else nil
@@ -352,16 +359,32 @@ function NightCycle.start(house)
 		return origin + Vector3.new(r.center.X + rng:NextNumber(-sx, sx), r.floorY + lift, r.center.Z + rng:NextNumber(-sz, sz))
 	end
 
+	-- Puts the sculpted model NH_<name> (AssetLibrary) in the place of a plain part, which stays as the invisible thing
+	-- you bump into and press E on. `offset`: from the part's middle to the model's origin. Without the library the part shows.
+	local function dress(part: Part, name: string, offset: CFrame): Model?
+		local template = HouseKit.libraryModel("NH_" .. name)
+		if not template then
+			return nil
+		end
+		local art = template:Clone()
+		art.Name = "Art"
+		art:PivotTo(part.CFrame * offset)
+		art.Parent = part
+		part.Transparency = 1
+		return art
+	end
+
 	local function spawnCrates(count: number)
 		for _ = 1, count do
 			local room = randomRoom(1)
 			local crate = Instance.new("Part")
 			crate.Name = "Crate"
 			crate.Anchored = true
-			crate.Size = Vector3.new(2, 2, 2)
-			crate.Position = floorPoint(room, 1)
+			crate.Size = Vector3.new(2.6, 1.9, 1.7)
+			crate.CFrame = CFrame.new(floorPoint(room, 0.95)) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
 			crate.Color = Color3.fromRGB(170, 125, 60)
 			crate.Material = Enum.Material.WoodPlanks
+			dress(crate, "Crate", CFrame.new(0, -0.95, 0))
 			local p = prompt(crate, "Collect", "Supply crate", 0.6)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or not crate.Parent then
@@ -442,12 +465,19 @@ function NightCycle.start(house)
 			box.CFrame = CFrame.lookAt(wallPoint, wallPoint + wall.normal) -- face into the room
 			box.Color = Color3.fromRGB(70, 74, 80)
 			box.Material = Enum.Material.DiamondPlate
+			local art = dress(box, "FuseBox", CFrame.new(0, 0, 0.15)) -- (its back sinks into the wall)
 			local lamp = Instance.new("Part")
 			lamp.Name = "Lamp"
 			lamp.Anchored = true
 			lamp.CanCollide = false
 			lamp.Size = Vector3.new(0.55, 0.55, 0.3)
 			lamp.CFrame = box.CFrame * CFrame.new(0, 0.75, -0.4)
+			local bulb = art and art:FindFirstChild("LampGlowRed", true)
+			if bulb then -- the red lamp on top of the model
+				lamp.Size = bulb.Size
+				lamp.CFrame = bulb.CFrame
+				bulb:Destroy()
+			end
 			lamp.Color = Color3.fromRGB(255, 40, 40)
 			lamp.Material = Enum.Material.Neon
 			lamp.Parent = box
@@ -456,33 +486,87 @@ function NightCycle.start(house)
 			glow.Range = 20
 			glow.Brightness = 3
 			glow.Parent = lamp
+			-- the short circuit: a shower of sparks and two bolts that jump over the box whenever it arcs (see `spit` below)
+			local core = Instance.new("Attachment")
+			core.Position = Vector3.new(0, 0, -0.45)
+			core.Parent = box
 			local sparks = Instance.new("ParticleEmitter")
-			sparks.Color = ColorSequence.new(Color3.fromRGB(255, 214, 150))
+			sparks.Color = ColorSequence.new(Color3.fromRGB(190, 225, 255), Color3.fromRGB(255, 190, 110))
 			sparks.LightEmission = 1
-			sparks.Size = NumberSequence.new(0.12, 0)
-			sparks.Lifetime = NumberRange.new(0.3, 0.7)
-			sparks.Speed = NumberRange.new(4, 9)
-			sparks.SpreadAngle = Vector2.new(50, 50)
+			sparks.LightInfluence = 0
+			sparks.Size = NumberSequence.new(0.14, 0)
+			sparks.Lifetime = NumberRange.new(0.3, 0.8)
+			sparks.Speed = NumberRange.new(5, 11)
+			sparks.SpreadAngle = Vector2.new(55, 55)
 			sparks.Acceleration = Vector3.new(0, -28, 0)
 			sparks.EmissionDirection = Enum.NormalId.Front
-			sparks.Rate = 7
+			sparks.Rate = 5
 			sparks.Parent = box
+			local flash = Instance.new("PointLight")
+			flash.Color = Color3.fromRGB(150, 200, 255)
+			flash.Range = 24
+			flash.Brightness = 0
+			flash.Parent = core
+			local bolts = {}
+			for i = 1, 2 do
+				local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+				from.Parent, to.Parent = box, box
+				local bolt = Instance.new("Beam")
+				bolt.Attachment0, bolt.Attachment1 = from, to
+				bolt.Color = ColorSequence.new(Color3.fromRGB(200, 230, 255))
+				bolt.LightEmission = 1
+				bolt.LightInfluence = 0
+				bolt.Brightness = 4
+				bolt.FaceCamera = true
+				bolt.Segments = 12
+				bolt.Width0, bolt.Width1 = 0.1, 0.05
+				bolt.Transparency = NumberSequence.new(0)
+				bolt.Enabled = false
+				bolt.Parent = box
+				bolts[i] = bolt
+			end
 			-- Only players hear these: the hunter reacts to emitSound, never to a Sound instance.
 			local function sound(id: string, volume: number, reach: number): Sound
 				local s = Instance.new("Sound")
 				s.SoundId = id
 				s.Volume = volume
 				s.RollOffMode = Enum.RollOffMode.InverseTapered
-				s.RollOffMinDistance = 8
+				s.RollOffMinDistance = 5
 				s.RollOffMaxDistance = reach
 				s.Parent = box
 				return s
 			end
-			local hum = sound(Sounds.fuseHum, 1.2, 70)
+			-- quiet, and only for whoever is near: it leads the last steps, the objective text names the room
+			local hum = sound(Sounds.fuseHum, 0.35, 32)
 			hum.Looped = true
-			local arc = sound(Sounds.fuseArc, 1, 90)
-			local click = sound(Sounds.fuseFixed, 1.5, 60)
+			local arc = sound(Sounds.fuseArc, 0.55, 40)
+			local click = sound(Sounds.fuseFixed, 1, 50)
 			local fixed = false
+			local function calm()
+				flash.Brightness = 0
+				for _, bolt in bolts do
+					bolt.Enabled = false
+				end
+			end
+			local function spit()
+				arc.PlaybackSpeed = rng:NextNumber(0.9, 1.15)
+				arc:Play()
+				sparks:Emit(24)
+				for _ = 1, 6 do
+					if fixed or not box.Parent then
+						break
+					end
+					flash.Brightness = rng:NextNumber(2, 6)
+					for _, bolt in bolts do
+						bolt.Enabled = rng:NextNumber() < 0.75
+						bolt.Attachment0.Position = Vector3.new(rng:NextNumber(-0.8, 0.8), rng:NextNumber(-1, 1), -0.4)
+						bolt.Attachment1.Position = Vector3.new(rng:NextNumber(-1.3, 1.3), rng:NextNumber(-1.6, 1.6), rng:NextNumber(-1.1, -0.2))
+						bolt.CurveSize0, bolt.CurveSize1 = rng:NextNumber(-1.2, 1.2), rng:NextNumber(-1.2, 1.2)
+					end
+					task.wait(0.06)
+				end
+				calm()
+			end
 			local p = prompt(box, "Fix fuse", "Fuse box", 2.5)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or fixed then
@@ -492,6 +576,7 @@ function NightCycle.start(house)
 				p.Enabled = false
 				brokenFuses[room] = nil
 				sparks.Enabled = false
+				calm()
 				hum:Stop()
 				arc:Stop()
 				click:Play()
@@ -503,14 +588,14 @@ function NightCycle.start(house)
 			brokenFuses[room] = true
 			box.Parent = objectiveFolder
 			hum:Play()
-			task.spawn(function() -- the alarm lamp blinks, and the box spits every few seconds
-				local on, nextArc = true, os.clock() + rng:NextNumber(1, 6)
+			task.spawn(function() -- the alarm lamp blinks, and the box spits every second or three
+				local on, nextArc = true, os.clock() + rng:NextNumber(0.5, 2)
 				while box.Parent and not fixed do
 					on = not on
 					glow.Brightness = if on then 3 else 0.4
 					if os.clock() >= nextArc then
-						arc:Play()
-						nextArc = os.clock() + rng:NextNumber(5, 10)
+						spit()
+						nextArc = os.clock() + rng:NextNumber(1.2, 3.5)
 					end
 					task.wait(0.5)
 				end
@@ -574,16 +659,18 @@ function NightCycle.start(house)
 		game:GetService("Debris"):AddItem(groan, 8)
 	end
 
-	-- A relic as it lies in the house and stands on its pedestal.
-	local function relicPart(index: number, position: Vector3): Part
+	-- A relic as it lies in the house and stands on its pedestal, turned `yaw` degrees. `position` is the middle of its foot.
+	local RELIC_ART = { "MusicBox", "SilverLocket", "PorcelainDoll", "OldPhotograph" } -- (in the order of RELICS)
+	local function relicPart(index: number, position: Vector3, yaw: number): Part
 		local relic = Instance.new("Part")
 		relic.Name = "Relic"
 		relic.Anchored = true
 		relic.CanCollide = false
 		relic.Size = Vector3.new(1.1, 1.1, 1.1)
-		relic.Position = position
+		relic.CFrame = CFrame.new(position + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, math.rad(yaw), 0)
 		relic.Color = RELIC_COLORS[index]
 		relic.Material = Enum.Material.Neon
+		dress(relic, RELIC_ART[index], CFrame.new(0, -0.55, 0))
 		local glow = Instance.new("PointLight")
 		glow.Color = relic.Color
 		glow.Range = 9
@@ -592,16 +679,13 @@ function NightCycle.start(house)
 		return relic
 	end
 
-	-- The door swings outward on its left hinge (seen from inside).
+	-- Both leaves swing outward, away from the hall.
 	local function openFrontDoor()
-		if not frontDoor then
-			return
-		end
-		local hinge = frontDoorHome * CFrame.new(-frontDoor.PrimaryPart.Size.X / 2, 0, 0)
-		local fromHinge = hinge:ToObjectSpace(frontDoorHome)
 		local swing = Instance.new("NumberValue")
 		swing.Changed:Connect(function(angle)
-			frontDoor:PivotTo(hinge * CFrame.Angles(0, math.rad(-angle), 0) * fromHinge)
+			for leaf, home in leafHome do
+				leaf:PivotTo(home * CFrame.Angles(0, math.rad(if leaf.Name == "LeafL" then -angle else angle), 0))
+			end
 		end)
 		local tween = TweenService:Create(swing, TweenInfo.new(1.6, Enum.EasingStyle.Quad), { Value = 100 })
 		tween.Completed:Once(function()
@@ -662,6 +746,7 @@ function NightCycle.start(house)
 		key.CFrame = jawHome * CFrame.Angles(math.rad(-JAW_OPEN), 0, 0) * jaw:GetPivot():ToObjectSpace(spot.CFrame)
 		key.Color = Color3.fromRGB(255, 200, 80)
 		key.Material = Enum.Material.Neon
+		dress(key, "Key", CFrame.new())
 		local glow = Instance.new("PointLight")
 		glow.Color = key.Color
 		glow.Range = 10
@@ -692,7 +777,7 @@ function NightCycle.start(house)
 		end
 		for _, index in indices do
 			local room = table.remove(candidates, rng:NextInteger(1, #candidates))
-			local relic = relicPart(index, floorPoint(room, 1.4))
+			local relic = relicPart(index, floorPoint(room, 0), rng:NextNumber(0, 360))
 			local p = prompt(relic, "Take", RELICS[index], 0.8)
 			p.Triggered:Connect(function(by: Player)
 				if phase ~= "Night" or downed[by] or not relic.Parent then
@@ -721,7 +806,7 @@ function NightCycle.start(house)
 					p.Enabled = false
 					local index = table.remove(held, 1)
 					by:SetAttribute("Relics", #held)
-					relicPart(index, socket.Position + Vector3.new(0, 0.7, 0)).Parent = objectiveFolder
+					relicPart(index, socket.Position + Vector3.new(0, 0.06, 0), 180).Parent = objectiveFolder
 					setSocket(i, true)
 					relicsPlaced += 1
 					gateLight(0.9 + relicsPlaced * 0.3)
@@ -744,8 +829,8 @@ function NightCycle.start(house)
 		objectiveFolder:ClearAllChildren()
 		table.clear(brokenFuses)
 		hideDoorPrompt()
-		if frontDoor and frontDoorHome then
-			frontDoor:PivotTo(frontDoorHome) -- shut again
+		for leaf, home in leafHome do
+			leaf:PivotTo(home) -- shut again
 		end
 		for i = 1, HouseDecor.SOCKETS do
 			setSocket(i, false)
