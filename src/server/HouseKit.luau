@@ -3,6 +3,7 @@
 -- Coordinates are room-local: the room's centre point (HouseGraph room.center) = 0,0,0, floor top = y 0.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ServerStorage = game:GetService("ServerStorage")
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("NightHunter"):WaitForChild("Sounds"))
 
@@ -347,6 +348,45 @@ function HouseKit.applyTints(root: Instance)
 			d.Color = tintOf[d.ColorMap]
 		end
 	end
+end
+
+local function effect(className, name, props)
+	local e = Lighting:FindFirstChild(name) or Instance.new(className)
+	e.Name = name
+	for k, v in props do
+		e[k] = v
+	end
+	e.Parent = Lighting
+end
+
+-- An old mansion at night: pools of amber lamp light, deep brown shadow between them, a faint film over
+-- everything. You can make out the room, but the corners belong to the dark.
+function HouseKit.applyLighting()
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.22 -- (thin enough that a lit doorway at the far end of a corridor still shows: lights are landmarks)
+	atmosphere.Offset = 0
+	atmosphere.Color = Color3.fromRGB(26, 32, 40) -- a cold blue-grey haze, the candles the only warm light
+	atmosphere.Decay = Color3.fromRGB(10, 12, 16)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 0.6
+	atmosphere.Parent = Lighting
+	Lighting.ClockTime = 0
+	-- Lighting.LightingStyle = Realistic and PrioritizeLightingQuality = true (Future lighting) are saved in the place:
+	-- game scripts may not write them (Plugin capability). See docs/lighting.md.
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.2
+	Lighting.EnvironmentDiffuseScale = 0.15
+	Lighting.EnvironmentSpecularScale = 0.2
+	-- The place template's own "Bloom" (intensity 1, size 24) ran on top of ours: every bulb became a ball of fog.
+	for _, child in Lighting:GetChildren() do
+		if child:IsA("PostEffect") and not child.Name:match("^NightHunter") then
+			child.Enabled = false
+		end
+	end
+	effect("ColorCorrectionEffect", "NightHunterGrade", { Saturation = -0.12, Contrast = 0.1, Brightness = 0, TintColor = Color3.fromRGB(226, 234, 255) })
+	-- (Contrast was 0.22: it crushed every shadow to pure black. Dark should still show the shape of the room.)
+	-- Bloom: a small tight glow on flames and bulbs only. A wide one turned each lamp into a ball of fog.
+	effect("BloomEffect", "NightHunterBloom", { Intensity = 0.25, Size = 10, Threshold = 1.3 })
 end
 
 return HouseKit

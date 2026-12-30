@@ -21,14 +21,14 @@ local HELP = [[
 
 <b>กลางวัน</b>  ปีศาจหลับ เห็นว่ามันนอนห้องไหน วางแผนเส้นทาง และซื้อของ
 <b>กลางคืน</b>  ทำภารกิจของคืนนั้นให้ครบ (มีเสียงดังตอนทำ)
-<b>คืนที่ 7</b>  เอาของศักดิ์สิทธิ์ไปวางที่แท่นข้างเสา รับกุญแจ แล้วออกทางประตูหน้า
+<b>คืนที่ 7</b>  หาของเก่า 4 ชิ้นไปวางบนแท่นหน้าสิงโต รับกุญแจ แล้วออกทางประตูหน้า
 
 <b>ถ้ามันเข้าใกล้</b>  ซ่อนในตู้หรือใต้โต๊ะ ตอนมันอยู่ในห้องให้กลั้นหายใจ
 ถ้าไม่กลั้น มันอาจได้ยินเสียงหายใจ กลั้นนานเกินจะสำลักเสียงดัง
 
 <b>ไอเทม</b>  ซื้อในร้านตอนกลางวัน ของจะไปอยู่ในแถบด้านล่างเหมือนไฟฉาย
 หยิบออกมาแล้วคลิก (หรือแตะ) เพื่อใช้ตอนกลางคืน
-ตัวทำเสียง: โยนไปล่อปีศาจ · แบตเตอรี่: เติมไฟฉาย · อะดรีนาลีน: วิ่งเร็ว 6 วินาที
+นาฬิกาปลุก: โยนไปล่อปีศาจ · แบตเตอรี่: เติมไฟฉาย · อะดรีนาลีน: วิ่งเร็ว 6 วินาที
 
 <b>คอม</b>  Shift วิ่ง · C ย่อง · 1 ไฟฉาย คลิกเปิด/ปิด · E เปิดประตู หยิบของ ช่วยเพื่อน
   V ร้านค้า · SPACE ค้าง กลั้นหายใจ
@@ -149,10 +149,11 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 	local lastPhase = nil
 	local camStart = os.clock()
 
-	play.Activated:Connect(function()
+	local function go()
 		dismissed = true
 		onPlay()
-	end)
+	end
+	play.Activated:Connect(go)
 	how.Activated:Connect(function()
 		help.Visible = not help.Visible
 	end)
@@ -203,6 +204,8 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 		notice.Visible = state:GetAttribute("DataSource") == "public"
 		frame.Visible = not dismissed
 	end
+
+	title.play = go -- (as if the first line was pressed: a party from the lobby does not see the title)
 
 	function title.isOpen(): boolean
 		return frame.Visible

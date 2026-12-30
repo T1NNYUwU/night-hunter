@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Difficulty = require(Shared:WaitForChild("Difficulty"))
 local Story = require(Shared:WaitForChild("Story"))
+local Party = require(Shared:WaitForChild("Party"))
 local Items = require(Shared:WaitForChild("Items"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Clips = require(Shared:WaitForChild("Clips"))
@@ -41,6 +42,7 @@ local PlayerKit = require(script.Parent.PlayerKit)
 local Economy = require(script.Parent.Economy)
 local Progress = require(script.Parent.Progress)
 local HideService = require(script.Parent.HideService)
+local Travel = require(script.Parent.Travel)
 
 local DAY_SECONDS = 30
 local NIGHT_SECONDS = 180
@@ -48,6 +50,7 @@ local REPORT_SECONDS = 8
 local LAST_NIGHT = 7
 local REVIVE_SECONDS = 3
 local WAKE_SECONDS = 8 -- the hunter stays asleep for the first seconds of the night
+local PARTY_WAIT = 25 -- the longest a party from the lobby waits for its last member to load
 local AWAY_SECONDS = 90 -- nobody moved, hid or did anything this long: a lost night goes back to the title
 
 local SCHEDULE = Difficulty.SCHEDULE
@@ -951,6 +954,21 @@ function NightCycle.start(house)
 	local watching, skipped = {}, {} -- [Player] = true
 	local afterScene: (() -> ())? = nil
 
+	-- A party sent here from the lobby (docs/lobby.md) starts together: the first to arrive waits for the others,
+	-- PARTY_WAIT seconds at most. Without a lobby the first PLAY starts the game, as before.
+	local partySize = 1
+	local fromLobby = false
+	local startBy: number? = nil
+
+	local function arrived(): number
+		local count = 0
+		for player in watching do
+			count += if player.Parent then 1 else 0
+		end
+		state:SetAttribute("PartyHere", count)
+		return count
+	end
+
 	local function countSkips(): boolean
 		local need, have = 0, 0
 		for _, player in Players:GetPlayers() do
@@ -976,6 +994,9 @@ function NightCycle.start(house)
 
 	local function toTitle()
 		table.clear(watching)
+		startBy = nil
+		partySize = 1
+		state:SetAttribute("PartySize", nil)
 		afterScene = nil
 		if phase == "Night" then
 			telemetry.abortNight() -- everyone left mid-night
@@ -1059,6 +1080,15 @@ function NightCycle.start(house)
 		pushState()
 	end
 
+	-- The run is over: back to the lobby if they came from one, and to the title here if not (or if Roblox refuses).
+	local function goHome()
+		toTitle()
+		local lobby = ServerStorage:GetAttribute("LobbyPlaceId")
+		if fromLobby and type(lobby) == "number" and lobby > 0 then
+			task.spawn(Travel.send, lobby, Players:GetPlayers())
+		end
+	end
+
 	RunService.Heartbeat:Connect(function()
 		if #Players:GetPlayers() == 0 then
 			if phase ~= "Waiting" then
@@ -1076,7 +1106,12 @@ function NightCycle.start(house)
 				end
 			end
 		end
-		if phase == "Story" then
+		if phase == "Waiting" then
+			if startBy and (arrived() >= partySize or now >= startBy) then
+				startBy = nil
+				playScene("intro", startRun)
+			end
+		elseif phase == "Story" then
 			if countSkips() or now >= phaseEndsAt then
 				local after = afterScene
 				afterScene = nil
@@ -1122,9 +1157,9 @@ function NightCycle.start(house)
 				night += 1
 				beginDay()
 			elseif result == "Complete" then
-				playScene("escaped", toTitle)
+				playScene("escaped", goHome)
 			elseif now - lastActive >= AWAY_SECONDS then
-				toTitle() -- nobody is playing (AFK): wait for PLAY instead of starting night after night
+				goHome() -- nobody is playing (AFK): wait for PLAY instead of starting night after night
 			else
 				startRun() -- the hunter won: straight back to night 1
 			end
@@ -1134,7 +1169,7 @@ function NightCycle.start(house)
 	readyRemote.OnServerEvent:Connect(function(player)
 		watching[player] = true
 		if phase == "Waiting" then
-			playScene("intro", startRun)
+			startBy = startBy or Workspace:GetServerTimeNow() + PARTY_WAIT
 		end
 	end)
 	local skipRemote = Instance.new("RemoteEvent")
@@ -1198,6 +1233,11 @@ function NightCycle.start(house)
 	end
 
 	local function onPlayer(player: Player)
+		local size = Party.sizeFrom(player:GetJoinData().TeleportData)
+		if size then
+			partySize, fromLobby = size, true
+			state:SetAttribute("PartySize", size)
+		end
 		player:SetAttribute("Downed", false)
 		player:SetAttribute("HasKey", false)
 		player:SetAttribute("Relics", 0)

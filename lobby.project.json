@@ -1,0 +1,40 @@
+{
+  "name": "night-hunter-lobby",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "NightHunter": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "NightHunterLobby": {
+        "$path": "src/lobby/server",
+        "HouseKit": {
+          "$path": "src/server/HouseKit.luau"
+        },
+        "Travel": {
+          "$path": "src/server/Travel.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "NightHunterLobby": {
+          "$path": "src/lobby/client",
+          "Theme": {
+            "$path": "src/client/Theme.luau"
+          }
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -19,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Items = require(Shared:WaitForChild("Items"))
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
+local Party = require(Shared:WaitForChild("Party"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
 local HideView = require(script.Parent:WaitForChild("HideView"))
@@ -111,6 +113,15 @@ local title = TitleScreen.mount(gui, state, player, function()
 		remotes:WaitForChild("Ready"):FireServer()
 	end
 end)
+
+if Party.sizeFrom(TeleportService:GetLocalPlayerTeleportData()) then
+	task.spawn(function() -- sent here by the lobby: they have already said they want to play
+		while not state:GetAttribute("Phase") do -- (the server has said by then whether to ask for consent)
+			task.wait()
+		end
+		title.play()
+	end)
+end
 
 local cutscene = Cutscene.mount(gui, state, player, remotes)
 cutscene.start(title.isOpen)
@@ -704,7 +715,9 @@ while true do
 	batteryHint.Text = if held then (if on then "คลิกเพื่อปิดไฟ" else "คลิกเพื่อเปิดไฟ") else "[1]  ไฟฉาย"
 
 	if phase == "Waiting" or phase == "Story" then
-		banner.Text = ""
+		banner.TextColor3 = Theme.BONE
+		local party = state:GetAttribute("PartySize") or 1
+		banner.Text = if phase == "Waiting" and party > 1 then ("รอเพื่อน %d / %d"):format(state:GetAttribute("PartyHere") or 0, party) else ""
 	elseif phase == "Day" then
 		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s     %s</font>'):format(
 			night, clock(left), state:GetAttribute("LairRoom") or "?",
