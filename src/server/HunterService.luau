@@ -424,6 +424,9 @@ function HunterService.start(house, hooks)
 		return HunterBrain.suspiciousSpot(brain, graph, room)
 	end
 
+	local crawls = model:FindFirstChildWhichIsA("Bone", true) ~= nil
+	local slope, tilt = 0, 0 -- rise over run of the ground it walks on, and of its body
+
 	local function flat(target: Vector3): Vector3
 		return Vector3.new(target.X - hunter.pos.X, 0, target.Z - hunter.pos.Z)
 	end
@@ -497,6 +500,7 @@ function HunterService.start(house, hooks)
 		local ground = flat(target)
 		if ground.Magnitude > 1e-3 then
 			hunter.facing = ground.Unit
+			slope = delta.Y / ground.Magnitude
 		end
 		if delta.Magnitude > 1e-3 then
 			hunter.pos += delta.Unit * math.min(speed * dt, delta.Magnitude)
@@ -580,7 +584,12 @@ function HunterService.start(house, hooks)
 			hunter.growled = false
 		end
 
-		model:PivotTo(CFrame.lookAt(hunter.pos, hunter.pos + hunter.facing))
+		if not moving then
+			slope = 0
+		end
+		tilt += (slope - tilt) * math.min(1, 8 * dt)
+		-- (on all fours it lies along the stairs; the old upright model stays upright)
+		model:PivotTo(CFrame.lookAt(hunter.pos, hunter.pos + hunter.facing + Vector3.new(0, if crawls then tilt else 0, 0)))
 	end
 
 	local acc = 0

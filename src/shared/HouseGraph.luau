@@ -237,10 +237,11 @@ local function buildPassages(): { Passage }
 	end
 	for _, s in STAIRS do
 		local low, high = ROOM_LIST[s.low], ROOM_LIST[s.high]
-		local path = HouseGraph.stairPath(s, 6)
+		local steps = math.round((high.floorY - low.floorY) / STEP_RISE)
+		local path = HouseGraph.stairPath(s, steps)
 		local pts = {}
-		for i, p in path do
-			pts[i] = Vector3.new(p.X, low.floorY + (high.floorY - low.floorY) * (i - 1) / (#path - 1), p.Z)
+		for i, p in path do -- along the edges of the steps, so that no foot sinks into one
+			pts[i] = Vector3.new(p.X, math.min(high.floorY, low.floorY + i * STEP_RISE), p.Z)
 		end
 		local d0 = (path[2] - path[1]).Unit
 		local d1 = (path[#path] - path[#path - 1]).Unit
@@ -456,53 +457,16 @@ function HouseGraph.route(graph: Graph, from: number, to: number, fromPos: Vecto
 	return out
 end
 
--- Does the straight walk p -> q pass over the inside of floor opening `h`? (Liang-Barsky, on the ground plane)
-local function crossesHole(h, p: Vector3, q: Vector3): boolean
-	local t0, t1 = 0, 1
-	local dx, dz = q.X - p.X, q.Z - p.Z
-	for _, c in { { -dx, p.X - h.x0 }, { dx, h.x1 - p.X }, { -dz, p.Z - h.z0 }, { dz, h.z1 - p.Z } } do
-		if c[1] == 0 then
-			if c[2] <= 0 then
-				return false
-			end
-		elseif c[1] < 0 then
-			t0 = math.max(t0, c[2] / c[1])
-		else
-			t1 = math.min(t1, c[2] / c[1])
-		end
-	end
-	return t1 - t0 > 1e-3
-end
+-- What nobody can walk through, one outline a room: a flight of stairs that starts there and the openings in its floor.
+type Block = { room: Room, line: { Vector3 }, turns: { Vector3 }, seen: { { number } } }
+local BLOCKS: { [number]: Block } = {}
 
-local HOLE_MARGIN = 2.5 -- how far from an opening's edge a walker keeps
-
--- What stands in the middle of the Entrance Hall: the two curved flights and their landing, walled in down to the
--- floor. Its outline, 1.5 studs wider than the walls: open toward the front door, round toward the corridor.
-local BLOCK: { Vector3 } = {}
-do
-	local function arc(cx: number, cz: number, r: number, from: number, to: number, count: number)
-		for i = 0, count do
-			local a = math.rad(from + (to - from) * i / count)
-			table.insert(BLOCK, Vector3.new(cx + r * math.cos(a), 0, cz + r * math.sin(a)))
-		end
-	end
-	table.insert(BLOCK, Vector3.new(-17, 0, 42.5))
-	table.insert(BLOCK, Vector3.new(-28, 0, 42.5))
-	arc(-7, 31.5, 21, 180, 270, 6) -- the outside of the west flight ...
-	arc(7, 31.5, 21, 270, 360, 6)
-	table.insert(BLOCK, Vector3.new(28, 0, 42.5))
-	table.insert(BLOCK, Vector3.new(17, 0, 42.5))
-	arc(7, 31.5, 10, 360, 278, 5) -- ... the inside of the east one
-	arc(0, 20, 8.5, 11, 169, 8) -- the bow of the landing, where the lion looks out
-	arc(-7, 31.5, 10, 262, 180, 5)
-end
-local BLOCK_ROOM = 1
-
-local function inBlock(p: Vector3): boolean
+local function inBlock(block: Block, p: Vector3): boolean
 	local inside = false
-	local j = #BLOCK
-	for i, a in BLOCK do
-		local b = BLOCK[j]
+	local line = block.line
+	local j = #line
+	for i, a in line do
+		local b = line[j]
 		if (a.Z > p.Z) ~= (b.Z > p.Z) and p.X < (b.X - a.X) * (p.Z - a.Z) / (b.Z - a.Z) + a.X then
 			inside = not inside
 		end
@@ -511,51 +475,109 @@ local function inBlock(p: Vector3): boolean
 	return inside
 end
 
+local function inRoom(r: Room, p: Vector3): boolean -- (a walker's width off the walls)
+	return p.X > r.x0 + 1 and p.X < r.x1 - 1 and p.Z > r.z0 + 1 and p.Z < r.z1 - 1
+end
+
 local function side(a: Vector3, b: Vector3, p: Vector3): number
 	return (b.X - a.X) * (p.Z - a.Z) - (b.Z - a.Z) * (p.X - a.X)
 end
 
 -- Is the straight walk p -> q clear of the block?
-local function clearOfBlock(p: Vector3, q: Vector3): boolean
-	local j = #BLOCK
-	for i, a in BLOCK do
-		local b = BLOCK[j]
+local function clearOfBlock(block: Block, p: Vector3, q: Vector3): boolean
+	local line = block.line
+	local j = #line
+	for i, a in line do
+		local b = line[j]
 		if side(p, q, a) * side(p, q, b) < 0 and side(a, b, p) * side(a, b, q) < 0 then
 			return false
 		end
 		j = i
 	end
-	return not inBlock((p + q) / 2)
+	return not inBlock(block, (p + q) / 2)
 end
 
--- The corners a walk round the block can turn at (its outward corners, a hair outside), and which see each other.
-local TURNS: { Vector3 } = {}
-local SEEN: { { number } } = {}
-for i, p in BLOCK do
-	local before, after = BLOCK[(i - 2) % #BLOCK + 1], BLOCK[i % #BLOCK + 1]
-	local out = (p - before).Unit + (p - after).Unit
-	if out.Magnitude > 0.01 and not inBlock(p + out.Unit * 0.3) then
-		table.insert(TURNS, p + out.Unit * 0.3)
+-- turns: the corners a walk round the block can turn at (its outward corners, a hair outside); seen: how far apart
+-- those are that see each other.
+local function addBlock(room: number, line: { Vector3 })
+	local block: Block = { room = ROOM_LIST[room], line = line, turns = {}, seen = {} }
+	for i, p in line do
+		local before, after = line[(i - 2) % #line + 1], line[i % #line + 1]
+		local out = (p - before).Unit + (p - after).Unit
+		if out.Magnitude > 0.01 then
+			local turn = p + out.Unit * 0.3
+			if not inBlock(block, turn) and inRoom(block.room, turn) then
+				table.insert(block.turns, turn)
+			end
+		end
 	end
+	for i, a in block.turns do
+		block.seen[i] = {}
+		for j, b in block.turns do
+			block.seen[i][j] = if clearOfBlock(block, a, b) then (a - b).Magnitude else math.huge
+		end
+	end
+	BLOCKS[room] = block
 end
-for i, a in TURNS do
-	SEEN[i] = {}
-	for j, b in TURNS do
-		SEEN[i][j] = if clearOfBlock(a, b) then (a - b).Magnitude else math.huge
+
+-- The middle of the Entrance Hall: the two curved flights and their landing, walled in down to the floor. The outline
+-- is 1.5 studs wider than the walls: open toward the front door, round toward the corridor.
+do
+	local line: { Vector3 } = {}
+	local function arc(cx: number, cz: number, r: number, from: number, to: number, count: number)
+		for i = 0, count do
+			local a = math.rad(from + (to - from) * i / count)
+			table.insert(line, Vector3.new(cx + r * math.cos(a), 0, cz + r * math.sin(a)))
+		end
+	end
+	table.insert(line, Vector3.new(-17, 0, 42.5))
+	table.insert(line, Vector3.new(-28, 0, 42.5))
+	arc(-7, 31.5, 21, 180, 270, 6) -- the outside of the west flight ...
+	arc(7, 31.5, 21, 270, 360, 6)
+	table.insert(line, Vector3.new(28, 0, 42.5))
+	table.insert(line, Vector3.new(17, 0, 42.5))
+	arc(7, 31.5, 10, 360, 278, 5) -- ... the inside of the east one
+	arc(0, 20, 8.5, 11, 169, 8) -- the bow of the landing, where the lion looks out
+	arc(-7, 31.5, 10, 262, 180, 5)
+	addBlock(1, line)
+end
+
+-- Every other room: a box round its floor openings and the straight flight that starts in it.
+-- ponytail: one box a room; they stand side by side where a room has both (the servants' hall).
+for room, r in ROOM_LIST do
+	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+	local function add(ax: number, az: number, bx: number, bz: number, margin: number)
+		x0, z0 = math.min(x0, ax - margin, bx - margin), math.min(z0, az - margin, bz - margin)
+		x1, z1 = math.max(x1, ax + margin, bx + margin), math.max(z1, az + margin, bz + margin)
+	end
+	for _, h in r.holes do
+		add(h.x0, h.z0, h.x1, h.z1, 2.2)
+	end
+	for _, s in STAIRS do
+		if s.low == room and not s.arc then
+			local across = s.width / 2
+			local alongX = math.abs(s.hx - s.lx) > math.abs(s.hz - s.lz)
+			local dx, dz = if alongX then 0 else across, if alongX then across else 0
+			add(s.lx - dx, s.lz - dz, s.hx + dx, s.hz + dz, 1.8)
+		end
+	end
+	if x1 > x0 then
+		addBlock(room, { Vector3.new(x0, 0, z0), Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1), Vector3.new(x0, 0, z1) })
 	end
 end
 
 -- The corners of the shortest way from p to q round the block (both on the floor, outside it).
-local function roundBlock(p: Vector3, q: Vector3): { Vector3 }
-	if clearOfBlock(p, q) then
+local function roundBlock(block: Block, p: Vector3, q: Vector3): { Vector3 }
+	if clearOfBlock(block, p, q) then
 		return {}
 	end
+	local turns, seen = block.turns, block.seen
 	local dist, from, done = {}, {}, {}
-	for i, t in TURNS do
-		dist[i] = if clearOfBlock(p, t) then Vector3.new(t.X - p.X, 0, t.Z - p.Z).Magnitude else math.huge
+	for i, t in turns do
+		dist[i] = if clearOfBlock(block, p, t) then Vector3.new(t.X - p.X, 0, t.Z - p.Z).Magnitude else math.huge
 	end
 	local last, lastLen = nil, math.huge
-	for _ = 1, #TURNS do
+	for _ = 1, #turns do
 		local best, bestD = nil, math.huge
 		for i, d in dist do
 			if not done[i] and d < bestD then
@@ -566,30 +588,30 @@ local function roundBlock(p: Vector3, q: Vector3): { Vector3 }
 			break
 		end
 		done[best] = true
-		local rest = Vector3.new(q.X - TURNS[best].X, 0, q.Z - TURNS[best].Z).Magnitude
-		if bestD + rest < lastLen and clearOfBlock(TURNS[best], q) then
+		local rest = Vector3.new(q.X - turns[best].X, 0, q.Z - turns[best].Z).Magnitude
+		if bestD + rest < lastLen and clearOfBlock(block, turns[best], q) then
 			last, lastLen = best, bestD + rest
 		end
-		for i in TURNS do
-			if bestD + SEEN[best][i] < dist[i] then
-				dist[i], from[i] = bestD + SEEN[best][i], best
+		for i in turns do
+			if bestD + seen[best][i] < dist[i] then
+				dist[i], from[i] = bestD + seen[best][i], best
 			end
 		end
 	end
 	local out = {}
 	while last do
-		table.insert(out, 1, Vector3.new(TURNS[last].X, p.Y, TURNS[last].Z))
+		table.insert(out, 1, Vector3.new(turns[last].X, p.Y, turns[last].Z))
 		last = from[last]
 	end
 	return out
 end
 
--- Someone inside the block's outline stands ON a flight: the nearest point of its middle line, the flight, and the
--- stretch of it (between its points `at` and `at` + 1).
-local function onFlight(p: Vector3): (Vector3, Passage, number)
-	local best, flight, at, bestD = p, nil, 1, math.huge
+-- Someone inside the block's outline, within the width of a flight that starts in this room, stands ON it: the
+-- nearest point of its middle line, the flight, and the stretch of it (between its points `at` and `at` + 1).
+local function onFlight(block: Block, p: Vector3): (Vector3, Passage?, number)
+	local best, flight, at, bestD = p, nil, 1, 4.6
 	for _, passage in PASSAGES do
-		if passage.kind == "stairs" and passage.a == BLOCK_ROOM then
+		if passage.kind == "stairs" and passage.a == block.room.id then
 			for i = 1, #passage.pts - 1 do
 				local a, b = passage.pts[i], passage.pts[i + 1]
 				local run = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
@@ -605,33 +627,78 @@ local function onFlight(p: Vector3): (Vector3, Passage, number)
 	return best, flight :: any, at
 end
 
--- The way from a to b in the hall: round the stairs, or up and down a flight when someone stands on it.
-local function hallWay(a: Vector3, b: Vector3): { Vector3 }
-	local out = {}
-	local up, upAt = nil, 0
-	if inBlock(b) then
-		_, up, upAt = onFlight(b)
+-- Someone inside the outline but not on a flight (over an opening, or pressed against the side of the stairs): the
+-- nearest floor outside it.
+local function besideBlock(block: Block, p: Vector3): Vector3
+	local best, bestD = p, math.huge
+	local line = block.line
+	local j = #line
+	for i, a in line do
+		local b = line[j]
+		local run = b - a
+		local spot = a + run * math.clamp(((p.X - a.X) * run.X + (p.Z - a.Z) * run.Z) / run:Dot(run), 0, 1)
+		local normal = Vector3.new(-run.Z, 0, run.X).Unit * 0.3
+		for _, q in { spot + normal, spot - normal } do
+			local d = Vector3.new(q.X - p.X, 0, q.Z - p.Z).Magnitude
+			if d < bestD and not inBlock(block, q) and inRoom(block.room, q) then
+				best, bestD = Vector3.new(q.X, p.Y, q.Z), d
+			end
+		end
+		j = i
 	end
-	if inBlock(a) then
-		local _, down, downAt = onFlight(a)
-		if down == up then -- (both on the same flight)
-			local pts = down.pts
+	return best
+end
+
+-- `p` moved to where a walker can stand: on the flight it is on, or beside the opening or the stairs it is in.
+function HouseGraph.offHole(room: number, p: Vector3): Vector3
+	local block = BLOCKS[room]
+	if not block or not inBlock(block, p) then
+		return p
+	end
+	local spot, flight = onFlight(block, p)
+	return if flight then spot else besideBlock(block, p)
+end
+
+-- The corners to walk so that going from `a` to `b` inside `room` never crosses an opening in its floor or a flight of
+-- stairs: round it, or up and down the flight when someone stands on it. Empty when the straight line is clear. If
+-- `b` itself lies over an opening (a stair head on the bow landing), the list ends at the floor nearest to it.
+function HouseGraph.detour(room: number, a: Vector3, b: Vector3): { Vector3 }
+	local out = {}
+	local block = BLOCKS[room]
+	if not block then
+		return out
+	end
+	local up, upAt, last = nil, 0, nil
+	if inBlock(block, b) then
+		local _
+		_, up, upAt = onFlight(block, b)
+		if not up then
+			last = besideBlock(block, b)
+			b = last
+		end
+	end
+	if inBlock(block, a) then
+		local _, down, downAt = onFlight(block, a)
+		if not down then
+			a = besideBlock(block, a) -- (step off the stair head, or away from the wall, first)
+			table.insert(out, a)
+		elseif down == up then -- (both on the same flight)
 			if downAt < upAt then
-				table.move(pts, downAt + 1, upAt, 1, out)
+				table.move(down.pts, downAt + 1, upAt, 1, out)
 			else
 				for i = downAt, upAt + 1, -1 do
-					table.insert(out, pts[i])
+					table.insert(out, down.pts[i])
 				end
 			end
 			return out
+		else
+			for i = downAt, 1, -1 do
+				table.insert(out, down.pts[i])
+			end
+			a = down.pts[1]
 		end
-		for i = downAt, 1, -1 do
-			table.insert(out, down.pts[i])
-		end
-		a = down.pts[1]
 	end
-	local foot = if up then up.pts[1] else b
-	for _, corner in roundBlock(a, foot) do
+	for _, corner in roundBlock(block, a, if up then up.pts[1] else b) do
 		table.insert(out, corner)
 	end
 	if up then
@@ -639,81 +706,10 @@ local function hallWay(a: Vector3, b: Vector3): { Vector3 }
 			table.insert(out, up.pts[i])
 		end
 	end
+	if last then
+		table.insert(out, last)
+	end
 	return out
-end
-
--- `p` moved to where a walker can stand: a point over the hall void becomes the nearest point of the gallery, a point
--- in the walled block of the hall's stairs becomes the nearest point ON the flight.
-function HouseGraph.offHole(room: number, p: Vector3): Vector3
-	if room == BLOCK_ROOM and inBlock(p) then
-		return (onFlight(p))
-	end
-	for _, h in ROOM_LIST[room].holes do
-		if p.X > h.x0 and p.X < h.x1 and p.Z > h.z0 and p.Z < h.z1 then
-			local best, bestD = p, math.huge
-			for _, c in {
-				{ p.X - h.x0, Vector3.new(h.x0 - HOLE_MARGIN, p.Y, p.Z) }, { h.x1 - p.X, Vector3.new(h.x1 + HOLE_MARGIN, p.Y, p.Z) },
-				{ p.Z - h.z0, Vector3.new(p.X, p.Y, h.z0 - HOLE_MARGIN) }, { h.z1 - p.Z, Vector3.new(p.X, p.Y, h.z1 + HOLE_MARGIN) },
-			} do
-				if c[1] < bestD then
-					best, bestD = c[2], c[1]
-				end
-			end
-			return best
-		end
-	end
-	return p
-end
-
--- The corners to walk round so that going from `a` to `b` inside `room` never crosses an opening in its floor, nor
--- the walled stairs of the hall
--- (the landing is a gallery round the hall void). Empty when the straight line is clear. If `b` itself lies over
--- the opening (a stair head on the bow landing), the list ends at the gallery edge nearest to it.
--- ponytail: handles the first blocking opening only; rooms have one each. Chain them if a room ever gets two.
-function HouseGraph.detour(room: number, a: Vector3, b: Vector3): { Vector3 }
-	if room == BLOCK_ROOM then
-		return hallWay(a, b)
-	end
-	local r = ROOM_LIST[room]
-	local from, to = HouseGraph.offHole(room, a), HouseGraph.offHole(room, b)
-	local out = {}
-	local lead = if from ~= a then { from } else {} -- (standing over the opening, on a stair head: step off it first)
-	for _, h in r.holes do
-		if crossesHole(h, from, to) then
-			local function corner(x, z)
-				return Vector3.new(math.clamp(x, r.x0 + 1, r.x1 - 1), a.Y, math.clamp(z, r.z0 + 1, r.z1 - 1))
-			end
-			local m = HOLE_MARGIN
-			local c = { corner(h.x0 - m, h.z0 - m), corner(h.x1 + m, h.z0 - m), corner(h.x1 + m, h.z1 + m), corner(h.x0 - m, h.z1 + m) }
-			local bestLen = math.huge
-			for i = 1, 4 do
-				if not crossesHole(h, from, c[i]) then
-					for dir = -1, 1, 2 do
-						local path, len, j = { c[i] }, (c[i] - from).Magnitude, i
-						for _ = 1, 4 do
-							if not crossesHole(h, c[j], to) then
-								len += (to - c[j]).Magnitude
-								if len < bestLen then
-									bestLen, out = len, table.clone(path)
-								end
-								break
-							end
-							local k = (j - 1 + dir) % 4 + 1
-							len += (c[k] - c[j]).Magnitude
-							j = k
-							table.insert(path, c[j])
-						end
-					end
-				end
-			end
-			break
-		end
-	end
-	table.move(out, 1, #out, #lead + 1, lead)
-	if to ~= b then
-		table.insert(lead, to)
-	end
-	return lead
 end
 
 -- The room containing a house-local position. `y` decides the level: the room whose floor is the

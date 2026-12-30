@@ -21,6 +21,7 @@ function methods:FindFirstChild(name)
 	return nil
 end
 methods.FindFirstChildOfClass = function() end
+methods.FindFirstChildWhichIsA = function() end
 function methods:WaitForChild(name)
 	return self:FindFirstChild(name) or { __module = name }
 end
