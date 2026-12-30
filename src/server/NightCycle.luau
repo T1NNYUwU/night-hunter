@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Difficulty = require(Shared:WaitForChild("Difficulty"))
+local Story = require(Shared:WaitForChild("Story"))
 local Items = require(Shared:WaitForChild("Items"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Clips = require(Shared:WaitForChild("Clips"))
@@ -945,7 +946,37 @@ function NightCycle.start(house)
 		state:SetAttribute("Condition", condition)
 	end
 
+	-- The scenes before the first night and after the last (Story.luau). Everybody watches the same moment; it ends
+	-- early once all who pressed PLAY have asked to skip it.
+	local watching, skipped = {}, {} -- [Player] = true
+	local afterScene: (() -> ())? = nil
+
+	local function countSkips(): boolean
+		local need, have = 0, 0
+		for _, player in Players:GetPlayers() do
+			if watching[player] then
+				need += 1
+				have += if skipped[player] then 1 else 0
+			end
+		end
+		state:SetAttribute("SceneNeed", need)
+		state:SetAttribute("SceneSkips", have)
+		return need > 0 and have >= need
+	end
+
+	local function playScene(name: string, after: () -> ())
+		phase = "Story"
+		phaseEndsAt = Workspace:GetServerTimeNow() + Story.length(name)
+		afterScene = after
+		table.clear(skipped)
+		countSkips()
+		state:SetAttribute("Scene", name)
+		pushState()
+	end
+
 	local function toTitle()
+		table.clear(watching)
+		afterScene = nil
 		if phase == "Night" then
 			telemetry.abortNight() -- everyone left mid-night
 		end
@@ -1045,7 +1076,15 @@ function NightCycle.start(house)
 				end
 			end
 		end
-		if phase == "Day" and now >= phaseEndsAt then
+		if phase == "Story" then
+			if countSkips() or now >= phaseEndsAt then
+				local after = afterScene
+				afterScene = nil
+				if after then
+					after()
+				end
+			end
+		elseif phase == "Day" and now >= phaseEndsAt then
 			beginNight()
 		elseif phase == "Night" then
 			if state:GetAttribute("Peace") == true then
@@ -1083,7 +1122,7 @@ function NightCycle.start(house)
 				night += 1
 				beginDay()
 			elseif result == "Complete" then
-				toTitle()
+				playScene("escaped", toTitle)
 			elseif now - lastActive >= AWAY_SECONDS then
 				toTitle() -- nobody is playing (AFK): wait for PLAY instead of starting night after night
 			else
@@ -1092,9 +1131,18 @@ function NightCycle.start(house)
 		end
 	end)
 
-	readyRemote.OnServerEvent:Connect(function()
+	readyRemote.OnServerEvent:Connect(function(player)
+		watching[player] = true
 		if phase == "Waiting" then
-			startRun()
+			playScene("intro", startRun)
+		end
+	end)
+	local skipRemote = Instance.new("RemoteEvent")
+	skipRemote.Name = "SkipScene"
+	skipRemote.Parent = readyRemote.Parent
+	skipRemote.OnServerEvent:Connect(function(player)
+		if phase == "Story" then
+			skipped[player] = true
 		end
 	end)
 
@@ -1135,7 +1183,7 @@ function NightCycle.start(house)
 			pcall(state.SetAttribute, state, "DebugTelemetryJson", telemetry.queue[#telemetry.queue] or "") -- (a long night may exceed the attribute size)
 		end)
 		state:GetAttributeChangedSignal("DebugSkipPhase"):Connect(function()
-			if phase == "Day" or phase == "Report" then
+			if phase == "Day" or phase == "Report" or phase == "Story" then
 				phaseEndsAt = Workspace:GetServerTimeNow()
 			end
 		end)
@@ -1186,6 +1234,7 @@ function NightCycle.start(house)
 			pushState()
 		end
 		carried[player] = nil
+		watching[player], skipped[player] = nil, nil
 	end)
 
 	setMood("day", 0)

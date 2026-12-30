@@ -29,6 +29,7 @@ local FlashlightBeam = require(script.Parent:WaitForChild("FlashlightBeam"))
 local TorchArm = require(script.Parent:WaitForChild("TorchArm"))
 local Atmosphere = require(script.Parent:WaitForChild("Atmosphere"))
 local HunterAnim = require(script.Parent:WaitForChild("HunterAnim"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Foley = require(script.Parent:WaitForChild("Foley"))
 local remotes = ReplicatedStorage:WaitForChild("NightHunterRemotes")
@@ -111,6 +112,9 @@ local title = TitleScreen.mount(gui, state, player, function()
 	end
 end)
 
+local cutscene = Cutscene.mount(gui, state, player, remotes)
+cutscene.start(title.isOpen)
+
 ContextActionService:BindAction("NightHunterShop", function(_, inputState)
 	if inputState == Enum.UserInputState.Begin then
 		shop.toggle()
@@ -136,6 +140,7 @@ local function label(props)
 	l.TextWrapped = true
 	l.TextStrokeTransparency = props.stroke or 1
 	l.Text = ""
+	l.ZIndex = props.z or 1
 	l.Parent = props.parent or gui
 	return l
 end
@@ -162,7 +167,7 @@ local debugInfo = label({ frame = UDim2.fromOffset(280, 20), pos = UDim2.fromOff
 debugInfo.Visible = RunService:IsStudio()
 
 local peaceTag = label({ frame = UDim2.fromOffset(520, 22), pos = UDim2.fromScale(0.5, 0), anchor = Vector2.new(0.5, 0), size = 13, font = Enum.Font.GothamBold, color = Theme.BRASS, stroke = 0.4 })
-local banner = label({ frame = UDim2.fromOffset(780, 130), pos = UDim2.fromScale(0.5, 0.22), anchor = Vector2.new(0.5, 0.5), size = 32, font = Enum.Font.GothamBold, stroke = 0.4 })
+local banner = label({ z = 17, frame = UDim2.fromOffset(780, 130), pos = UDim2.fromScale(0.5, 0.22), anchor = Vector2.new(0.5, 0.5), size = 32, font = Enum.Font.GothamBold, stroke = 0.4 })
 local downNotice = label({ frame = UDim2.fromOffset(620, 70), pos = UDim2.fromScale(0.5, 0.62), anchor = Vector2.new(0.5, 0.5), size = 22, font = Enum.Font.GothamBold, color = Theme.ALARM, stroke = 0.3 })
 
 -- Status (bottom left, clear of the hotbar in the bottom centre):
@@ -612,7 +617,7 @@ local RESULT_TEXT = {
 	Complete = "หนีออกจากคฤหาสน์ได้แล้ว",
 }
 
-local PHASE_TEXT = { Waiting = "รอเริ่ม", Day = "กลางวัน", Night = "กลางคืน", Report = "จบคืน" }
+local PHASE_TEXT = { Waiting = "รอเริ่ม", Day = "กลางวัน", Night = "กลางคืน", Report = "จบคืน", Story = "" }
 local LEVEL_TEXT = { [-1] = "ชั้นใต้ดิน", [0] = "ชั้น 1", [1] = "ชั้น 2" }
 
 local function clock(seconds: number): string
@@ -629,10 +634,11 @@ while true do
 	surveyCode.update()
 	shop.update()
 	do -- the title screen stands alone: no HUD behind it
-		local playing = not title.isOpen()
-		for _, element in { info, wallet, status, peaceTag, banner, downNotice } do
+		local playing = not title.isOpen() and not cutscene.isOpen()
+		for _, element in { info, wallet, status, peaceTag, itemNote, downNotice } do
 			element.Visible = playing
 		end
+		banner.Visible = not title.isOpen() -- (the result stays up while the last scene plays behind it)
 		debugInfo.Visible = playing and RunService:IsStudio()
 	end
 	peaceTag.Text = if state:GetAttribute("Peace") == true then "โหมดสงบ: ไม่มีปีศาจ ไม่มีเพลง คืนไม่จบ" .. (if RunService:IsStudio() then "  (กด P เพื่อปิด)" else "") else ""
@@ -697,7 +703,7 @@ while true do
 	batteryHint.Position = UDim2.fromOffset(0, if held then 14 else 0)
 	batteryHint.Text = if held then (if on then "คลิกเพื่อปิดไฟ" else "คลิกเพื่อเปิดไฟ") else "[1]  ไฟฉาย"
 
-	if phase == "Waiting" then
+	if phase == "Waiting" or phase == "Story" then
 		banner.Text = ""
 	elseif phase == "Day" then
 		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s     %s</font>'):format(

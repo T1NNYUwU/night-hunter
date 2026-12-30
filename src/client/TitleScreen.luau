@@ -196,7 +196,7 @@ function TitleScreen.mount(gui: ScreenGui, state: Instance, player: Player, onPl
 			dismissed = false -- back at the title after a run: show it again
 		end
 		lastPhase = phase
-		play.Text = if phase == "Waiting" then "เล่น" else "เข้าร่วมคืนนี้"
+		play.Text = if phase == "Waiting" or phase == "Story" then "เล่น" else "เข้าร่วมคืนนี้"
 		local best = player:GetAttribute("BestNight") or 0
 		local escapes = player:GetAttribute("Escapes") or 0
 		stats.Text = if best > 0 then ("ไปได้ไกลสุดคืนที่ %d     หนีรอด %d ครั้ง"):format(best, escapes) else ""
