@@ -4,6 +4,7 @@ The way of the newer survival horror games (Capcom's talks on Resident Evil 7): 
 python audio/make.py [NAME ...]      writes audio/NAME.ogg and prints length, loudness, peak and how well a loop closes
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -526,26 +527,6 @@ def struck(f, s, seed=0, parts=((1, 1, 1), (2.76, .5, .5), (5.4, .25, .22), (8.9
     return sum(np.sin(2 * PI * f * q * t + seed + i) * g * np.exp(-t / (s * .28 * d)) for i, (q, g, d) in enumerate(parts)) * np.minimum(1, t / .0008)
 
 
-def engine(s, f, seed=0):
-    """Four cylinders heard from inside: f = beats a second at every sample."""
-    ph = 2 * PI * np.cumsum(f * (1 + .012 * wander(s, 14, seed))) / SR
-    beat = sum(np.sin(k * ph / 2 + k * k) * g for k, g in ((1, .3), (2, 1), (3, .22), (4, .55), (6, .3), (8, .16), (12, .08)))
-    return band(drive(beat, 1.6), 30, 900) + .16 * band(noise(s), 200, 1400) * (.6 + .4 * np.sin(ph))
-
-
-def car_drive():
-    """Inside the car on a wet road at night: the motor low, tyres, wind round the pillars. A loop."""
-    s, n = 10, int(10 * SR)
-    x = engine(s + 1, 41 + 2.0 * np.sin(2 * PI * np.arange(n + SR) / n), 30) * .55
-    x += band(noise(s + 1), 90, 700) * .5 + band(noise(s + 1), 1200, 4200) * .05
-    k = np.sin(np.linspace(0, PI / 2, SR))
-    x[:SR] = x[:SR] * k + x[n:] * k[::-1]
-    x = x[:n]
-    for at in (2.3, 2.42, 7.1, 7.22):                      # a seam in the road, front wheels and back
-        put(x, thud(58, .3, .2), at, .3)
-    return x
-
-
 def mix(s, *layers):
     x = np.zeros(int(s * SR))
     for at, y, g in layers:
@@ -585,12 +566,227 @@ THINGS = {
     "win": lambda: hall(mix(6.5, *((at, felt(q, 5, .2, i), g) for i, (at, q, g) in enumerate(((0, "D2", .9), (0, "A3", .5), (.5, "D4", .5), (1.0, "F#4", .5), (1.6, "A4", .55), (2.5, "D5", .4)))))[None].repeat(2, 0), .4, 3.5, 3500).mean(0),
     "fail": lambda: hall(mix(6.5, (0, thud(32, 1.5, .5), .9), *((at, felt(q, 6, .35, i), g) for i, (at, q, g) in enumerate(((0, "D1", 1.1), (0, "Eb2", .6), (.02, "A2", .4), (1.5, "Bb4", .25), (2.3, "A4", .25), (3.2, "Eb4", .2)))))[None].repeat(2, 0), .45, 4, 1800).mean(0),
 }
-CAR = {                                                    # the car of the first and the last scene
-    "carDoor": lambda: room(mix(.8, (0, grain(.06, 900, 4000, .008), .4), (.05, thud(82, .5, 1.1), 1), (.07, grain(.12, 300, 1600, .02), .6), (.1, struck(640, .25, 2, BRASS), .05)), .4, .1, 3000),
-    "carStart": lambda: mix(2.4, (0, engine(1.1, np.full(int(1.1 * SR), 11.0), 31) * (.35 + .65 * (np.sin(2 * PI * 5.2 * t_(1.1)) > 0)), .5), (1.0, engine(1.4, np.interp(t_(1.4), (0, .25, 1.4), (24, 62, 27)), 32) * env(1.4, (0, 0), (.08, 1), (1.4, .5)), 1)),
-    "carStop": lambda: mix(2.6, (0, band(noise(2.0), 500, 5200) * env(2.0, (0, .1), (.5, 1), (1.7, .5), (2.0, 0)) * (.6 + .4 * wander(2.0, 45, 33)), .55), (0, engine(2.6, np.interp(t_(2.6), (0, 1.8, 2.3, 2.6), (44, 24, 22, 8)), 34) * env(2.6, (0, 1), (2.2, .7), (2.5, 0), (2.6, 0)), .8)),
-}
-SHEETS = {"car": CAR, "steps": STEPS, "house": HOUSE, "body": BODY, "things": THINGS}
+PASS = .84                                                 # (how far into its shot: see `go` in Story.luau, camera at z 178)
+# --- the first and the last scene: one long stereo track each, laid over the shots of src/shared/Story.luau ---
+
+def recorded(name):
+    """audio/_src: real recordings (OpenGameArt, all CC0: cardoorsfx, car-engine-start-01, car-1-1)."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(HERE, "_src", name + ".ogg"), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(r, "<f4").astype(float)
+    return x / np.abs(x).max()
+
+
+def frozen(x, s, seed):
+    """An endless moment of a recording: its spectrum with new phases, grain after grain. Two seeds make left and right."""
+    r, n = np.random.default_rng(seed), 8192
+    w = np.hanning(n)
+    out = np.zeros(int(s * SR) + 2 * n)
+    for i in range(0, int(s * SR) + n, n // 4):
+        k = r.integers(0, len(x) - n)
+        out[i:i + n] += np.fft.irfft(np.abs(np.fft.rfft(x[k:k + n] * w)) * np.exp(2j * PI * r.random(n // 2 + 1)), n) * w
+    out = out[n:n + int(s * SR)]
+    return out / np.sqrt((out ** 2).mean())
+
+
+def motor(s, f, seed=0):
+    """An old four-cylinder: a pulse at every firing, no two alike, through the exhaust pipe. f: firings a second, at every sample."""
+    n, r = int(s * SR), np.random.default_rng(seed)
+    ph = np.cumsum(f[:n] * (1 + .01 * wander(s, 11, seed)[:n])) / SR
+    k, u = ph.astype(int), ph % 1
+    strong = np.tile([1, .82, .93, .74], k.max() // 4 + 2)[:k.max() + 1] * r.uniform(.85, 1.1, k.max() + 1)
+    x = strong[k] * (np.exp(-u * 9) - .11) + .35 * strong[k] * np.exp(-u * 5) * noise(s) * .5
+    pipe = band(x, 38, 160) + .7 * band(x, 180, 330) + .35 * band(x, 420, 760) + .12 * band(x, 1100, 2400)
+    return drive(pipe, 1.4)
+
+
+def wide(s, make, *curves):
+    """The same kind of noise on both sides, not the same noise."""
+    y = np.stack([make(0), make(1)])[:, :int(s * SR)]
+    for c in curves:
+        y = y * c[:y.shape[1]]
+    return y
+
+
+def loud(y):
+    """How loud its loud moments are to an ear, in dB: what is very low counts little, what is high counts more."""
+    e, n = 0, int(.4 * SR)
+    for c in np.atleast_2d(y):
+        c = band(c, 75, None)
+        e = e + (c + .6 * band(c, 1500, None)) ** 2
+    e = np.convolve(np.pad(e, n)[::20], np.ones(n // 20) / (n // 20), "same") / len(np.atleast_2d(y))
+    return 10 * np.log10(np.percentile(e[e > e.max() * .05], 90))
+
+
+def lay(x, y, at, level, side=.5):
+    """y (one or two channels) onto the track from second `at`, brought to `level` dB (see loud)."""
+    y = np.atleast_2d(y)
+    gain = 10 ** ((level - loud(y)) / 20)
+    for c, g in ((0, np.cos(side * PI / 2)), (1, np.sin(side * PI / 2))):
+        put(x[c], y[c % len(y)], at, gain * g * 1.414, False)
+
+
+def wind(s, seed, lo=140, hi=900):
+    gusts = .45 + .55 * np.clip(wander(s, .35, seed) * .7 + .4, 0, 1)
+    return wide(s, lambda c: band(noise(s), lo, hi) * (.75 + .25 * wander(s, 1.3, seed + 5 + c)) + .25 * band(noise(s), 1800, 5200) * gusts ** 2, gusts)
+
+
+def gravel(s, thick, seed):
+    """Stones under tyres or shoes. thick: how many a second, at every sample."""
+    r, n = np.random.default_rng(seed), int(s * SR)
+    x, stone = np.zeros(n + SR), t_(.06)
+    for i in np.flatnonzero(r.random(n) < thick[:n] / SR):
+        f, d = r.uniform(900, 5200), r.uniform(.002, .009)
+        m = int(d * 6 * SR)
+        x[i:i + m] += np.sin(2 * PI * f * stone[:m] + r.uniform(0, 6)) * np.exp(-stone[:m] / d) * r.exponential(.5)
+    return x[:n] + .3 * band(noise(s), 250, 1400) * np.clip(thick[:n] / 260, 0, 1)
+
+
+def owl(seed=0):
+    x = np.zeros(int(3.4 * SR))
+    for at, d, f in ((0, .22, 372), (.55, .18, 380), (.85, .8, 366)):
+        t = t_(d)
+        e = np.sin(PI * t / d) ** .7
+        put(x, (np.sin(2 * PI * np.cumsum(f * (1 - .05 * t / d + .006 * np.sin(2 * PI * 6 * t))) / SR) + .08 * band(noise(d), 300, 900)) * e, at, .7, False)
+    return room(x, 2.6, .75, 1100, 9 + seed)
+
+
+def shots(scene):
+    """Seconds at which each shot of a scene begins, and the end."""
+    s = open(os.path.join(HERE, "..", "src", "shared", "Story.luau"), encoding="utf8").read()
+    s = s[s.index("\t" + scene + " = {"):]
+    return np.concatenate([[0], np.cumsum([float(q) for q in re.findall(r"seconds = ([\d.]+)", s[:s.index("\n\t},")])])])
+
+
+def strings(x, at, notes, s, rise, fall, level, seed, high=False):
+    """A chord that swells and goes."""
+    for i, q in enumerate(notes):
+        v = bows([(q, s)], 1, 4 if high else 7, seed + i, min(rise, 3), .4)
+        t = np.arange(len(v)) / SR
+        lay(x, v * np.interp(t, (0, rise, max(rise + .01, s - fall), s), (0, 1, 1, 0)) ** 1.3, at, level, .5 + (.3 if i % 2 else -.3) * (i + 1) / len(notes))
+
+
+def scene_intro():
+    a = shots("intro")
+    s = a[-1]
+    dry, music = np.zeros((2, int(s * SR))), np.zeros((2, int(s * SR)))
+    road = recorded("car_pass")
+    road = road[int(6.8 * SR):int(9.6 * SR)]
+    fog, seen, stop = a[1] + 1.4, a[2] + .9, a[3] - .35    # it closes in, the house appears, they stand still
+    # outside, behind the car; then in it, with the same car heard through its floor
+    pull = np.interp(t_(s), (0, 3.4, 3.6, 3.9, a[1], a[2], a[2] + 2.5, stop - .7, stop, s), (52, 66, 60, 47, 56, 50, 40, 25, 22, 22))
+    m = motor(s, pull, 30)
+    out = np.interp(t_(s), (0, .8, a[1] - .02, a[1] + .02, a[2] - .02, a[2] + .6, stop, stop + .02, s), (0, 1, 1, 0, 0, .8, .45, 0, 0))
+    inn = np.interp(t_(s), (0, a[1] - .02, a[1] + .02, fog, a[2] - .3, a[2] + .3, s), (0, 0, 1, 1, .55, 0, 0))
+    lay(dry, m * out, 0, -24)
+    lay(dry, band(m, None, 230) * inn, 0, -25)
+    lay(dry, wide(s, lambda c: frozen(road, s, 40 + c), out ** 1.4), 0, -25)
+    lay(dry, wide(s, lambda c: band(frozen(road, s, 50 + c), 60, 420) * .8 + band(noise(s), 40, 130) * .9, inn), 0, -26)
+    for at in (1.7, 4.4, a[1] + 1.1, a[1] + 2.9):      # seams in the road, front wheels and back
+        for d in (0, .13):
+            lay(dry, thud(62, .3, .25), at + d, -31)
+    # the radio plays an old tune; the fog takes it
+    tune = band(room(music_box(), .5, .15, 4000), 420, 2900)
+    tune = drive(tune[:int((fog + 1.5) * SR)], 2.0) * .8
+    t = t_(len(tune) / SR)[:len(tune)]
+    gone = np.clip((t - fog + .5) / 1.6, 0, 1)
+    broken = (wander(len(tune) / SR, 13, 8)[:len(tune)] > gone * 2.4 - 1.2)
+    broken = np.convolve(broken, np.ones(200) / 200, "same")
+    lay(dry, tune * broken * (1 - gone ** 3) * np.interp(t, (0, a[1] - .05, a[1] + .05, 99), (.2, .2, 1, 1)), 0, -23, .56)
+    hiss = env(3.4, (0, 0), (1.1, 1), (2.3, .9), (2.5, .15), (3.4, 0))
+    lay(dry, band(noise(3.4), 700, 5200) * (.5 + .5 * np.abs(wander(3.4, 21, 3))) * hiss, fog - .4, -27, .56)
+    # the fog: a breath drawn in, then nothing
+    d = a[2] - fog
+    lay(dry, wide(d + .5, lambda c: band(noise(d + .5), 160, 1000), np.interp(t_(d + .5), (0, d, d + .5), (0, 1, 0)) ** 2.4), fog, -19)
+    strings(music, fog - .6, ("D5", "Eb5", "A5", "Bb5"), d + 1.0, d + .2, .4, -27, 400, True)
+    strings(music, 1.5, ("D2", "A2"), a[2] - 1.5, 4, .6, -30, 410)
+    # the house
+    lay(music, thud(38, 2.4, .5), seen, -23)
+    lay(music, felt("D1", 9, .35, 1), seen, -21)
+    lay(music, felt("D2", 9, .3, 2), seen + .02, -21)
+    lay(music, iron(73, 7, 5) * np.sin(PI * t_(7) / 7) ** 1.2, seen, -27, .35)
+    strings(music, seen - .2, ("D2", "A2", "F3", "D4", "E4"), a[4] - seen + .6, 2.6, 2.4, -25, 420)
+    lay(music, felt("A4", 6, .2, 3), seen + 1.7, -23, .4)
+    lay(music, felt("Bb4", 7, .2, 4), seen + 2.6, -23, .4)
+    # brakes on gravel, the motor shudders out and ticks as it cools
+    q = a[3] - a[2] + 1
+    lay(dry, wide(q, lambda c: gravel(q, np.interp(t_(q), (0, 2.4, 3.2, stop - a[2] - .5, stop - a[2], q), (0, 0, 420, 300, 0, 0)), 60 + c)), a[2], -23)
+    lay(dry, thud(55, .5, .5), stop, -26)
+    lay(dry, motor(.7, np.linspace(17, 5, int(.7 * SR)), 5) * env(.7, (0, 1), (.7, 0)), stop, -26)
+    for i in range(7):
+        lay(dry, struck(2900 - 130 * i, .09, i), stop + .9 + .33 * i ** 1.25, -40, .6)
+    # out of the car, up to the house
+    lay(dry, recorded("car_door_open"), a[3] + .1, -25, .35)
+    lay(dry, recorded("car_door_shut"), a[3] + 1.0, -20, .35)
+    lay(dry, recorded("car_door_shut") * .9, a[3] + 1.45, -22, .7)
+    lay(dry, wind(a[4] - stop + 1.4, 70) * env(a[4] - stop + 1.4, (0, 0), (1.2, 1), (a[4] - stop, 1), (a[4] - stop + 1.4, 0)), stop, -28)
+    lay(dry, wind(a[1] + .1, 75) * env(a[1] + .1, (0, .6), (a[1], .6), (a[1] + .1, 0)), 0, -34)
+    lay(dry, owl(), a[3] - .1, -29, .85)
+    out_ = a[3] + 4 * .55                                  # the lit window goes dark
+    lay(music, felt("Eb2", 6, .3, 6), out_, -22)
+    lay(dry, room(creak(1.5, 16, 34, 7) * env(1.5, (0, 0), (.4, 1), (1.5, 0)), 1.8, .5, 1700), a[4] - 1.5, -28, .5)
+    # inside (the door itself is heard from the game): it shakes the hall, then the house listens
+    slam = a[4] + 4.5 * .47
+    lay(music, hall(np.stack([np.pad(thud(33, 1.6, .5), (0, 4 * SR))] * 2), .6, 3.8, 900), slam, -23)
+    z = s - a[4]
+    lay(dry, wide(z, lambda c: band(noise(z), 35, 170), .7 + .3 * wander(z, .3, 9), np.interp(t_(z), (0, 1, z - 1, z), (0, 1, 1, 0))), a[4], -38)
+    strings(music, slam + .5, ("D2", "Eb2"), s - slam - .6, 5, 2.5, -29, 430)
+    strings(music, a[6] - 1.0, ("A5", "Bb5"), 5.2, 4.6, .3, -31, 440, True)
+    breath = hunter_breath()
+    lay(dry, room(np.concatenate([breath, breath])[:int(5 * SR)] * env(5, (0, 0), (1, 1), (4.4, 1), (5, 0)), 1.4, .4, 2200), a[6], -24)
+    for i, (at, q) in enumerate(((.2, "D4"), (1.2, "A4"), (2.2, "Bb4"), (3.1, "A4"))):
+        lay(music, felt(q, 5, .2, 10 + i), a[7] + at, -23, .45)
+    lay(music, felt("D1", 5, .3, 20), a[7] + .2, -24)
+    x = dry + hall(np.pad(music, ((0, 0), (0, 5 * SR))), .5, 4.2, 2600)[:, :dry.shape[1]]
+    return x * env(s, (0, 0), (.6, 1), (s - 1.0, 1), (s, 0))
+
+
+def scene_escaped():
+    a = shots("escaped")
+    s = a[-1]
+    dry, music = np.zeros((2, int(s * SR))), np.zeros((2, int(s * SR)))
+    box = music_box()
+    box = np.concatenate([box, box])[:int((a[2] + 3) * SR)]
+    lay(music, box * np.interp(np.arange(len(box)) / SR, (0, .4, a[2], a[2] + 3), (0, 1, .8, 0)), 0, -20, .55)
+    strings(music, a[1], ("D2", "A2", "F3"), a[2] - a[1] + 2, 3, 2, -27, 500)
+    # the key, the door, the air of the night
+    lay(dry, THINGS["key"](), a[2] + .3, -24)
+    lay(dry, HOUSE["doorOpen"](), a[2] + 1.6, -21)
+    z = s - a[2] - 1.8
+    lay(dry, wind(z, 80) * env(z, (0, 0), (2.4, 1), (z - 3, 1), (z, 0)), a[2] + 1.8, -28)
+    for i in range(9):                                     # steps on gravel, slower than they came
+        lay(dry, gravel(.3, 700 * np.sin(np.linspace(0, PI, int(.3 * SR))) ** 2, 90 + i), a[3] + .25 + .5 * i + .04 * (i % 3), -28, .42 + .03 * i)
+    lay(dry, recorded("car_door_open"), a[3] + 3.9, -25, .65)
+    lay(dry, recorded("car_door_shut"), a[4] - .75, -20, .6)
+    # it starts at the first try
+    turn = recorded("car_start")
+    lay(dry, turn[:int(1.0 * SR)], a[4] - .3, -20, .55)
+    go, n = a[4] + .6, s - a[4] - .6
+    past = a[4] + PASS * (a[5] - a[4])                     # when it goes by the camera
+    rev = np.interp(t_(n), (0, .25, .6, 1.0, past - go, past - go + 1.5, past - go + 1.7, n), (18, 58, 26, 30, 66, 70, 50, 58))
+    far = np.interp(t_(n), (0, .3, 1, past - go - .6, past - go, past - go + .8, a[5] - go - .05, a[5] - go + .05, n), (0, .5, .3, .7, 1, .5, .25, .35, 0))
+    seen = t_(n) + go < past
+    y = motor(n, rev * np.where(seen, 1.03, .96), 35)
+    lay(dry, (y * .5 + band(y, None, 500) * .5) * far, go, -22)
+    by = recorded("car_pass")
+    lay(dry, by[int(3.05 * SR):], past - 5, -17, .4)
+    lay(dry, wide(n, lambda c: gravel(n, np.interp(t_(n), (0, .5, 1.2, past - go - .8, past - go, n), (0, 0, 330, 300, 0, 0)), 95 + c), far), go, -25)
+    # the house can rest: the theme at last finds its end
+    for at, notes, d in ((a[4] + .5, ("Bb1", "F3", "D4", "A4"), 3.6), (a[4] + 3.6, ("F2", "C4", "E4", "A4"), 3.4), (a[5] + .3, ("D2", "A3", "D4", "F#4"), s - a[5] - .3)):
+        strings(music, at, notes, d + .5, 1.2, 1.4, -28, int(510 + at * 7))
+    for i, (at, q, g) in enumerate(((.6, "A4", .5), (1.7, "Bb4", .5), (2.6, "A4", .5), (3.7, "G4", .5), (4.6, "E4", .45), (6.7, "F#4", .5), (8.0, "A4", .5), (9.3, "D5", .45))):
+        lay(music, felt(q, 6, .22, 30 + i), a[4] + at, -21 + 20 * np.log10(g * 2), .42)
+    for i, (at, q) in enumerate(((.5, "Bb1"), (3.6, "F2"), (6.8, "D2"))):
+        lay(music, felt(q, 8, .22, 40 + i), a[4] + at, -24, .5)
+    for i, (at, side) in enumerate(((2.2, .8), (3.4, .2), (4.3, .75))):     # the first birds
+        for k in range(3 + i % 2):
+            t = t_(.11)
+            f = 3300 + 500 * np.sin(k * 2.1 + i) + 900 * np.sin(PI * t / .11)
+            lay(dry, room(np.pad(np.sin(2 * PI * np.cumsum(f) / SR) * np.sin(PI * t / .11) ** 2, (0, SR // 2)), .5, .5, 6000), a[5] + at + .17 * k, -33, side)
+    x = dry + hall(np.pad(music, ((0, 0), (0, 5 * SR))), .5, 4.2, 2800)[:, :dry.shape[1]]
+    return x * env(s, (0, 0), (.3, 1), (s - 1.6, 1), (s, 0))
+
+
+SHEETS = {"steps": STEPS, "house": HOUSE, "body": BODY, "things": THINGS}
 GAP = .12                                                  # seconds of nothing between two of them
 
 
@@ -627,7 +823,7 @@ def music_box():
     return loop_room(x, .5, .12, 5000, 3)
 
 
-ALL = {"car": None, "car_drive": -21, "hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5,
+ALL = {"scene_intro": -19, "scene_escaped": -20, "hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5,
        "music_box": -20, "steps": None, "house": None, "body": None, "things": None}  # (None: every sound in it is already as loud as it should be)
 for name in sys.argv[1:] or ALL:
     x = np.atleast_2d(sheet(name) if name in SHEETS else globals()[name]())
@@ -642,6 +838,6 @@ for name in sys.argv[1:] or ALL:
     step = np.abs(x[:, 0] - x[:, -1]).max()
     print(f"{name}: {x.shape[1] / SR:.3f} s, {x.shape[0]} ch, rms {20 * np.log10(np.sqrt((x ** 2).mean())):.1f} dB, peak {np.abs(x).max():.2f} (was {top:.2f}), step from end to start {step:.3f}")
     assert np.isfinite(x).all() and np.abs(x).max() < 1
-    p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[0]), "-i", "-", "-c:a", "libvorbis", "-q:a", "6" if "music" in name else "5", os.path.join(HERE, name + ".ogg")],
+    p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(x.shape[0]), "-i", "-", "-c:a", "libvorbis", "-q:a", "6" if name.startswith(("music", "scene")) else "5", os.path.join(HERE, name + ".ogg")],
                        input=x.T.astype("<f4").tobytes())
     assert p.returncode == 0

@@ -61,6 +61,8 @@ MATS = {
     "Paint": ((40, 52, 47), 0.32),         # an old family car, bottle green
     "Rubber": ((17, 17, 18), 0.9),
     "Needles": ((38, 50, 43), 1.0),       # pines at night
+    "Forest": ((36, 33, 29), 0.95),       # dead leaves on mud, beside the road
+    "Road": ((40, 41, 44), 0.75),         # wet in patches, see material()
     "Slate": ((37, 40, 46), 0.75),
     "Grille": ((104, 78, 46), 0.95),      # gold-brown weave before a loudspeaker
     "GreyHair": ((112, 96, 75), 0.85),   # the skin under his cropped hair
@@ -73,12 +75,13 @@ SURFACE = {
     "Copper": ("rust_coarse_01", 1, .6), "Rust": ("rust_coarse_01", 1.2, .9), "Stone": ("grey_plaster_02", 1, .5),
     "OldMarble": ("marble_01", 1.6, .5), "NightMarble": ("marble_01", 2.6, .2),
     "Linen": ("rough_linen", 1.5, 0), "Shirt": ("rough_linen", 1, 0), "Rag": ("hessian_230", .8, .2), "Leather": ("brown_leather", 1.2, .4), "Wool": ("hessian_230", .8, .05), "Tweed": ("hessian_230", .9, .05),
-    "Grille": ("hessian_230", 1.2, .1), "Dead": ("bark_brown_02", 1, .4), "Brick": ("dark_brick_wall", .8, .12),
+    "Grille": ("hessian_230", 1.2, .1), "Forest": ("brown_mud_leaves_01", 1.1, .5), "Road": ("asphalt_02", 1.2, .2), "Dead": ("bark_brown_02", 1, .4), "Brick": ("dark_brick_wall", .8, .12),
 }
 METAL = {"Paint": .3, "Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
 # never baked: see-through or shining, always in a part of their own. colour, roughness, opacity, glow
 PLAIN = {
     "Hair1": ((134, 115, 90), .7, 1, 0), "Hair2": ((78, 62, 46), .75, 1, 0), "Hair3": ((160, 142, 116), .65, 1, 0),   # the pedlar's: ash blond going grey
+    "Leaves": ((255, 255, 255), .9, 1, 0),        # cut out of a picture, see leaves() and Piece.card()
     "Glass": ((120, 140, 150), 0.1, 0.2, 0),
     "Mirror": ((70, 78, 82), 0.05, 1, 0),
     "Glow": ((255, 190, 110), 0.5, 1, 4),
@@ -258,6 +261,12 @@ def material(name, big):
         rough = out("Math", "MULTIPLY_ADD", picture("rough"), .5, rough - .3)
         normal = node("NormalMap", [None, picture("normal")], uv_map="Tile")
         nt.links.new(normal.outputs[0], bump.inputs["Normal"])
+    if name == "Road":                             # water stands in the hollows: dark and smooth there
+        where = node("TexCoord").outputs["Object"]
+        pool = node("TexNoise", [where, None, .16, 3.0]).outputs[0]
+        pool = out("Math", "MINIMUM", out("Math", "MAXIMUM", out("Math", "MULTIPLY", out("Math", "SUBTRACT", pool, .5), 9.0), 0.0), 1.0)
+        rough = node("MixRGB", [pool, rough, (.07, .07, .07, 1)]).outputs[0]
+        dusty = node("MixRGB", [pool, dusty, (.006, .007, .008, 1)]).outputs[0]
     ends = {"color": node("Emission", [dusty]), "normal": bump}
     for kind, v in (("rough", out("Math", "MAXIMUM", rough, out("Math", "MULTIPLY", dust, 2.0))), ("metal", out("Math", "MULTIPLY", 1.0, METAL.get(name, 0.0)))):
         ends[kind] = node("Emission")
@@ -266,6 +275,90 @@ def material(name, big):
     m["ends"] = {k: v.name for k, v in ends.items()}
     m["end"] = end.name
     return m
+
+
+def leaves():
+    """One picture, 2048 wide: the upper half a bough of a pine, growing to the right; below left dry grass, below right a dead bush."""
+    path = os.path.join(TEX, "Leaves.png")
+    if not os.path.exists(path):
+        os.makedirs(TEX, exist_ok=True)
+        n, rng = 2048, np.random.default_rng(5)
+        px, hit = np.zeros((n, n, 3), np.float32), np.zeros((n, n), np.float32)
+
+        def stroke(a, b, w0, w1, colour, box):
+            a, b = np.array(a, float), np.array(b, float)
+            k = int(np.hypot(*(b - a))) * 2 + 2
+            t = np.linspace(0, 1, k)[:, None]
+            c, side = a + (b - a) * t, np.array([-(b - a)[1], (b - a)[0]]) / (np.hypot(*(b - a)) + 1e-6)
+            for q in np.arange(-w0, w0 + .1, .5):
+                on = np.abs(q) <= (w0 + (w1 - w0) * t[:, 0])
+                x, y = (c[on] + side * q).astype(int).T
+                ok = (x >= box[0]) & (x < box[2]) & (y >= box[1]) & (y < box[3])
+                px[y[ok], x[ok]] = np.array(colour) * (1 - .25 * abs(q) / w0) * (.7 + .5 * t[on][ok])
+                hit[y[ok], x[ok]] = 1
+
+        def needles(a, b, long, box):                  # a twig with needles on both sides, the far ones first
+            a, b = np.array(a, float), np.array(b, float)
+            d = (b - a) / np.hypot(*(b - a))
+            stroke(a, b, 3, 1.5, (.10, .075, .055), box)
+            for s in np.arange(0, np.hypot(*(b - a)), 2.6):
+                for side in (-1, 1):
+                    t = side * rng.uniform(.5, 1.05)
+                    way = np.array([d[0] * np.cos(t) - d[1] * np.sin(t), d[0] * np.sin(t) + d[1] * np.cos(t)])
+                    g = rng.uniform(.55, 1.25)
+                    q = a + d * s
+                    stroke(q, q + way * long * rng.uniform(.7, 1.1), 1.6, .5, (.115 * g, .165 * g, .125 * g), box)
+
+        box = (0, 1024, 2048, 2048)
+        spine = lambda u: np.array([20 + 1990 * u, 1536 + 50 * np.sin(u * 3)])
+        for u in np.linspace(.05, .95, 26):
+            for side in (-1, 1):
+                a = spine(u + rng.uniform(-.015, .015))
+                long, t = 430 * (1 - u) ** .7 * min(1, .45 + u * 3) + 60, side * rng.uniform(.75, 1.0)
+                b = a + long * np.array([np.cos(t), np.sin(t)])
+                for v in (.3, .5, .7):                 # side twigs
+                    for w in (-1, 1):
+                        c, t2 = a + (b - a) * v, t + w * .7
+                        needles(c, c + long * .33 * (1.15 - v) * np.array([np.cos(t2), np.sin(t2)]), 26, box)
+                needles(a, b, 30, box)
+        for u in np.linspace(0, .97, 30):
+            needles(spine(u), spine(u + .03), 30, box)
+            stroke(spine(u), spine(u + .035), 9 - 7 * u, 8 - 7 * u, (.11, .08, .06), box)
+        box = (0, 0, 1024, 1000)
+        for _ in range(210):                           # grass: a fan of blades that bend over, the outer ones lower
+            o = np.clip(rng.normal(), -2, 2) / 2
+            x, high, lean = 512 + o * 85, rng.uniform(.35, 1) ** .8 * 950 * (1 - .62 * abs(o)), o * 330 + rng.normal() * 45
+            g = rng.uniform(.5, 1.2)
+            P = [np.array([x + lean * t * t, high * (t - .22 * t * t * abs(lean) / 300)]) for t in np.linspace(0, 1, 9)]
+            for i in range(8):
+                stroke(P[i], P[i + 1], 4.5 - i * .5, 4 - i * .5, (.25 * g, .215 * g, .145 * g), box)
+        box = (1024, 0, 2048, 1000)
+
+        def twig(a, t, long, w, deep):
+            for i in range(4):
+                b = a + long / 4 * np.array([np.cos(t), np.sin(t)])
+                stroke(a, b, w, w * .85, (.12, .1, .085), box)
+                a, t, w = b, t + rng.normal() * .22, w * .85
+                if deep < 4 and i:
+                    twig(a, t + rng.choice((-1, 1)) * rng.uniform(.4, .8), long * rng.uniform(.5, .75), max(.8, w * .7), deep + 1)
+        for _ in range(9):
+            twig(np.array([1536 + rng.normal() * 40, 0.]), np.pi / 2 + rng.uniform(-.8, .8), rng.uniform(400, 560), 6, 0)
+        small = lambda q: q.reshape(n // 2, 2, n // 2, 2, -1).mean((1, 3))
+        alpha = small(hit)[..., 0]
+        rgb = small(px) / np.maximum(alpha, 1e-3)[..., None]
+        for y, x in ((slice(512, 1024), slice(0, 1024)), (slice(0, 512), slice(0, 512)), (slice(0, 512), slice(512, 1024))):
+            a, c = alpha[y, x], rgb[y, x]              # nothing pale may show at the rims
+            c[a < .02] = c[a > .5].mean(0) * .8
+            rgb[y, x] = c
+        out = np.concatenate([np.clip(rgb, 0, 1) ** (1 / 1.35), np.clip(alpha * 1.7, 0, 1)[..., None]], 2).astype(np.float32)
+        im = bpy.data.images.new("Leaves", n // 2, n // 2, alpha=True)
+        im.pixels.foreach_set(out.ravel())
+        im.filepath_raw, im.file_format = path, "PNG"
+        im.save()
+        bpy.data.images.remove(im)
+    im = bpy.data.images.load(path, check_existing=True)
+    im.alpha_mode = "CHANNEL_PACKED"
+    return im
 
 
 def plain(name):
@@ -278,6 +371,12 @@ def plain(name):
         rgb = [(c / 255) ** 2.2 for c in colour] + [1]
         b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value, b.inputs["Alpha"].default_value = rgb, rough, alpha
         b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = rgb, glow
+        if name == "Leaves":
+            t = m.node_tree.nodes.new("ShaderNodeTexImage")
+            t.image = leaves()
+            m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
+            m.node_tree.links.new(t.outputs[1], b.inputs["Alpha"])
+            b.inputs["Specular IOR Level"].default_value = .1
         if name == "Mirror":
             b.inputs["Metallic"].default_value = 1
     return m
@@ -338,6 +437,7 @@ class Piece:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.name, self.rng, self.tile = name, random.Random(name), tile
         self.fine = fine
+        self.lit = lambda co: (0, 0, 1)                # which way leaves take their light from
         self.m = None                                  # set to a Matrix to turn or move what is added next
         self.parts = {}
         self.part(name)
@@ -477,6 +577,20 @@ class Piece:
         b.faces.new([b.verts.new(c) for c in corners])
         self._add(mat, b, None, uv, face=face)
 
+    def card(self, rows, spot):
+        """Leaves on a strip. rows: (left, right) from root to tip. spot: "bough", "grass" or "bush". Seen from both sides."""
+        u0, v0, u1, v1 = {"bough": (0, .5, 1, 1), "grass": (0, 0, .5, .49), "bush": (.5, 0, 1, .49)}[spot]
+        b, whole, n = bmesh.new(), [], len(rows) - 1
+        for back in (False, True):
+            V = []
+            for i, row in enumerate(rows):
+                V.append([b.verts.new(q) for q in row])
+                t = i / n
+                whole += [(u0 + (u1 - u0) * t, v0), (u0 + (u1 - u0) * t, v1)] if spot == "bough" else [(u0, v0 + (v1 - v0) * t), (u1, v0 + (v1 - v0) * t)]
+            for lo, hi in zip(V, V[1:]):
+                b.faces.new((lo[0], hi[0], hi[1], lo[1]) if back else (lo[0], lo[1], hi[1], hi[0]))
+        self._add("Leaves", b, None, whole, chamfer=False, known=True)
+
     def hoop(self, mat, r0, r1, y0, y1, at=(0, 0), a0=0, a1=180, n=24):
         """Flat band bent round a centre (x, z), standing up and facing the front: an archivolt, or a ring with 0 to 360."""
         turn = [math.radians(a0 + (a1 - a0) * i / n) for i in range(n + 1)]
@@ -587,6 +701,8 @@ class Piece:
             me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
             o.modifiers.clear()
             o.data = me
+            if "Leaves" in bm:                         # lit as one soft mass, not as single flat cards
+                me.normals_split_custom_set_from_vertices([Vector(self.lit(v.co)).normalized() for v in me.vertices])
             me.calc_loop_triangles()
             objs.append(o)
             flat = [k in PLAIN for k in bm]

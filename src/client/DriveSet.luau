@@ -6,13 +6,10 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local Story = require(Shared:WaitForChild("Story"))
-local Sounds = require(Shared:WaitForChild("Sounds"))
-local Clips = require(Shared:WaitForChild("Clips"))
 
 local PLACE = Vector3.new(0, 0, 6000) -- from the world's middle
 local WHEEL = 1.05 -- radius
@@ -26,7 +23,8 @@ local MOVES = { -- Roblox's own movements, by the kind of body
 -- glass and lamps come without a picture: name = colour, material, transparency
 local LOOKS = {
 	Glass = { Color3.fromRGB(120, 140, 150), Enum.Material.Glass, 0.8 },
-	HeadLights = { Color3.fromRGB(255, 232, 190), Enum.Material.Neon, 0 },
+	HeadLights = { Color3.fromRGB(214, 210, 196), Enum.Material.Glass, 0 }, -- (Neon while they burn)
+	Reflector = { Color3.fromRGB(255, 200, 130), Enum.Material.Neon, 0 },
 	TailLights = { Color3.fromRGB(190, 24, 18), Enum.Material.Neon, 0 },
 	Panes = { Color3.fromRGB(16, 21, 32), Enum.Material.Glass, 0 },
 	LitPanes = { Color3.fromRGB(214, 140, 66), Enum.Material.Neon, 0 },
@@ -117,23 +115,37 @@ function DriveSet.new()
 		return m
 	end
 
-	-- the ground: wood and lawn, the road with its worn middle line, the gravel before the house
-	slab(root, Vector3.new(700, 1, 1200), PLACE + Vector3.new(0, -0.62, 500), Color3.fromRGB(34, 40, 34), Enum.Material.Grass)
-	slab(root, Vector3.new(22, 1, 950), PLACE + Vector3.new(0, -0.55, 625), Color3.fromRGB(44, 45, 48), Enum.Material.Asphalt)
+	-- the ground under everything, the gravel before the house, then the road and its sides piece by piece
+	slab(root, Vector3.new(700, 1, 1400), PLACE + Vector3.new(0, -1.6, 560), Color3.fromRGB(30, 28, 25), Enum.Material.Ground)
 	slab(root, Vector3.new(74, 1, 62), PLACE + Vector3.new(0, -0.53, 44), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
-	slab(root, Vector3.new(22, 1, 80), PLACE + Vector3.new(0, -0.54, 112), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
-	for z = 170, 1090, 20 do
-		slab(root, Vector3.new(0.5, 0.1, 8), PLACE + Vector3.new(0, -0.08, z), Color3.fromRGB(120, 118, 108), Enum.Material.Asphalt)
-	end
+	slab(root, Vector3.new(22, 1, 74), PLACE + Vector3.new(0, -0.54, 113), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
 	local rng = Random.new(7)
+	for z = 165, 1125, 30 do
+		stand("Road", CFrame.new(0, -0.24, z))
+		stand("Verge", CFrame.new(-10.9, 0, z))
+		stand("Verge", CFrame.new(10.9, 0, z) * CFrame.Angles(0, math.pi, 0))
+	end
+	for z = 180, 1080, 60 do
+		stand("Pole", CFrame.new(15.5, 0.6, z))
+	end
+	for _, row in { { 30, 53, 83 }, { 60, 53, 83 }, { 90, 26, 56, 86 }, { 120, 26, 56, 86 }, { 146, 26, 56, 86 } } do
+		for i = 2, #row do
+			for _, side in { -1, 1 } do
+				stand("Lawn", CFrame.new(side * row[i], if row[1] == 146 then -0.05 else 0, row[1]) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
+			end
+		end
+	end
 	local function tree(name: string, x: number, z: number)
 		stand(name, CFrame.new(x, 0, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), rng:NextNumber(0.8, 1.35))
 	end
-	for z = 172, 1090, 15 do
+	for z = 172, 1100, 15 do
 		for _, side in { -1, 1 } do
-			tree(if rng:NextNumber() < 0.12 then "DeadTree" else "Pine", side * rng:NextNumber(20, 25), z + rng:NextNumber(-5, 5))
-			tree("Pine", side * rng:NextNumber(33, 45), z + rng:NextNumber(-6, 6))
+			tree(if rng:NextNumber() < 0.12 then "DeadTree" else "Pine", side * rng:NextNumber(23, 28), z + rng:NextNumber(-5, 5))
+			tree("Pine", side * rng:NextNumber(36, 52), z + rng:NextNumber(-6, 6))
 		end
+	end
+	for x = -100, 100, 20 do
+		tree("Pine", x, -34 + rng:NextNumber(-6, 6))
 	end
 	for z = -10, 160, 17 do
 		for _, side in { -1, 1 } do
@@ -162,6 +174,41 @@ function DriveSet.new()
 	beam.Color, beam.Range, beam.Angle, beam.Brightness, beam.Shadows = Color3.fromRGB(255, 232, 196), 60, 65, 5, true
 	beam.Face = Enum.NormalId.Front
 	beam.Parent = lamps
+	-- the light one can see in the air before each lamp
+	local shafts = {}
+	for _, side in { -1, 1 } do
+		local near, far = Instance.new("Attachment"), Instance.new("Attachment")
+		near.Position, far.Position = Vector3.new(side * 2.05, 0, 0), Vector3.new(side * 4, -1.2, -46)
+		near.Parent, far.Parent = lamps, lamps
+		local shaft = Instance.new("Beam")
+		shaft.Attachment0, shaft.Attachment1 = near, far
+		shaft.Width0, shaft.Width1 = 0.8, 17
+		shaft.FaceCamera, shaft.Segments = true, 1
+		shaft.LightEmission, shaft.LightInfluence = 1, 0
+		shaft.Color = ColorSequence.new(Color3.fromRGB(255, 226, 180))
+		shaft.Parent = lamps
+		table.insert(shafts, shaft)
+	end
+	local dash = Instance.new("PointLight") -- the clocks behind the wheel
+	dash.Color, dash.Range, dash.Brightness = Color3.fromRGB(255, 160, 80), 5, 0.6
+	local dial = slab(car, Vector3.new(0.1, 0.1, 0.1), PLACE, Color3.new(), Enum.Material.SmoothPlastic)
+	dial.Transparency = 1
+	dial.CFrame = car:GetPivot() * CFrame.new(-1.2, 3.3, -1.5)
+	dash.Parent = dial
+	-- wisps of mist that drift over the road
+	local mist = slab(root, Vector3.new(60, 1, 90), PLACE, Color3.new(), Enum.Material.SmoothPlastic)
+	mist.Transparency = 1
+	local wisps = Instance.new("ParticleEmitter")
+	wisps.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	wisps.Color = ColorSequence.new(FOG)
+	wisps.LightInfluence = 0.4
+	wisps.Size = NumberSequence.new(14, 24)
+	wisps.Lifetime = NumberRange.new(5, 8)
+	wisps.Speed = NumberRange.new(0.3, 1.2)
+	wisps.Rotation, wisps.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-6, 6)
+	wisps.Rate = 9
+	wisps.Parent = mist
+	local headLights, glass = car:FindFirstChild("HeadLights", true), car:FindFirstChild("Glass", true)
 	local red = Instance.new("PointLight")
 	red.Color, red.Range, red.Brightness = Color3.fromRGB(255, 40, 25), 12, 1.5
 	red.Parent = car:FindFirstChild("TailLights", true) or lamps
@@ -169,18 +216,22 @@ function DriveSet.new()
 	local cast = doubles(root)
 	root.Parent = Workspace
 
-	local drive: Sound? = nil
-	if Sounds.carDrive then
-		drive = Instance.new("Sound")
-		drive.SoundId, drive.Looped, drive.Volume = Sounds.carDrive, true, 0
-		drive.Parent = SoundService
-		drive:Play()
+	if glass and #cast == 0 then
+		glass.Transparency, glass.Color = 0.3, Color3.fromRGB(9, 11, 13) -- nobody to show: do not show empty seats
 	end
+
+	-- how the picture is developed: cold, a little more contrast, lamps that bloom
+	local bloom, grade = Instance.new("BloomEffect"), Instance.new("ColorCorrectionEffect")
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.7, 30, 1.1
+	grade.Contrast, grade.Saturation, grade.TintColor = 0.12, -0.12, Color3.fromRGB(232, 240, 255)
+	bloom.Enabled, grade.Enabled = false, false
+	bloom.Parent, grade.Parent = Lighting, Lighting
 
 	-- The night outside, while an outside shot is on. The house's own light comes back between them.
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	local kept = nil
 	local function sky(fog: number?)
+		bloom.Enabled, grade.Enabled = fog ~= nil, fog ~= nil
 		if fog and not kept then
 			kept = { Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness, air and { air.Density, air.Color, air.Haze } }
 		end
@@ -200,7 +251,6 @@ function DriveSet.new()
 
 	local set = {}
 	local shown = nil -- the shot on the screen
-	local rang = false
 
 	local function act(name: string?)
 		for _, d in cast do
@@ -221,13 +271,10 @@ function DriveSet.new()
 				shown = nil
 				sky(nil)
 			end
-			if drive then
-				drive.Volume = 0
-			end
 			return nil, 0
 		end
 		if shown ~= shot then
-			shown, rang = shot, false
+			shown = shot
 			act(if shot.people == "ride" then "sit" else "walk")
 		end
 		local fog = Story.fogAt(shot, along)
@@ -243,16 +290,18 @@ function DriveSet.new()
 		for _, w in wheels do
 			w.part.CFrame = body * CFrame.new(w.home.Position) * CFrame.Angles(-math.abs(z - shot.car[1]) / WHEEL, 0, 0) * w.home.Rotation
 		end
-		local lit = moving > 1 or shot.pace ~= nil
+		local lit = Story.lampsOn(shot, along)
 		beam.Enabled, red.Enabled = lit, lit
-		if drive then
-			drive.Volume = 0.5 * math.min(1, moving / 40)
-			drive.PlaybackSpeed = 0.7 + 0.3 * math.min(1, moving / 45)
+		for _, shaft in shafts do
+			shaft.Enabled = lit
+			shaft.Transparency = NumberSequence.new(0.8 - 0.25 * fog, 1)
 		end
-		if shot.sound and not rang and along >= (if shot.sound == "carDoor" then 0.9 elseif shot.sound == "carStop" then 0.45 else 0) then
-			rang = true
-			Clips.play(SoundService, shot.sound, 0.8)
+		if headLights then
+			headLights.Material = if lit then Enum.Material.Neon else Enum.Material.Glass
 		end
+		dash.Enabled = shot.joins == true -- (the shot from inside)
+		mist.Position = PLACE + Vector3.new(0, 1.5, z + (if out then 30 else -30))
+		wisps.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.94 - 0.14 * fog), NumberSequenceKeypoint.new(1, 1) })
 		if window then
 			window.Transparency = if shot.lightOut and along > shot.lightOut then 1 else 0
 		end
@@ -276,7 +325,7 @@ function DriveSet.new()
 		local ease = along * along * (3 - 2 * along)
 		local eye, look = shot.from[1]:Lerp(shot.to[1], ease), shot.from[2]:Lerp(shot.to[2], ease)
 		if shot.ride then
-			local shiver = 0.025 * math.min(1, moving / 40)
+			local shiver = 0.04 * math.min(1, moving / 40)
 			eye += Vector3.new(shiver * math.noise(along * 60, 1), shiver * math.noise(along * 60, 9), 0)
 			return CFrame.lookAt(body * eye, body * look), fog
 		end
@@ -285,9 +334,8 @@ function DriveSet.new()
 
 	function set.destroy()
 		sky(nil)
-		if drive then
-			drive:Destroy()
-		end
+		bloom:Destroy()
+		grade:Destroy()
 		root:Destroy()
 	end
 

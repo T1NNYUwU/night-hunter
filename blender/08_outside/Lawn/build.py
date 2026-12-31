@@ -1,0 +1,27 @@
+"""Thirty studs square of the garden nobody has cut for years. Parts: Lawn, Grass (see-through picture, like the pine's)."""
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_kit"))
+import kit
+from kit import *
+
+p = kit.Piece("Lawn", tile=9)
+r = p.rng
+k = 2 * math.pi / 30
+high = lambda x, y: .22 * math.sin(k * 2 * x) * math.cos(k * y) + .15 * math.sin(k * 3 * y + 1)
+b = bmesh.new()
+V = [[b.verts.new((-15 + 3 * i, -15 + 3 * j, high(3 * i, 3 * j))) for j in range(11)] for i in range(11)]
+for s, t in zip(V, V[1:]):
+    for j in range(10):
+        b.faces.new((s[j], t[j], t[j + 1], s[j + 1]))
+p._add("Forest", b, 1, chamfer=False, known=True)
+p.part("Grass")
+for i in range(95):
+    x, y, a, bush = r.uniform(-14.6, 14.6), r.uniform(-14.6, 14.6), r.uniform(0, 3.14), i % 19 == 18
+    h = r.uniform(3, 4.5) if bush else r.uniform(1, 2.4)
+    foot = Vector((x, y, high(x + 15, y + 15) - .12))
+    for q in (0, 1.57):
+        s = Vector((math.cos(a + q), math.sin(a + q), 0)) * h * .5
+        lean = Vector((r.uniform(-.2, .2), r.uniform(-.2, .2), 1)) * h
+        p.card([(foot - s, foot + s), (foot + lean - s, foot + lean + s)], "bush" if bush else "grass")
+p.save(pixels=1024, floor=False)

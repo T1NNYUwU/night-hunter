@@ -231,11 +231,14 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
-		if name == "escaped" and Sounds.musicBox and state:GetAttribute("Peace") ~= true then
+		-- its own track, as long as the scene; without one, the music box for the way out
+		local track = if name == "intro" then Sounds.sceneIntro elseif name == "escaped" then Sounds.sceneEscaped else nil
+		local id = track or (name == "escaped" and Sounds.musicBox)
+		if id and state:GetAttribute("Peace") ~= true then
 			tune = Instance.new("Sound")
-			tune.SoundId = Sounds.musicBox
-			tune.Volume = 0.7
-			tune.Looped = true
+			tune.SoundId = id
+			tune.Volume = if track then 1 else 0.7
+			tune.Looped = not track
 			tune.Parent = SoundService
 			tune:Play()
 		end
@@ -304,7 +307,10 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 			local grey = math.clamp((fog - 0.7) / 0.3, 0, 1)
 			frame.BackgroundColor3 = DriveSet.FOG:Lerp(Color3.new(), if grey > 0 then dark else 1)
 			frame.BackgroundTransparency = if view then 1 - math.max(dark, grey) else 0
-			words.Text = shot.text
+			words.Text = if shot.outside and view then "" else shot.text -- (the drive tells itself)
+			if tune and not tune.Looped and tune.IsLoaded and t < tune.TimeLength and math.abs(tune.TimePosition - t) > 0.3 then
+				tune.TimePosition = math.max(0, t) -- (loaded late, or came in late)
+			end
 			words.Position = UDim2.fromScale(0.5, if scene == "caught" then 0.58 elseif view then 0.79 else 0.5) -- (after a lost night the survey code stands at the foot)
 			words.TextTransparency = 1 - math.clamp(math.min(along, 1 - along) * shot.seconds / 0.6, 0, 1)
 			words.TextStrokeTransparency = 0.5 + 0.5 * words.TextTransparency

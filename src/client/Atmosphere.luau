@@ -209,7 +209,7 @@ function Atmosphere.start(state: Instance, player: Player)
 		local chased = os.clock() < chaseUntil or (near and not Sounds.stalk)
 		local want = if titleOpen then "menu"
 			elseif peace then nil
-			elseif phase == "Story" then (if state:GetAttribute("Scene") == "escaped" and Sounds.musicBox then nil else "menu") -- (the music box plays: Cutscene)
+			elseif phase == "Story" then (if (state:GetAttribute("Scene") == "escaped" and (Sounds.sceneEscaped or Sounds.musicBox)) or (state:GetAttribute("Scene") == "intro" and Sounds.sceneIntro) then nil else "menu") -- (the scene has its own: Cutscene)
 			elseif phase == "Night" then (if chased then "chase" elseif near then "stalk" else "night")
 			else "day"
 		for name, s in tracks do

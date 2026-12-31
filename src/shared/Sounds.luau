@@ -20,8 +20,8 @@ local own: { [string]: string? } = {
 	steps = nil, -- steps: feet on wood, rug, stone and stairs
 	house = nil, -- house: doors, wardrobes, what settles and knocks at night
 	body = nil, -- body: your own breath
-	car = nil, -- car: its door, the motor starting, coming to a halt (the first and the last scene)
-	carDrive = nil, -- car_drive: on the road, heard from inside, looped
+	sceneIntro = nil, -- scene_intro: all that is heard in the first scene, as long as it (Story.luau)
+	sceneEscaped = nil, -- scene_escaped: the same for the way out
 	things = nil, -- things: crates, keys, relics, coins, buttons, the clock, the end of the night
 }
 

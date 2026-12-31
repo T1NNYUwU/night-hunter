@@ -70,9 +70,6 @@ for y in AX:
         circle = [(math.cos(2 * math.pi * i / 28), math.sin(2 * math.pi * i / 28)) for i in range(28)]
         hull = cut(hull, solid([[(x, y + 1.3 * a, R + 1.3 * b) for a, b in circle] for x in (s * 1.9, s * 3.6)]))
 p._add("Paint", hull, chamfer=False)
-for y in AX:                                          # inside of the arches
-    for s in (-1, 1):
-        p.rings("Void", [[(x, y + 1.28 * math.cos(t), R + 1.28 * math.sin(t)) for t in [math.pi * i / 14 - .1 for i in range(15)]] for x in (s * 1.92, s * 2.9)], caps=(False, False), chamfer=False, inside=True) if False else None
 
 # the roof on its pillars. BELT = foot of the glass, TOP = edge of the roof: x, y, z of the four corners each side
 belt, top = 3.36, 4.98

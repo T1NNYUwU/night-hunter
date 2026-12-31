@@ -1,6 +1,6 @@
 """The house from outside, for the scenes with the car: only its front and roofs, 116 wide. A middle block with a porch and a gable,
 two wings, a tower at one end so that it is not a doll's house. Front -y, the wall of the wings at y = 0.
-Parts: MansionFront, Panes (dark windows), LitPanes (one room with a light: the client puts it out)."""
+Parts: MansionFront, Panes (dark windows), LitPanes (one room with a light: the client puts it out), Watcher (a shape in that window)."""
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_kit"))
@@ -150,4 +150,9 @@ for name, mat, shapes in (("Panes", "Moon", panes), ("LitPanes", "Glow", lit)):
     p.part(name)
     for q in shapes:
         p.sheet(mat, q, (0, -1, 0), [(0, 0)] * len(q))
+# somebody stands in the lit window
+p.part("Watcher")
+man = [(-1.5, 0), (-1.5, 2.6), (-1.35, 3.15), (-.95, 3.42), (-.42, 3.6), (-.3, 3.8), (-.33, 4.02), (-.47, 4.3), (-.52, 4.7), (-.46, 5.05), (-.28, 5.3), (0, 5.38)]
+man += [(-x, z) for x, z in man[-2::-1]]
+p.sheet("Void", [(-29.1 + x, -.1, upper + 1 + z) for x, z in man], (0, -1, 0), [(0, 0)] * len(man))
 p.save(pixels=2048)

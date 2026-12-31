@@ -2,9 +2,6 @@
 -- Written by audio/make.py: where each short sound lies in its file (seconds).
 return {
 	bell = { "things", 9.780, 18.780 },
-	carDoor = { "car", 0.000, 0.800 },
-	carStart = { "car", 0.920, 3.320 },
-	carStop = { "car", 3.440, 6.040 },
 	cloth = { "house", 4.780, 5.480 },
 	coin = { "things", 8.680, 9.380 },
 	crate = { "things", 0.000, 1.200 },
