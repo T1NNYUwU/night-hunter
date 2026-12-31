@@ -260,7 +260,7 @@ def _truth_mass_over_time(session, experiment: str | None, sim_commit: str | Non
     from . import logs as lg
     from sqlalchemy import and_
 
-    from .db import HUMAN_NIGHTS, Night, NightLog
+    from .db import RESULT_NIGHTS, Night, NightLog
 
     picked = (Night.source == "sim") & (Night.git_commit == sim_commit)
     night = re.search(r"-n(\d+)$", experiment or "")  # game-n1 and game-n4 share a commit; a log's night tells them apart
@@ -270,7 +270,7 @@ def _truth_mass_over_time(session, experiment: str | None, sim_commit: str | Non
     q = (select(Night.source, Night.map_id, Night.condition, Night.git_commit, NightLog.gz)
          .join(NightLog, NightLog.night_id == Night.id).where(Night.schema == 2, Night.outcome != "aborted")
          # only the logs used below: counted human nights and the selected sim commit
-         .where(and_(*HUMAN_NIGHTS, this_code) | picked)
+         .where(and_(*RESULT_NIGHTS, this_code) | picked)
          .order_by(Night.id.desc()).limit(TM_MAX_LOGS))
     for source, map_id, cond, commit, gz in session.execute(q).all():
         if source == "sim" and (sim_commit is None or commit != sim_commit):
@@ -310,7 +310,7 @@ NOTES = [
 def build_report(session, experiment: str | None = None, commit: str | None = None, code: str | None = None) -> dict:
     from sqlalchemy import func, select
 
-    from .db import HUMAN_NIGHTS, Night, NightLog, human_code
+    from .db import RESULT_NIGHTS, Night, NightLog, human_code
     from .logs import roster_entries
 
     sim, available = _select_sim(session, experiment, commit)
@@ -330,7 +330,7 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
 
     human = []
     code, codes, this_code = human_code(session, code)
-    q = select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*HUMAN_NIGHTS, this_code)
+    q = select(Night, NightLog.gz).outerjoin(NightLog, NightLog.night_id == Night.id).where(*RESULT_NIGHTS, this_code)
     pids: set = set()
     tracked = 0
     for n, gz in session.execute(q).all():

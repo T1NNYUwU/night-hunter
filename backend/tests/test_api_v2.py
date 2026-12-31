@@ -37,7 +37,7 @@ def test_post_v2_gzip_roundtrip(client):
         assert (n.schema, n.source, n.map_id, n.git_commit) == (2, "closed", "mansion-25", "abc123")
         assert n.mean_truth_mass == pytest.approx(0.25)
         assert (n.run_id, n.night, n.condition, n.hunter_mode, n.outcome, n.won, n.players) == (
-            "run-v2-0001", 1, "pomcp", "solo", "Survived", True, 1)
+            "run-v2-0001", 1, "pomcp", "experiment", "Survived", True, 1)
         assert n.duration_s == 12.5 and n.downs == 1
         assert set(n.payload) == {"run", "outcome"}
         assert lg.decompress(s.scalar(select(NightLog)).gz) == log

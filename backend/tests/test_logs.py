@@ -8,7 +8,7 @@ from app import logs as lg
 
 def make_log(run_id="run-v2-0001", night=1, result="Survived", hunter_top=((5, 0.5), (6, 0.5)), player_nodes=(5, 7), **run):
     header = {
-        "runId": run_id, "source": "closed", "mode": "solo", "condition": "pomcp", "night": night,
+        "runId": run_id, "source": "closed", "mode": "experiment", "condition": "pomcp", "night": night,
         "mapId": "mansion-25", "players": 1, "gitCommit": "abc123", "configHash": "h", "startedAt": 1_700_000_000,
         "schema": 2, "playerHz": 2,
     }

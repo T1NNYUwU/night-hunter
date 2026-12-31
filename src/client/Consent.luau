@@ -18,6 +18,7 @@ Consent.TEXT = table.concat({
 	"ข้อมูลที่เก็บ: ตำแหน่งของคุณในบ้าน การกระทำ และผลของแต่ละคืน",
 	"ไม่เก็บชื่อ ไม่เก็บ user id ใช้รหัสสุ่มแทนตัวคุณ เพื่อรู้ว่าคืนไหนเป็นของคนเดียวกันและเล่นมาแล้วกี่คืน",
 	"",
+	"ผู้เข้าร่วมต้องอายุ 18 ปีขึ้นไป ถ้ายังไม่ถึง กรุณากด \"ไม่ยอมรับ\"",
 	"การเข้าร่วมเป็นแบบไม่ระบุตัวตนและสมัครใจ",
 	"ถ้าไม่ยอมรับ คุณยังเล่นได้ตามปกติ ตำแหน่ง การกระทำ และผลของคุณจะไม่ถูกบันทึก",
 	"แต่การตัดสินใจของผี (สิ่งที่ผีได้ยินและที่ที่ผีคิดว่าผู้เล่นอยู่) ยังถูกบันทึกทุกคืน โดยไม่มีชื่อหรือ user id",
@@ -135,7 +136,7 @@ function Consent.mount(gui: ScreenGui, remotes: Instance)
 	row.Size = UDim2.new(1, 0, 0, 48)
 	row.ZIndex = 52
 	row.Parent = panel
-	local accept = button(row, "ยอมรับ", Color3.fromRGB(60, 24, 26), 1)
+	local accept = button(row, "อายุ 18 ปีขึ้นไป และยอมรับ", Color3.fromRGB(60, 24, 26), 1)
 	local decline = button(row, "ไม่ยอมรับ (เล่นได้ ไม่บันทึกตัวคุณ)", Color3.fromRGB(32, 30, 32), 2)
 	decline.TextSize = 16
 	decline:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize = 16

@@ -36,7 +36,7 @@ from sqlalchemy.exc import IntegrityError
 from . import analysis as an
 from . import logs as lg
 from . import stats as st
-from .db import HUMAN_NIGHTS, ModelVersion, Night, NightLog, SimResult, human_code, make_sessionmaker
+from .db import RESULT_NIGHTS, ModelVersion, Night, NightLog, SimResult, human_code, make_sessionmaker
 from .routes_v2 import store_many_v2, store_sim
 from .schemas import NightBatch, SimBatch
 from .train import train as run_training
@@ -254,7 +254,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
 
     def compute_stats(session, code: str | None = None) -> dict:
         code, codes, this_code = human_code(session, code)
-        nights = session.scalars(select(Night).where(*HUMAN_NIGHTS, this_code)).all()
+        nights = session.scalars(select(Night).where(*RESULT_NIGHTS, this_code)).all()
         groups: dict[str, list[Night]] = defaultdict(list)
         for n in nights:
             groups[n.condition].append(n)
@@ -323,6 +323,8 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
         for col, val in ((Night.source, source), (Night.condition, condition), (Night.night, night)):
             if val is not None:
                 q = q.where(col == val)
+        counted = set(session.scalars(select(Night.id).where(*RESULT_NIGHTS)))
+
         def out(n):  # schema-2 rows stored before progress/goal were copied keep them only in the payload
             o = (n.payload or {}).get("outcome") if n.schema == 2 else None
             return o if isinstance(o, dict) else {}
@@ -332,7 +334,7 @@ def create_app(database_url: str | None = None, game_key: str | None = None, adm
                 "result": n.outcome, "duration": n.duration_s, "players": n.players, "schema": n.schema,
                 "meanTruthMass": n.mean_truth_mass, "mapId": n.map_id,
                 "progress": n.progress or out(n).get("progress") or 0, "goal": n.goal or out(n).get("goal") or 0,
-                "downs": n.downs, "afk": bool(n.afk), "pids": [e["pid"] for e in lg.roster_entries(n.payload)],
+                "downs": n.downs, "afk": bool(n.afk), "counted": n.id in counted, "pids": [e["pid"] for e in lg.roster_entries(n.payload)],
                 "gitCommit": n.git_commit, "receivedAt": n.received_at.isoformat() if n.received_at else None,
             }
             for n in session.scalars(q)

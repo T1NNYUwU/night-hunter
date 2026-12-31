@@ -205,7 +205,7 @@ def test_human_v1_nights_excluded_from_survival(client, tmp_path):
     record = json.loads((Path(__file__).parent / "fixtures" / "night_record.json").read_text())
     assert client.post("/v1/nights", json={"nights": [record]}, headers={"X-Api-Key": "g"}).status_code == 200
     con = sqlite3.connect(tmp_path / "t.db")  # only closed-playtest nights count as human play
-    con.execute("UPDATE nights SET source = 'closed'")
+    con.execute("UPDATE nights SET source = 'closed', hunter_mode = 'experiment'")
     con.commit()
     con.close()
     body = client.get("/v1/report").json()

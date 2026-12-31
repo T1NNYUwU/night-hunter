@@ -128,3 +128,12 @@ def test_log_fetch_hides_survey_code(client):
     with client.app.state.Session() as s:  # the team still has it in the DB
         assert lg.decompress(s.scalar(select(NightLog.gz)))["run"]["surveyCode"] == "AB23CD"
         assert s.scalar(select(Night)).payload["run"]["surveyCode"] == "AB23CD"
+
+
+def test_only_nights_with_a_drawn_hunter_and_a_willing_player_count(client):
+    logs = [make_log(run_id=f"run-count-{i:04d}", night=1) for i in range(3)]
+    logs[1]["run"]["mode"] = "story"
+    logs[2]["run"]["players"] = 0
+    post_logs(client, *logs)
+    assert {r["runId"][-1]: r["counted"] for r in client.get("/v1/runs").json()} == {"0": True, "1": False, "2": False}
+    assert client.get("/v1/report").json()["meta"]["human_nights"] == 1
