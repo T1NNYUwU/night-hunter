@@ -145,19 +145,19 @@ function DriveSet.new()
 			tree("Pine", side * rng:NextNumber(36, 52), z + rng:NextNumber(-6, 6))
 		end
 	end
-	for x = -100, 100, 20 do
-		tree("Pine", x, -34 + rng:NextNumber(-6, 6))
+	for x = -120, 120, 20 do
+		tree("Pine", x, -46 + rng:NextNumber(-6, 6))
 	end
 	for z = -10, 160, 17 do
 		for _, side in { -1, 1 } do
-			tree("Pine", side * rng:NextNumber(74, 96), z)
+			tree("Pine", side * (rng:NextNumber(74, 96) + if z < 30 then 14 else 0), z) -- (clear of the house)
 		end
 	end
 	for _, spot in { { -34, 66 }, { 37, 58 }, { -46, 108 }, { 44, 120 } } do
 		tree("DeadTree", spot[1], spot[2])
 	end
 	stand("Gate", CFrame.new(0, 0, 150) * CFrame.Angles(0, math.pi, 0))
-	local mansion = stand("MansionFront", CFrame.Angles(0, math.pi, 0))
+	local mansion = stand("MansionFront", CFrame.new(0, 0, -5) * CFrame.Angles(0, math.pi, 0)) -- its steps end at z = 15
 	local window = mansion:FindFirstChild("LitPanes", true)
 
 	local car = stand("Car", CFrame.new())

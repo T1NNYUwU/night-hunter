@@ -1,4 +1,4 @@
-"""The house from outside, for the scenes with the car: only its front and roofs, 120 wide. A tall middle with a round-topped gable and one great
+"""The house from outside, for the scenes with the car: only its front and roofs, 150 wide. A tall middle with a round-topped gable and one great
 arched window over the door; low, long wings set back behind an arcade that carries a balcony; a gabled end to each; wide eaves, slate roofs, dormers.
 Of what the hall inside is made: round arches on straight columns, pale old stone, black iron, near-black oak, dull red cloth, two small lamps.
 Front -y, the door's wall at y = -4. Parts: MansionFront (dressed stone, wood, iron, curtains), Walls, Roof, Ivy (each with pictures of its own),
@@ -27,6 +27,7 @@ def add(mat, part, *a, **k):
 
 
 p._add = add
+BIG = 1.25                                             # all numbers below are before this
 ground = 2.1
 A, C, E = 22, 60, 46                                   # half the middle; half the whole house; where the gabled ends begin
 FM, FA, FB, FW, FE = -4, 10.5, -2.4, 5, -2.5           # front of the door's bay and half its width; fronts of the middle, the wings, the ends
@@ -132,6 +133,8 @@ def window(x, y, z, w, h, head=False, light=False, bars=(2, 4), flat=False):
     if head:
         cells.append([(a, b) for a, b in back if b >= z + high - .01])
     for q in cells:
+        if not light and rnd.random() < .07:           # broken: a splinter is left in the frame
+            q = [q[0], q[1], (q[0][0] + (q[1][0] - q[0][0]) * rnd.uniform(.1, .9), q[0][1] + .6)]
         tx, tz = rnd.uniform(-.02, .02), rnd.uniform(-.02, .02)
         cx, cz = q[0]
         p.sheet("NightPane", [(a, y + .72 + (a - cx) * tx + (b - cz) * tz, b) for a, b in q], (0, -1, 0), [(0, 0)] * len(q))
@@ -209,10 +212,10 @@ for x in (-FA + 1, FA - 1):                            # flat pillars that carry
         p.box("Dressed", (w, .85, h), (x, FM - .2, z), chamfer=False)
 for s in (-1, 1):
     wall((*sorted((s * FA, s * A)), 0, TOP), FB, [(s * 16.2, z, shape(4, h, head)) for z, h, head in ((3.6, 9.4, True), (18.2, 8.6, False))])
-    p.box("Ashlar", (1, 5, TOP), (s * (FA - .5), FM + 2.6, TOP / 2), chamfer=False)
+    p.box("Ashlar", (1, 5, TOP), (s * (FA - .5), FM + 2.6, TOP / 2), grain=1, chamfer=False)
     window(s * 16.2, FB, 3.6, 4, 9.4, True)
     window(s * 16.2, FB, 18.2, 4, 8.6)
-    p.box("Ashlar", (1.2, 17.2, TOP), (s * (A - .6), FB + 9.8, TOP / 2), chamfer=False)
+    p.box("Ashlar", (1.2, 17.2, TOP), (s * (A - .6), FB + 9.8, TOP / 2), grain=1, chamfer=False)
     for i in range(24):                                # dressed corners, long and short
         w = 1.7 if i % 2 else 1.05
         p.box("Dressed", (w, .3, 1.02), (s * (A + .12 - w / 2), FB + .03, 2.7 + i * 1.09), chamfer=False)
@@ -235,6 +238,9 @@ for s in (-1, 1):
     slope((s * xo, y0, lo), (s * xo, 16, lo), (s * xi, 16, hi), (s * xi, ridge, hi))
     lead((s * xo, y0, lo), (s * xi, ridge, hi))
     spike(s * xi, ridge, hi)
+    p.box("Dressed", (xo - FA, 1.9, .2), (s * (xo + FA) / 2, FB - .75, TOP - .18), chamfer=False)
+    p.box("Iron", (xo - FA, .4, .35), (s * (xo + FA) / 2, FB - 1.75, TOP - .15), chamfer=False)
+    p.box("Dressed", (1.9, 17, .2), (s * (A + .75), FB + 8, TOP - .18), chamfer=False)
     chimney(s * (xi - 1.4), ridge + 1.2, hi - 2, hi + 6, 3, 1.8)
 
 for s in (-1, 1):
@@ -269,6 +275,8 @@ for s in (-1, 1):
             for k in range(8):                         # a ring under the rail
                 t = [math.pi / 4 * (k + j) for j in (0, 1)]
                 p.sheet("Iron", [(a + s * 1.5 + r * math.cos(v), y + .06, 16.05 + r * math.sin(v)) for r, v in ((.24, t[0]), (.34, t[0]), (.34, t[1]), (.24, t[1]))], (0, -1, 0))
+    p.box("Dressed", (E - A + 1, 1.6, .2), (x, FW - .75, LOW - .08), chamfer=False)                  # the underside of the eaves, a gutter along them
+    p.box("Iron", (E - A, .4, .35), (x, FW - 1.6, LOW - .05), chamfer=False)
     # the end of the wing: a gable to the front
     m, half, up = s * (E + C) / 2, (C - E) / 2, 6.2
     wall([(m - half, 0), (m + half, 0), (m + half, LOW), (m, LOW + up), (m - half, LOW)], FE, [(m, 3.4, shape(5, 9.2, True)), (m, 15.6, shape(5, 7.4))])
@@ -277,7 +285,7 @@ for s in (-1, 1):
     eye(m, FE - .05, LOW + 2.2, .75)
     coping(m, half, LOW, up, FE + .2)
     for x, y0, y1 in ((s * (C - .6), FE + 1.2, 16), (s * (E + .6), FE + 1.2, FW + 1)):
-        p.box("Ashlar", (1.2, y1 - y0, LOW), (x, (y0 + y1) / 2, LOW / 2), chamfer=False)
+        p.box("Ashlar", (1.2, y1 - y0, LOW), (x, (y0 + y1) / 2, LOW / 2), grain=1, chamfer=False)
     path = [(m - half, 15 if s < 0 else FW), (m - half, FE), (m + half, FE), (m + half, FW if s < 0 else 15)]
     run("Dressed", path, FOOT)
     run("Dressed", path, [(-.1, 13.2), (.12, 13.2), (.35, 13.6), (.35, 13.95), (-.1, 14.1)])
@@ -297,6 +305,7 @@ for s in (-1, 1):
     lead((s * (A - 1), top, z1), (s * (C + 1.2 - (top - y0)), top, z1))
     for e in (-1, 1):
         slope((m + e * (half + 1), FE + .5, LOW - .9), (m + e * (half + 1), 12, LOW - .9), (m, 12, LOW + up - .05), (m, FE + .5, LOW + up - .05))
+        p.box("Dressed", (1.2, 14, .2), (m + e * (half + .4), FE + 7.5, LOW - .95), chamfer=False)
     lead((m, FE + .5, LOW + up), (m, 11, LOW + up))
     chimney(s * 45, top + .3, z1 - 2, z1 + 5.4, 2, 1.7)
     x, y, zd = s * 34, y0 + 3, z0 + g * 3              # a dormer
@@ -304,6 +313,12 @@ for s in (-1, 1):
     window(x, y - .8, zd + .4, 1.7, 2.3, bars=(1, 2), flat=True)
     p.box("Dressed", (3, .1, 3.5), (x, y + .5, zd + 1.5), chamfer=False)
     p.extrude("Slate", [(x - 1.95, zd + 2.9), (x + 1.95, zd + 2.9), (x, zd + 4.3)], "y", y - 1.1, y + 6)
+
+for x, z, w, high in ((16.2, 3.6, 4, 8), (-53, 3.4, 5, 7)):         # two windows nailed up with boards
+    for i in range(4):
+        p.m = move(x + rnd.uniform(-.2, .2), (FB if x > 0 else FE) - .32 - .06 * (i % 2), z + 1 + i * high / 4) @ turn("Y", rnd.uniform(-9, 9))
+        p.box("Planks", (w + 1.3, .14, .95), (0, 0, 0), chamfer=False)
+        p.m = None
 
 # porch: steps, four columns, a balcony on top
 for i in range(5):
@@ -403,7 +418,7 @@ man += [(-x, z) for x, z in man[-2::-1]]
 p.sheet("Void", [(-31.8 + x, FW + .98, 15.3 + z) for x, z in man], (0, -1, 0), [(0, 0)] * len(man))
 for bm, _ in p.parts.values():                         # nobody ever goes behind the house
     for b in bm.values():
+        b.transform(Matrix.Scale(BIG, 4))
         b.normal_update()
         bmesh.ops.delete(b, geom=[f for f in b.faces if f.normal.y > .8 or f.normal.z < -.95 and f.calc_center_median().z < 1], context="FACES")
-print("PARTS", {n: {m: sum(len(f.verts) - 2 for f in b.faces) for m, b in bm.items()} for n, (bm, _) in p.parts.items()})
 p.save(pixels=2048)

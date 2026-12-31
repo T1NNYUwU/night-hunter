@@ -64,8 +64,8 @@ MATS = {
     "Forest": ((36, 33, 29), 0.95),       # dead leaves on mud, beside the road
     "Road": ((40, 41, 44), 0.75),         # wet in patches, see material()
     "Slate": ((40, 43, 48), 0.7),
-    "Ashlar": ((92, 90, 85), 0.9),        # a big house from outside: squared stone, and the dressed stone round its openings
-    "Dressed": ((112, 108, 99), 0.85),
+    "Ashlar": ((94, 91, 85), 0.95),        # a big house from outside: squared stone, and the dressed stone round its openings
+    "Dressed": ((112, 108, 99), 0.9),
     "IvyLeaf": ((34, 43, 28), 0.8),
     "Turf": ((52, 58, 32), 1.0),
     "Grille": ((104, 78, 46), 0.95),      # gold-brown weave before a loudspeaker
@@ -274,10 +274,31 @@ def material(name, big):
             at = node("VectorMath", [geo.outputs["Position"], scale], operation="MULTIPLY").outputs[0]
             v = node("TexNoise", [at, None, 1.0, 5.0]).outputs[0]
             return out("Math", "MINIMUM", out("Math", "MAXIMUM", out("Math", "MULTIPLY", out("Math", "SUBTRACT", v, low), gain), 0.0), 1.0)
-        streak = out("Math", "MULTIPLY", cloud((.8, .8, .03), .4, 1.6), .22)      # long and faint, no spots
-        dusty = node("MixRGB", [streak, dusty, (.012, .012, .012, 1)]).outputs[0]
-        foot = out("Math", "MAXIMUM", out("Math", "MULTIPLY_ADD", node("SeparateXYZ", [geo.outputs["Position"]]).outputs[2], -.16, 1.0), 0.0)
-        dusty = node("MixRGB", [out("Math", "MULTIPLY", foot, .5), dusty, (.018, .026, .012, 1)]).outputs[0]
+        def mix(k, colour):
+            return node("MixRGB", [k, dusty, colour + (1,)]).outputs[0]
+
+        def part(*fs):
+            v = fs[0]
+            for f in fs[1:]:
+                v = out("Math", "MULTIPLY", v, f)
+            return v
+        lines = cloud((.75, .75, .035), .4, 3.2)       # what runs down a wall: upright, never in spots
+        dusty = mix(part(cloud((.045, .045, .06), .4, 2.5), .3), (.06, .054, .044))                 # yellowed, over whole stretches of wall
+        sky = node("AmbientOcclusion", [None, 7.0, (0, 0, 1)], samples=16).outputs["AO"]            # under sills and cornices the soot is never washed off
+        under = out("Math", "MINIMUM", out("Math", "MAXIMUM", out("Math", "MULTIPLY", out("Math", "SUBTRACT", .62, sky), 4.0), 0.0), 1.0)
+        dusty = mix(part(under, out("Math", "MULTIPLY_ADD", lines, .7, .3), .8), (.012, .011, .01))
+        dusty = mix(part(lines, .5), (.016, .015, .014))
+        if name in ("Ashlar", "Dressed"):              # a few long cracks, where the ground gave way
+            at = node("VectorMath", [geo.outputs["Position"], node("VectorMath", [node("TexNoise", [geo.outputs["Position"], None, .7, 4.0]).outputs[1], None, None, 1.6], operation="SCALE").outputs[0]], operation="ADD").outputs[0]
+            gap = node("TexVoronoi", [at, None, .1], feature="DISTANCE_TO_EDGE").outputs[0]
+            crack = out("Math", "MAXIMUM", out("Math", "SUBTRACT", 1.0, out("Math", "MULTIPLY", gap, 110.0)), 0.0)
+            dusty = mix(part(crack, cloud((.05, .05, .04), .52, 12.0), .9), (.004, .004, .004))
+        foot = out("Math", "MULTIPLY_ADD", node("SeparateXYZ", [geo.outputs["Position"]]).outputs[2], -.13, .75)
+        foot = out("Math", "ADD", foot, out("Math", "MULTIPLY", cloud((.3, .3, .06), .3, 2.5), .7))     # damp and moss climb from the ground, higher here and there
+        if name != "Slate":
+            dusty = mix(part(out("Math", "MINIMUM", out("Math", "MAXIMUM", foot, 0.0), 1.0), .72), (.016, .024, .011))
+        else:
+            dusty = mix(part(cloud((.12, .03, .03), .48, 4.0), .4), (.02, .028, .012))
     rough, bump = MATS[name][1], node("BsdfPrincipled")
     if name in SURFACE:
         def picture(kind):
