@@ -38,6 +38,7 @@ MATS = {
     "Rag": ((33, 30, 31), 1.0),
     "Leather": ((35, 22, 18), 0.6),
     "Skin": ((122, 119, 114), 0.7),
+    "Pedlar": ((112, 88, 74), 0.75),      # an old man's face, painted here
     "Hair": ((15, 13, 14), 0.8),
     "Wax": ((156, 147, 126), 0.6),
     "Steel": ((98, 99, 101), 0.45),
@@ -169,7 +170,7 @@ def texture(name):
         elif name in ("Marble", "BlackMarble"):
             veins = np.abs(np.sin(2 * np.pi * (x + 2 * y) + 2.4 * _noise(rng, 3, 3, n)))
             v = 1 + 0.1 * _noise(rng, 4, 4, n) + (-0.35 if name == "Marble" else 1.2) * np.clip(1 - veins * 9, 0, 1)
-        elif name in ("Skin", "Rust", "Stone", "Rag", "Linen", "Dead", "Copper"):
+        elif name in ("Skin", "Pedlar", "Rust", "Stone", "Rag", "Linen", "Dead", "Copper"):
             v = 1 + 0.1 * _noise(rng, 3, 3, n) + 0.1 * _noise(rng, 24, 24, n) + 0.08 * _noise(rng, 100, 100, n)
         elif name == "Enamel":                        # smooth, only a little yellowed and stained
             v = 1 + 0.07 * _noise(rng, 3, 3, n) + 0.015 * _noise(rng, 90, 90, n)
