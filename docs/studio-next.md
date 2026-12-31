@@ -60,4 +60,4 @@
 
 - [ ] รวม `feat/next-build` เข้า `main`
 - [ ] ตั้ง attribute `GitCommit` ใน ServerStorage เป็น commit ที่ใช้จริง
-- [ ] ล็อกเกณฑ์ตัดข้อมูล (B8)
+- [ ] ล็อกเกณฑ์ตัดข้อมูล ([data-rules.md](data-rules.md)) และทำ Google Forms จาก [questionnaire.md](questionnaire.md)
