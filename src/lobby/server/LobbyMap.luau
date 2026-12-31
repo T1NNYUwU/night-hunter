@@ -16,11 +16,11 @@ local STONE = Color3.fromRGB(70, 68, 66)
 
 local LobbyMap = {}
 
--- A piece from the library, standing on `at` with its front to -Z. False if the place has none.
-local function furniture(root, name: string, at: CFrame): boolean
+-- A piece from the library, standing on `at` with its front to -Z. Nil if the place has none.
+local function furniture(root, name: string, at: CFrame): Model?
 	local template = HouseKit.libraryModel(name)
 	if not template then
-		return false
+		return nil
 	end
 	local m = template:Clone()
 	m:PivotTo(at)
@@ -30,7 +30,7 @@ local function furniture(root, name: string, at: CFrame): boolean
 		end
 	end
 	m.Parent = root
-	return true
+	return m
 end
 
 local function board(part: BasePart, face: Enum.NormalId, size: number, text: string): TextLabel
@@ -147,11 +147,30 @@ local function radio(root, at: CFrame)
 		box(m, "Slat", V(0.06, 0.84, 0.05), at * CFrame.new(dx, 1, -0.43), HouseKit.WOOD_DARK, wood, false)
 	end
 	local dial = box(m, "Dial", V(0.8, 0.2, 0.04), at * CFrame.new(0, 0.34, -0.41), Color3.fromRGB(255, 190, 110), Enum.Material.Neon, false)
-	HouseKit.light(dial, HouseKit.WARM_LIGHT, 4, 0.5, false)
 	for _, side in { -1, 1 } do
 		local knob = box(m, "Knob", V(0.14, 0.24, 0.24), at * CFrame.new(side * 0.68, 0.34, -0.45) * CFrame.Angles(0, math.pi / 2, 0), HouseKit.BRASS, metal, false)
 		knob.Shape = Enum.PartType.Cylinder
 	end
+	local art = furniture(root, "NH_Radio", at)
+	local glass = art and art:FindFirstChild("DialGlow", true)
+	if art and glass then -- the sculpted one: of the plain parts only the body stays, unseen, to bump into and press E on
+		for _, part in m:GetChildren() do
+			if part ~= body then
+				part:Destroy()
+			end
+		end
+		body.Transparency = 1
+		body.Size = V(1.66, 1.7, 0.98)
+		body.CFrame = at * CFrame.new(0, 0.85, 0)
+		glass.Color = dial.Color
+		glass.Material = dial.Material
+		glass.Name = "Dial"
+		dial = glass
+		art.Name = "Art"
+		dial.Parent = m
+		art.Parent = m
+	end
+	HouseKit.light(dial, HouseKit.WARM_LIGHT, 4, 0.5, false)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Toggle"
 	prompt.ActionText = "ปิดเพลง"

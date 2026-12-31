@@ -12,6 +12,7 @@
 - [ ] ผี `HunterRig` ตุ๊กตา ทำท้ายสุด
 - [ ] ชุดคนขาย `NH_PedlarWear` (ตัวเป็นตัวละคร R15 ของ Roblox ชุดกับหน้าเป็นของเรา) ชื่อชิ้นต้องตรงกับแขนขา (`Head`, `UpperTorso`, `RightUpperArm`… ผม `HeadHair1`–`3` ไม่มีรูป ใช้สีจากวัสดุใน kit `Hair1`–`3`) และห้ามรีเซ็ต pivot เช็กว่าแต่ละชิ้นตรงตัว ก้นพอดีเบาะ และตอนซื้อของมือขยับกับพยักหน้า
 - [ ] ร้านคนขาย `NH_PedlarDrapes` และ `NH_PedlarTable` (ใส่ attribute `Size` ด้วย)
+- [ ] วิทยุของ lobby `NH_Radio` (แยกหน้าปัด `DialGlow`) ใส่ใน AssetLibrary ของที่ lobby แล้วลองกด E ว่าหน้าปัดดับและติด
 - [ ] ลง id ใน `blender/asset_ids.json`
 
 ## 2. จัดบ้าน (ห้าม reseed ขยับของเดิมที่เดิม)
