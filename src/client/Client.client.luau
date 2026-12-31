@@ -1,12 +1,13 @@
 -- Survivor client: first-person view, controls, HUD and the scary bits.
 --   Shift (hold) sprint · C crouch on/off · 1 take out the flashlight, click = light on/off · E interact (prompts)
---   V shop (day) · bought items sit in the hotbar: take out + click (night)
+--   E at the wardrobe: shop (day) · bought items sit in the hotbar: take out + click (night)
 --   Mobile: on-screen RUN / SNEAK / SHOP buttons (ContextActionService touch buttons) + the hotbar
 --   Studio only: G decoy · M switch brain · B show/hide the hunter's belief · P peace mode (debug)
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -23,6 +24,7 @@ local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Party = require(Shared:WaitForChild("Party"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local ShopPanel = require(script.Parent:WaitForChild("ShopPanel"))
+local PedlarView = require(script.Parent:WaitForChild("PedlarView"))
 local HideView = require(script.Parent:WaitForChild("HideView"))
 local Consent = require(script.Parent:WaitForChild("Consent"))
 local TouchLayout = require(script.Parent:WaitForChild("TouchLayout"))
@@ -126,14 +128,12 @@ end
 local cutscene = Cutscene.mount(gui, state, player, remotes)
 cutscene.start(title.isOpen)
 
-ContextActionService:BindAction("NightHunterShop", function(_, inputState)
-	if inputState == Enum.UserInputState.Begin then
-		shop.toggle()
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt.Name == "ShopPrompt" then
+		shop.open(prompt.Parent)
 	end
-	return Enum.ContextActionResult.Sink
-end, true, Enum.KeyCode.V, Enum.KeyCode.ButtonSelect)
-ContextActionService:SetTitle("NightHunterShop", "ร้านค้า")
-TouchLayout.place("NightHunterShop", 0, 3)
+end)
+PedlarView.start(state)
 
 local function label(props)
 	local l = Instance.new("TextLabel")
@@ -719,9 +719,8 @@ while true do
 		local party = state:GetAttribute("PartySize") or 1
 		banner.Text = if phase == "Waiting" and party > 1 then ("รอเพื่อน %d / %d"):format(state:GetAttribute("PartyHere") or 0, party) else ""
 	elseif phase == "Day" then
-		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s     %s</font>'):format(
-			night, clock(left), state:GetAttribute("LairRoom") or "?",
-			if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "แตะปุ่มร้านค้าเพื่อซื้อของ" else "กด V เปิดร้านค้า")
+		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s</font>\n<font size="20">คนขายของอยู่ในตู้ทางขวา ออกจากโถงได้ตอนกลางคืน</font>'):format(
+			night, clock(left), state:GetAttribute("LairRoom") or "?")
 		banner.TextColor3 = Theme.BONE
 	elseif phase == "Report" then
 		local result = state:GetAttribute("Result") or ""

@@ -42,7 +42,7 @@ rooms[1] = function(f) -- Entrance Hall (72 x 80). Measured from (0, 10). Imperi
 	end
 	for _, sx in { -1, 1 } do
 		-- armour standing guard along the galleries
-		for _, z in { 51, 61 } do
+		for _, z in { if sx < 0 then 51 else 54, 61 } do -- (east: clear of the pedlar's wardrobe, Merchant.Z = +44.5)
 			f.piece("suitOfArmor", sx * 26, z, sx * 90) -- (facing into the hall)
 		end
 		-- tall candelabra by the feet of the stairs and either side of the lion's stands
@@ -58,7 +58,9 @@ rooms[1] = function(f) -- Entrance Hall (72 x 80). Measured from (0, 10). Imperi
 	f.art("N", 12, 4, 5, Color3.fromRGB(70, 50, 40))
 	for _, side in { "W", "E" } do -- under the galleries
 		for _, z in { 14, 50, 59 } do -- (the doors to the library and dining room are at z +31)
-			f.art(side, z, 4, 5)
+			if not (side == "E" and z == 50) then -- (the wardrobe's corner)
+				f.art(side, z, 4, 5)
+			end
 		end
 	end
 	for _, s in { -1, 1 } do

@@ -1,12 +1,14 @@
 --!nonstrict
 -- Day-time shop: one row per item with price, what it does, how many you carry, and BUY.
--- Opened with V (or the SHOP button); only usable during the day, closes itself at night.
+-- Opened at the pedlar's wardrobe (server: Merchant); closes when you walk away and at night.
 -- Its buttons are Modal, so the mouse is free while it is open (the game is first person).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Items = require(ReplicatedStorage:WaitForChild("NightHunter"):WaitForChild("Items"))
+
+local REACH = 18 -- studs from the wardrobe at which the panel closes
 
 local ShopPanel = {}
 
@@ -108,21 +110,21 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 	end
 
 	local open = false
+	local counter: BasePart? = nil
 	close.Activated:Connect(function()
 		open = false
 	end)
 
 	local shop = {}
 
-	function shop.toggle()
-		if state:GetAttribute("Phase") == "Day" then
-			open = not open
-		end
+	function shop.open(at: BasePart)
+		counter = at
+		open = true
 	end
 
 	function shop.update()
-		local isDay = state:GetAttribute("Phase") == "Day"
-		if not isDay then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if state:GetAttribute("Phase") ~= "Day" or not (root and counter) or (root.Position - counter.Position).Magnitude > REACH then
 			open = false
 		end
 		panel.Visible = open
@@ -132,7 +134,7 @@ function ShopPanel.mount(gui: ScreenGui, state: Instance, player: Player, remote
 		local camera = workspace.CurrentCamera
 		fit.Scale = if camera then math.min(1, (camera.ViewportSize.Y - 24) / panel.Size.Y.Offset) else 1
 		local coins = player:GetAttribute("Coins") or 0
-		header.Text = ('ร้านค้า     <font color="#c4a468">%d เหรียญ</font>'):format(coins)
+		header.Text = ('คนขายของ     <font color="#c4a468">%d เหรียญ</font>'):format(coins)
 		for id, row in rows do
 			local item = Items.list[id]
 			local owned = player:GetAttribute("Inv_" .. id) or 0

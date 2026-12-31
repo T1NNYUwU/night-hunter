@@ -20,6 +20,7 @@ local HouseGraph = require(game:GetService("ReplicatedStorage"):WaitForChild("Ni
 local HouseKit = require(script.Parent.HouseKit)
 local HouseDecor = require(script.Parent.HouseDecor)
 local FurnitureLayout = require(script.Parent.FurnitureLayout)
+local Merchant = require(script.Parent.Merchant)
 
 local box, placer, light = HouseKit.box, HouseKit.placer, HouseKit.light
 local WOOD, WOOD_DARK, WOOD_LIGHT = HouseKit.WOOD, HouseKit.WOOD_DARK, HouseKit.WOOD_LIGHT
@@ -1754,6 +1755,7 @@ function Furniture.wallSpans(graph)
 			add(room, node.wall, along, 3)
 		end
 	end
+	add(graph.rooms[1], "E", Merchant.Z - graph.rooms[1].center.Z, Merchant.SIZE.X / 2)
 	return spans
 end
 

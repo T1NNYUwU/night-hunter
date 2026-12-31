@@ -22,12 +22,12 @@ end
 table.sort(lens)
 assert(#lens >= 60 and lens[1] > 5 and lens[#lens] < 200, `travel lengths {lens[1]}..{lens[#lens]}`)
 
--- the day before: the night does not find everybody in the spawn room, unless there was no day
+-- the night finds everybody in the spawn room, unless they had an open house by day (daySeconds, as in earlier nights)
 local home, away = 0, 0
 for seed = 1, 40 do
-	for _, day in { 0, 30 } do
-		local first = Sim.runEpisode({ seed = seed, brain = "rule", players = 2, policy = "collector", quota = 3, world = "game", keepLog = true, daySeconds = day }).log.players
-		if day == 0 then
+	for _, day in { false, 30 } do
+		local first = Sim.runEpisode({ seed = seed, brain = "rule", players = 2, policy = "collector", quota = 3, world = "game", keepLog = true, daySeconds = day or nil }).log.players
+		if not day then
 			home += if first[1].node == 1 then 1 else 0
 		elseif first[1].node ~= 1 then
 			away += 1

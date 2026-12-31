@@ -294,7 +294,7 @@ function Experiment.settings(config)
 		hearing = config.hearing or night.hearing or Sim.DEFAULTS.hearing,
 		quota = config.night and Difficulty.goal(config.night) or 3,
 		world = config.world,
-		daySeconds = config.daySeconds, -- nil = the game's 30 s in world "game"
+		daySeconds = config.daySeconds, -- nil = 0: by day everybody waits in the front of the hall. 30 = earlier nights, when the whole house was open
 		night = config.night,
 	}
 end
@@ -350,7 +350,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 							gitCommit = gitCommit,
 							dirty = dirty,
 							configHash = configHash,
-							daySeconds = settings.daySeconds or if settings.world == "game" then 30 else 0,
+							daySeconds = settings.daySeconds or 0,
 							lair = settings.lair or "default",
 							wakeTicks = settings.wakeTicks,
 							patrolSpeed = settings.patrolSpeed,
