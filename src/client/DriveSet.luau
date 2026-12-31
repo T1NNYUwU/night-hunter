@@ -13,8 +13,9 @@ local Story = require(Shared:WaitForChild("Story"))
 
 local PLACE = Vector3.new(0, 0, 6000) -- from the world's middle
 local WHEEL = 1.05 -- radius
-local SEATS = { Vector3.new(-1.22, 2.85, -0.35), Vector3.new(1.22, 2.85, -0.35), Vector3.new(-1.3, 2.85, 2.4), Vector3.new(1.3, 2.85, 2.4) }
+local SEATS = { Vector3.new(-1.22, 3, -0.35), Vector3.new(1.22, 3, -0.35), Vector3.new(-1.3, 3, 2.4), Vector3.new(1.3, 3, 2.4) }
 local SMALL = 0.78 -- Roblox bodies are wide: this is how four fit in a car
+local HEADROOM = 1.8 -- from the middle of somebody who sits to the car's roof
 local FOG = Color3.fromRGB(74, 82, 92)
 local MOVES = { -- Roblox's own movements, by the kind of body
 	[Enum.HumanoidRigType.R15] = { walk = "rbxassetid://507777826", sit = "rbxassetid://2506281703" },
@@ -67,6 +68,23 @@ local function doubles(parent)
 			body.EvaluateStateMachine = false
 			double.PrimaryPart.Anchored = true
 			double:ScaleTo(double:GetScale() * SMALL)
+			local middle, head = double.PrimaryPart, double:FindFirstChild("Head")
+			if head then -- a tall body is made smaller still
+				local rise = middle.CFrame:PointToObjectSpace(head.Position).Y + head.Size.Y / 2
+				if rise > HEADROOM then
+					double:ScaleTo(double:GetScale() * HEADROOM / rise)
+				end
+			end
+			local bulky = {} -- hats, wings and swords that would stick out of the car: not seen while they sit in it
+			for _, d in double:GetChildren() do
+				local handle = d:IsA("Accessory") and d:FindFirstChild("Handle")
+				if handle and not handle:FindFirstChildWhichIsA("BaseWrap") then
+					local at, half = middle.CFrame:PointToObjectSpace(handle.Position), handle.Size / 2
+					if at.Y + half.Y > HEADROOM + 0.2 or math.abs(at.X) + half.X > 1.5 or at.Z + half.Z > 0.9 then
+						table.insert(bulky, handle)
+					end
+				end
+			end
 			double.Parent = parent
 			local animator = body:FindFirstChildOfClass("Animator") or Instance.new("Animator", body)
 			local tracks = {}
@@ -81,7 +99,7 @@ local function doubles(parent)
 			end
 			-- how high its middle stands over the ground
 			local high = double.PrimaryPart.Size.Y / 2 + (if body.RigType == Enum.HumanoidRigType.R15 then body.HipHeight else 2 * SMALL)
-			table.insert(out, { model = double, tracks = tracks, high = high })
+			table.insert(out, { model = double, tracks = tracks, high = high, bulky = bulky })
 		end
 	end
 	return out
@@ -308,6 +326,9 @@ function DriveSet.new()
 		end
 
 		for i, d in cast do
+			for _, handle in d.bulky do
+				handle.LocalTransparencyModifier = if shot.people == "ride" then 1 else 0
+			end
 			if shot.people == "ride" then
 				d.model:PivotTo(body * CFrame.new(SEATS[i]))
 			else
