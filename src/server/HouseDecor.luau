@@ -30,7 +30,7 @@ local CLEAR = HouseGraph.CLEAR
 local LEVEL = HouseGraph.LEVEL_HEIGHT
 
 local HouseDecor = {}
-HouseDecor.VERSION = 52 -- bump when the shell finish changes, so a saved shell gets rebuilt
+HouseDecor.VERSION = 53 -- bump when the shell finish changes, so a saved shell gets rebuilt
 
 -- Where the last night's relics go. Local to the house.
 HouseDecor.LION_POS = V(0, 6.4, 26.75) -- the lion's head on the wall under the landing
@@ -78,6 +78,7 @@ HouseDecor.THEMES = {
 	[23] = { name = "Catacombs", stone = true, wall = Color3.fromRGB(58, 54, 50), wallMat = Enum.Material.Cobblestone, floor = Color3.fromRGB(48, 46, 44), floorMat = Enum.Material.Basalt },
 	[24] = { name = "Crypt", stone = true, wall = Color3.fromRGB(64, 64, 68), wallMat = Enum.Material.Cobblestone, floor = Color3.fromRGB(56, 56, 60), floorMat = Enum.Material.Slate },
 	[25] = { name = "Cold Storage", stone = true, wall = Color3.fromRGB(78, 88, 92), wallMat = Enum.Material.Slate, floor = Color3.fromRGB(70, 78, 82), floorMat = Enum.Material.Slate },
+	[26] = { name = "Pedlar's Room", paper = PAPER.green, tint = Color3.fromRGB(64, 74, 62), floor = WOOD_DARK, floorMat = Enum.Material.WoodPlanks },
 }
 
 -- docs/theme.md: every room in the same aged, dark, desaturated palette as the hall.
@@ -774,7 +775,7 @@ function HouseDecor.fixtures(graph, origin: Vector3, segments, wallSpans)
 		local holder = Instance.new("Folder")
 		local moon = true
 		for _, seg in segments do
-			if (seg.a == room.id or seg.b == room.id) and seg.b == nil and not seg.entrance and room.level >= 0 and seg.hi - seg.lo >= 12 then
+			if seg.a == room.id and room.id ~= Geometry.SHOP.id and seg.b == nil and not seg.entrance and room.level >= 0 and seg.hi - seg.lo >= 12 then
 				local dir = Geometry.faceDir(seg, room.id)
 				local side = if seg.axisX then (if dir > 0 then "N" else "S") else (if dir > 0 then "W" else "E")
 				local taken = {}
@@ -787,7 +788,7 @@ function HouseDecor.fixtures(graph, origin: Vector3, segments, wallSpans)
 				moon = false
 			end
 		end
-		if room.id ~= 1 then -- the hall is open to the roof: the landing's chandelier hangs over it
+		if room.id ~= 1 and room.id ~= Geometry.SHOP.id then -- the hall is open to the roof: the landing's chandelier hangs over it. The pedlar has only his candles
 			ceilingLight(holder, origin, room)
 		end
 		if not theme.stone or room.level < 0 or room.id == 1 then

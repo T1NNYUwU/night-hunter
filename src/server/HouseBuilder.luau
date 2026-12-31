@@ -487,7 +487,7 @@ local function wrap(root: Folder, graph)
 		markers = markers,
 		ping = ping,
 		setLair = setLair,
-		segments = HouseGeometry.segments(graph),
+		segments = HouseGeometry.segments(HouseGeometry.withShop(graph)),
 	}
 end
 
@@ -527,9 +527,10 @@ function HouseBuilder.build(graph, opts)
 	local shell = folder(root, "Shell")
 	local floors, walls, doors, stairs = folder(shell, "Floors"), folder(shell, "Walls"), folder(shell, "Doors"), folder(shell, "Stairs")
 
-	buildSlabs(floors, graph)
+	local built = HouseGeometry.withShop(graph) -- (the hunter's graph and the pedlar's room)
+	buildSlabs(floors, built)
 
-	local segments = HouseGeometry.segments(graph)
+	local segments = HouseGeometry.segments(built)
 	for i, seg in segments do
 		buildWall(walls, doors, seg, i)
 	end
@@ -554,7 +555,7 @@ function HouseBuilder.build(graph, opts)
 		marker.CastShadow = false
 	end
 
-	HouseDecor.decorate(folder(shell, "Rooms"), graph, ORIGIN, segments, Furniture.wallSpans(graph))
+	HouseDecor.decorate(folder(shell, "Rooms"), built, ORIGIN, segments, Furniture.wallSpans(graph))
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "NightHunterSpawn"
@@ -570,6 +571,8 @@ function HouseBuilder.build(graph, opts)
 	root.Parent = Workspace
 	if opts.furniture == "reseed" or not root:FindFirstChild("Furniture") then
 		Furniture.seed(root, graph, ORIGIN, opts.style or ServerStorage:GetAttribute("FurnitureStyle"))
+	elseif not root.Furniture:FindFirstChild(HouseGeometry.SHOP.name) then
+		Furniture.topUp(root, graph, ORIGIN, { [HouseGeometry.SHOP.id] = true }, {}) -- a house from before the pedlar had a room: only that room is added
 	end
 	return wrap(root, graph)
 end

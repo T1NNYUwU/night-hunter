@@ -42,7 +42,7 @@ local function jointsOf(character: Model)
 end
 
 -- turn = the wanted rotation of the outer part as the inner part sees it.
-local function setJoint(joint, turn: CFrame)
+function TorchArm.setJoint(joint, turn: CFrame)
 	joint.Transform = joint.C0.Rotation:Inverse() * turn * joint.C1.Rotation
 end
 
@@ -90,15 +90,15 @@ function TorchArm.start()
 			end
 			local upper, lower = TorchArm.pose(chest.CFrame:VectorToObjectSpace(arm.look.Unit))
 			if arm.joints.shoulder then
-				setJoint(shoulder, upper)
+				TorchArm.setJoint(shoulder, upper)
 				if arm.joints.elbow then
-					setJoint(arm.joints.elbow, lower)
+					TorchArm.setJoint(arm.joints.elbow, lower)
 				end
 				if arm.joints.wrist then
-					setJoint(arm.joints.wrist, CFrame.identity)
+					TorchArm.setJoint(arm.joints.wrist, CFrame.identity)
 				end
 			else
-				setJoint(shoulder, upper * lower) -- a straight arm
+				TorchArm.setJoint(shoulder, upper * lower) -- a straight arm
 			end
 		end
 

@@ -20,7 +20,7 @@ local HouseGraph = require(game:GetService("ReplicatedStorage"):WaitForChild("Ni
 local HouseKit = require(script.Parent.HouseKit)
 local HouseDecor = require(script.Parent.HouseDecor)
 local FurnitureLayout = require(script.Parent.FurnitureLayout)
-local Merchant = require(script.Parent.Merchant)
+local HouseGeometry = require(script.Parent.HouseGeometry)
 
 local box, placer, light = HouseKit.box, HouseKit.placer, HouseKit.light
 local WOOD, WOOD_DARK, WOOD_LIGHT = HouseKit.WOOD, HouseKit.WOOD_DARK, HouseKit.WOOD_LIGHT
@@ -41,7 +41,7 @@ local WALK_THROUGH = {
 	planter = true, toyBlocks = true, rockingHorse = true, smallTable = true, sink = true, toilet = true, clothesline = true,
 	rug = true, painting = true, mirror = true, antlers = true, cobweb = true,
 	gothicChair = true, rockingChair = true, pianoBench = true,
-	bookPile = true, goblets = true, mantelClock = true, oilLamp = true, vase = true, bust = true,
+	bookPile = true, goblets = true, mantelClock = true, oilLamp = true, vase = true, bust = true, pedlar = true, -- (his drapes' collider covers him)
 }
 
 ---------------------------------------------------------------- block builders
@@ -1183,6 +1183,30 @@ builders.standingCandelabra = function(m, base, size)
 	return foot
 end
 
+-- The pedlar's corner in plain parts (the sculpted ones: blender/05_decor/Merchant, PedlarDrapes, PedlarTable).
+-- pedlar = his robe and cushions; Merchant (server) puts the man in them.
+builders.pedlar = function(m, base, size)
+	ball(m, base, "Cushion", 4.6, V(0, -0.6, 0), HouseKit.CLOTH_RED, Enum.Material.Fabric)
+	return ball(m, base, "Robe", 4.6, V(0, 2.9, -0.2), Color3.fromRGB(40, 36, 37), Enum.Material.Fabric)
+end
+
+builders.pedlarDrapes = function(m, base, size)
+	local w, h, d = size.X, size.Y, size.Z
+	part(m, base, "Dais", V(w, 0.7, d), V(0, 0.35, 0), WOOD_DARK)
+	part(m, base, "Back", V(w, h - 0.7, 0.3), V(0, h / 2 + 0.35, d / 2 - 0.15), WOOD_DARK)
+	for _, s in { -1, 1 } do
+		part(m, base, "Post", V(0.7, h - 0.7, 0.7), V(s * (w / 2 - 0.5), h / 2 + 0.35, 0.8 - d / 2), WOOD)
+		part(m, base, "Curtain", V(2.4, h - 2.3, 0.5), V(s * (w / 2 - 2), h / 2 - 0.3, 1.2 - d / 2), HouseKit.CLOTH_RED, Enum.Material.Fabric)
+	end
+	part(m, base, "Valance", V(w - 1, 1.6, 0.6), V(0, h - 1.7, 1 - d / 2), HouseKit.CLOTH_RED, Enum.Material.Fabric)
+	return part(m, base, "Cornice", V(w, 0.8, 1.2), V(0, h - 0.4, 0.8 - d / 2), WOOD)
+end
+
+builders.pedlarTable = function(m, base, size)
+	part(m, base, "Cloth", V(size.X, size.Y - 0.2, size.Z), V(0, size.Y / 2 - 0.1, 0), HouseKit.CLOTH_RED, Enum.Material.Fabric)
+	return part(m, base, "Counter", V(size.X + 0.2, 0.2, size.Z + 0.2), V(0, size.Y - 0.1, 0), WOOD_DARK)
+end
+
 ---------------------------------------------------------------- catalog
 -- size = X (width), Y (height), Z (depth); front faces -Z. `asset` = AssetLibrary model for style "assets".
 
@@ -1253,6 +1277,9 @@ local CATALOG = {
 	suitOfArmor = item(V(3.1, 7.2, 2.5), METAL, Enum.Material.Metal, builders.suitOfArmor, "Asset_ArmorBust"), -- (the generated fluted armour on its stand; parts if missing)
 	standingCandelabra = item(V(2.3, 6, 1.3), BRASS, Enum.Material.Metal, builders.standingCandelabra, "NH_standingCandelabra"),
 	statuette = item(V(1.1, 2.4, 1.1), DIRTY_WHITE, Enum.Material.Marble, builders.statuette, "NH_statuette"),
+	pedlar = item(V(6, 8, 4.6), WOOD_DARK, Enum.Material.Fabric, builders.pedlar, "NH_Merchant"),
+	pedlarDrapes = item(V(15, 11.6, 7), WOOD_DARK, Enum.Material.Wood, builders.pedlarDrapes, "NH_PedlarDrapes"),
+	pedlarTable = item(V(8.4, 3.1, 2.6), WOOD_DARK, Enum.Material.Wood, builders.pedlarTable, "NH_PedlarTable"),
 	-- generated library pieces (AssetLibrary): no block version
 	gardenBench = item(V(5.1, 3.1, 1.9), METAL, Enum.Material.Metal, nil, "NH_gardenBench", { assetOnly = true }),
 	displayCase = item(V(5.4, 6.6, 2), WOOD_DARK, Enum.Material.Wood, nil, "NH_displayCase", { assetOnly = true }),
@@ -1722,6 +1749,7 @@ end
 -- What stands against each wall in the default layout: spans["<room><side>"] = { { from, to }, ... } in house
 -- coordinates. The shell uses it to keep windows and sconces clear of fireplaces, wardrobes and pictures.
 function Furniture.wallSpans(graph)
+	graph = HouseGeometry.withShop(graph)
 	local spans = {}
 	local function add(room, side: string, along: number, half: number)
 		local key = room.id .. side
@@ -1755,7 +1783,6 @@ function Furniture.wallSpans(graph)
 			add(room, node.wall, along, 3)
 		end
 	end
-	add(graph.rooms[1], "E", Merchant.Z - graph.rooms[1].center.Z, Merchant.SIZE.X / 2)
 	return spans
 end
 
@@ -1766,6 +1793,7 @@ end
 -- style: "blocks" (default) = rough placeholders, "assets" = library models where one exists.
 function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 	style = if style == "blocks" then "blocks" else "assets" -- real models where the library has one
+	graph = HouseGeometry.withShop(graph)
 	local old = root:FindFirstChild("Furniture")
 	if old then
 		old:Destroy()
@@ -1824,7 +1852,7 @@ function Furniture.seed(root: Instance, graph, origin: Vector3, style: string?)
 	end
 
 	-- windows, hanging lights and the hall's posts: built by HouseDecor, kept here so they can be moved
-	local fixtures = HouseDecor.fixtures(graph, origin, require(script.Parent.HouseGeometry).segments(graph), Furniture.wallSpans(graph))
+	local fixtures = HouseDecor.fixtures(graph, origin, HouseGeometry.segments(graph), Furniture.wallSpans(graph))
 	local KIND_OF = { Window = "window", ["Ceiling light"] = "ceilingLight", ["Wall sconce"] = "sconce" }
 	for roomId, holder in fixtures do
 		local roomFolder = folder:FindFirstChild(HouseDecor.THEMES[roomId].name)

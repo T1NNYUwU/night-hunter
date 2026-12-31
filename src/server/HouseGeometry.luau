@@ -21,7 +21,31 @@ Geometry.ARCH_HEIGHT = 9.6 -- wide doorways (12+) are open archways without a do
 Geometry.ENTRANCE_WIDTH = 10
 Geometry.ENTRANCE_HEIGHT = 9.6
 
+-- The pedlar's room: built onto the front of the hall, beside the dining room. It is a room of the HOUSE only, not of
+-- HouseGraph: at night it is shut (Merchant), so neither the hunter's brain nor the simulator ever needs to know it.
+local HALL = 1
+local SHOP: any = {
+	id = #HouseGraph.ROOMS + 1, name = "Pedlar's Room", level = 0, floorY = 0, x0 = 36, z0 = 50, x1 = 60, z1 = 74,
+	center = Vector3.new(48, 0, 62), holes = {}, kind = "room",
+}
+Geometry.SHOP = SHOP
+Geometry.SHOP_DOOR = 62 -- the middle of its archway, along the hall's east wall
+Geometry.SHOP_DOOR_WIDTH = 10
+
+-- The graph with the pedlar's room added to its list of rooms: what the builders of the house work from.
+function Geometry.withShop(graph)
+	if graph.rooms[SHOP.id] then
+		return graph
+	end
+	local rooms = table.clone(graph.rooms)
+	rooms[SHOP.id] = SHOP
+	return setmetatable({ rooms = rooms, roomCount = SHOP.id }, { __index = graph })
+end
+
 local function doorPosition(a: number, b: number): (number?, number?, boolean?)
+	if a == HALL and b == SHOP.id then
+		return Geometry.SHOP_DOOR, Geometry.SHOP_DOOR_WIDTH, true
+	end
 	for _, d in HouseGraph.DOORS do
 		if (d[1] == a and d[2] == b) or (d[1] == b and d[2] == a) then
 			return d[3], d[4], d[5] == "open"

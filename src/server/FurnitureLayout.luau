@@ -42,29 +42,26 @@ rooms[1] = function(f) -- Entrance Hall (72 x 80). Measured from (0, 10). Imperi
 	end
 	for _, sx in { -1, 1 } do
 		-- armour standing guard along the galleries
-		for _, z in { if sx < 0 then 51 else 54, 61 } do -- (east: clear of the pedlar's wardrobe, Merchant.Z = +44.5)
+		for _, z in if sx < 0 then { 51, 61 } else { 45, 59 } do -- (east: either side of the pedlar's archway, z +52)
 			f.piece("suitOfArmor", sx * 26, z, sx * 90) -- (facing into the hall)
 		end
 		-- tall candelabra by the feet of the stairs and either side of the lion's stands
 		f.piece("standingCandelabra", sx * 16, 36, 0)
 		f.piece("standingCandelabra", sx * 13.5, 23, 0)
 	end
-	for _, x in { -32, 32 } do
-		f.piece("planter", x, 64, 0)
-	end
+	f.piece("planter", -32, 64, 0)
+	f.piece("planter", 32, 41.5, 0)
 	f.wall("clock", "S", 25)
 	f.wall("clock", "S", -25)
 	f.art("N", -12, 2.8, 3.9, nil, { kind = "antlers", y = 11 })
 	f.art("N", 12, 4, 5, Color3.fromRGB(70, 50, 40))
-	for _, side in { "W", "E" } do -- under the galleries
-		for _, z in { 14, 50, 59 } do -- (the doors to the library and dining room are at z +31)
-			if not (side == "E" and z == 50) then -- (the wardrobe's corner)
-				f.art(side, z, 4, 5)
-			end
+	for side, places in { W = { 14, 50, 59 }, E = { 14, 62.5 } } do -- under the galleries (the doors to the library and dining room are at z +31)
+		for _, z in places do
+			f.art(side, z, 4, 5)
 		end
 	end
 	for _, s in { -1, 1 } do
-		f.piece("sofa", s * 33.4, 56, s * 90)
+		f.piece("sofa", s * 33.4, if s < 0 then 56 else 62.5, s * 90)
 		f.piece("gothicChair", s * 18, 67.9, 0) -- either side of the front door
 	end
 end
@@ -502,6 +499,29 @@ rooms[25] = function(f) -- Cold Storage. Door N (tunnel, x 0) · butcher's slab 
 	f.wall("barrel", "N", 9)
 	f.wall("barrel", "N", 11.6)
 	f.piece("slab", 2.1, 2.5, 0)
+end
+
+-- BESIDE THE HALL -------------------------------------------------------------------------------------
+
+rooms[26] = function(f) -- Pedlar's Room (24 x 24, HouseGeometry.SHOP). Archway W (z 0). The pedlar (Merchant puts him in the piece of that name) sits at the far end behind his table, between red drapes; the red runner leads there.
+	local DAIS, TABLE = 0.7, 3.1
+	f.wall("pedlarDrapes", "E", 0)
+	f.piece("pedlar", 8.2, 0, 90, { y = DAIS, name = "Merchant" })
+	f.piece("pedlarTable", 2.8, 0, 90)
+	for _, s in { -1, 1 } do
+		f.piece("candelabra", 2.8, s * 3.5, 90, { y = TABLE })
+		f.piece("standingCandelabra", 2.9, s * 6, 90)
+		f.piece("standingCandelabra", -10, s * 10, 90)
+		f.wall("clock", "E", s * 9.6)
+		f.art("W", s * 8.6, 3, 4)
+	end
+	f.rug(-4.8, 0, 13, 5, RED)
+	f.wall("shelf", "N", -5, { empty = true })
+	f.wall("cabinet", "N", 2)
+	f.wall("displayCase", "S", -5)
+	f.wall("shelf", "S", 2.2, { empty = true })
+	f.piece("boxPile", 6.4, -9.4, 0, { seed = 26 })
+	f.piece("barrel", 6.2, 9.8, 0)
 end
 
 return { rooms = rooms, HIDE_TABLE_TOP = HIDE_TABLE_TOP }

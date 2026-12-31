@@ -1,6 +1,6 @@
 -- Survivor client: first-person view, controls, HUD and the scary bits.
 --   Shift (hold) sprint · C crouch on/off · 1 take out the flashlight, click = light on/off · E interact (prompts)
---   E at the wardrobe: shop (day) · bought items sit in the hotbar: take out + click (night)
+--   E at the pedlar's table: shop (day) · bought items sit in the hotbar: take out + click (night)
 --   Mobile: on-screen RUN / SNEAK / SHOP buttons (ContextActionService touch buttons) + the hotbar
 --   Studio only: G decoy · M switch brain · B show/hide the hunter's belief · P peace mode (debug)
 
@@ -719,7 +719,7 @@ while true do
 		local party = state:GetAttribute("PartySize") or 1
 		banner.Text = if phase == "Waiting" and party > 1 then ("รอเพื่อน %d / %d"):format(state:GetAttribute("PartyHere") or 0, party) else ""
 	elseif phase == "Day" then
-		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s</font>\n<font size="20">คนขายของอยู่ในตู้ทางขวา ออกจากโถงได้ตอนกลางคืน</font>'):format(
+		banner.Text = ('วันที่ %d  เตรียมตัว %s\n<font size="20">ปีศาจหลับอยู่ที่ %s</font>\n<font size="20">ร้านคนขายของอยู่ห้องทางขวา ออกจากโถงได้ตอนกลางคืน</font>'):format(
 			night, clock(left), state:GetAttribute("LairRoom") or "?")
 		banner.TextColor3 = Theme.BONE
 	elseif phase == "Report" then

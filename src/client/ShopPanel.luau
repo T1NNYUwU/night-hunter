@@ -1,6 +1,6 @@
 --!nonstrict
 -- Day-time shop: one row per item with price, what it does, how many you carry, and BUY.
--- Opened at the pedlar's wardrobe (server: Merchant); closes when you walk away and at night.
+-- Opened at the pedlar's table (server: Merchant); closes when you walk away and at night.
 -- Its buttons are Modal, so the mouse is free while it is open (the game is first person).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Items = require(ReplicatedStorage:WaitForChild("NightHunter"):WaitForChild("Items"))
 
-local REACH = 18 -- studs from the wardrobe at which the panel closes
+local REACH = 18 -- studs from the table at which the panel closes
 
 local ShopPanel = {}
 
