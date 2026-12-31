@@ -13,14 +13,9 @@ Difficulty.HEARING = { 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0 }
 Difficulty.NIGHT_SECONDS = { 180, 180, 180, 180, 180, 180, 240 } -- four relics, the key and the front door take longer
 
 -- How many crates (supplies) or fuse boxes (power) night n asks for; nil for the escape night.
+local GOAL: { [number]: number } = { 3, 4, 3, 5, 4, 6 }
 function Difficulty.goal(night: number): number?
-	local objective = Difficulty.SCHEDULE[math.min(night, #Difficulty.SCHEDULE)]
-	if objective == "supplies" then
-		return math.min(2 + night, 9)
-	elseif objective == "power" then
-		return if night <= 3 then 3 else 4
-	end
-	return nil
+	return GOAL[night]
 end
 
 -- Hunter settings of night n (index clamped to the last night).

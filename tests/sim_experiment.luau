@@ -124,6 +124,10 @@ for _, mapId in { "mansion-16", "mansion-25" } do
 end
 print("ok: random baseline floor")
 
+for night, goal in { 3, 4, 3, 5, 4, 6 } do -- crates on nights 1, 2, 4, 6; fuse boxes on 3, 5
+	assert(shim.load("Difficulty").goal(night) == goal, "goal of night " .. night)
+end
+assert(shim.load("Difficulty").goal(7) == nil, "the last night has no count")
 -- A night lasts as long as in the game; only the last one is longer, and "seconds" still wins.
 assert(Experiment.settings({ night = 6 }).seconds == 180 and Experiment.settings({ night = 7 }).seconds == 240, "night length")
 assert(Experiment.settings({ night = 7, seconds = 60 }).seconds == 60 and Experiment.settings({}).seconds == 180, "seconds override")
