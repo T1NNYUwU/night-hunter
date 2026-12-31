@@ -20,7 +20,7 @@ const ORDER = ["random", "rule", "belief", "pomcp", "pomcp+model", "pomcp+fit", 
 const BASE = new Set(["random", "oracle"]);
 // a brain vs rule in words, from the paired McNemar test on the same seeds
 const vsRule = (e, rule) => { const m = e.mcnemar_vs_rule; if (!m || !rule) return null;
-  return m.p >= 0.05 ? ["same", "ไม่ต่างจาก Rule ชัดเจน"] : e.catch_rate > rule.catch_rate ? ["better", "เก่งกว่า Rule จริง"] : ["worse", "แย่กว่า Rule จริง"]; };
+  return !(m.p_holm < 0.05) ? ["same", "ไม่ต่างจาก Rule ชัดเจน"] : e.catch_rate > rule.catch_rate ? ["better", "เก่งกว่า Rule จริง"] : ["worse", "แย่กว่า Rule จริง"]; };
 const sec = (id, title, what, body) => `<section id="${id}" class="rsec"><h2>${title}</h2>${what ? `<p class="what">${what}</p>` : ""}${body}</section>`;
 let chosen = new URLSearchParams(location.search).get("set") || "", code = new URLSearchParams(location.search).get("code") || "";
 function sets(available, selected) {
@@ -88,10 +88,11 @@ async function load() {
   const mc = [];
   for (const [map, bots] of Object.entries(tree)) for (const [bot, cells] of Object.entries(bots)) for (const [b, e] of Object.entries(cells)) {
     const m = e.mcnemar_vs_rule, w = vsRule(e, cells.rule); if (!m) continue;
-    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}${td(`<span class="verdict-tag ${w[0]}">${w[1]}</span>`)}</tr>`);
+    mc.push(`<tr>${td(esc(label(MAP, map)))}${td(esc(label(BOT, bot)))}${td(esc(label(BRAIN, b)))}${td(num(m.p_holm, 4), "num")}${td(m.n10, "num")}${td(m.n01, "num")}${td(`<span class="verdict-tag ${w[0]}">${w[1]}</span>`)}</tr>`);
   }
-  if (mc.length) parts.push(sec("mcnemar", "4. เก่งกว่า Rule จริงไหม", `เทียบทีละคืนที่ใช้ seed เดียวกัน (McNemar) p น้อยกว่า 0.05 แปลว่าต่างกันจริง ไม่ใช่บังเอิญ
-      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "p", "ชนะ", "แพ้", "สรุป"], mc, "", [3, 4, 5])));
+  if (mc.length) parts.push(sec("mcnemar", "4. เก่งกว่า Rule จริงไหม", `เทียบทีละคืนที่ใช้ seed เดียวกัน (McNemar) เทียบหลายคู่พร้อมกันมีโอกาสเจอความต่างโดยบังเอิญ จึงปรับค่า p ด้วยวิธี Holm
+      "p ปรับแล้ว" น้อยกว่า 0.05 ถือว่าต่างกันอย่างมีนัยสำคัญ
+      "ชนะ" = คืนที่สมองนี้จับได้แต่ Rule จับไม่ได้, "แพ้" = กลับกัน`, tbl(["แผนที่", "บอท", "สมอง", "p ปรับแล้ว", "ชนะ", "แพ้", "สรุป"], mc, "", [3, 4, 5])));
 
   // 5. humans
   const hc = Object.entries(r.human.conditions), ml = r.human.mixed_logit;

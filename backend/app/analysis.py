@@ -22,6 +22,9 @@ SIM_PLAYERS = 2
 DEFAULT_NIGHT_S = 180.0
 BASELINE = "rule"
 FLOOR, CEILING = "random", "oracle"
+# Comparisons with rule are adjusted together when they answer one question, per map and over all bots:
+# the limits, the player models trained other ways, and (every other brain) the methods themselves.
+LIMITS, MODEL_VARIANTS = (FLOOR, CEILING), ("pomcp+fit", "pomcp+heldout")
 
 
 # ---------------------------------------------------------------- pure statistics
@@ -47,6 +50,15 @@ def mcnemar_detail(a: list, b: list) -> dict:
                 "test": "exact", "n10": n10, "n01": n01}
     stat = (abs(n10 - n01) - 1) ** 2 / d
     return {"stat": stat, "p": float(sps.chi2.sf(stat, 1)), "test": "chi2", "n10": n10, "n01": n01}
+
+
+def holm(ps: list[float]) -> list[float]:
+    """Holm step-down adjusted p values, in the order given."""
+    out, worst = [0.0] * len(ps), 0.0
+    for rank, i in enumerate(sorted(range(len(ps)), key=ps.__getitem__)):
+        worst = max(worst, min(1.0, (len(ps) - rank) * ps[i]))
+        out[i] = worst
+    return out
 
 
 def gap_closed(x: float, random: float, oracle: float) -> float | None:
@@ -278,6 +290,8 @@ NOTES = [
     "caught_any_rate = share of nights with at least one catch; caught_any_ci95 is Wilson on nights.",
     "human nights are one version of the game (see meta.human_code): versions have different hunters, so they are never pooled.",
     "sim is one experiment@commit (see meta.sim_selected); seeds are paired only inside that cell.",
+    "mcnemar_vs_rule.p_holm is Holm-adjusted per map over all bots, in three families: the methods, "
+    "the player models trained other ways (pomcp+fit, pomcp+heldout), and the limits (random, oracle).",
     "sim survival is per map (bots pooled); a night with no catch is censored at its own duration "
     "(a collector quota win ends early). logrank_p_sim[map] tests all brains of that map together.",
     "truth mass = per hunter row with a belief, the probability its top-5 belief nodes put on nodes where "
@@ -340,6 +354,15 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
                     entry["mcnemar_vs_rule"] = {"pairs": len(seeds),
                                                 **mcnemar_detail([mine[s] for s in seeds], [base[s] for s in seeds])}
             sim_tree.setdefault(map_id, {}).setdefault(bot, {})[brain] = entry
+    for bots in sim_tree.values():
+        families = defaultdict(list)
+        for brains in bots.values():
+            for brain, entry in brains.items():
+                if "mcnemar_vs_rule" in entry:
+                    families[(brain in LIMITS, brain in MODEL_VARIANTS)].append(entry["mcnemar_vs_rule"])
+        for tests in families.values():
+            for test, p in zip(tests, holm([t["p"] for t in tests])):
+                test["p_holm"] = p
 
     hg = defaultdict(list)
     for r in human:
