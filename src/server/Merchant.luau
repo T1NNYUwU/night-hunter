@@ -3,7 +3,7 @@
 -- doors (DAY_WALL_Z). The pedlar's room (HouseGeometry.SHOP) opens off it: he sells there from behind his table. At
 -- nightfall his doors shut, whoever is still inside is put out into the hall, and the wall goes.
 -- The room is furniture like any other (FurnitureLayout.rooms[26]). The shop itself is Economy (server) and ShopPanel
--- (client, opened by "ShopPrompt"). The man is a Roblox R15 character made big, dressed from Roblox's own catalog (LOOK),
+-- (client, opened by "ShopPrompt"). The man is a Roblox R15 character made big, in clothes and a face of our own (dress),
 -- on an armchair of the house. PedlarView (client) poses and moves him.
 
 local Players = game:GetService("Players")
@@ -34,45 +34,57 @@ local function unseen(parent, name, size, cf)
 	return p
 end
 
--- The pedlar himself, in his chair. Yields. Everything he wears is an item by Roblox (catalog ids, nothing of ours to upload).
+-- The pedlar himself, in his chair. Yields.
 local BIG = 1.4 -- times a player's size
 local SEAT = 2.27 -- how high the chair's cushion is over its foot (NH_armchair at the size FurnitureLayout gives it)
 local SKIN, WAISTCOAT, TROUSERS = Color3.fromRGB(204, 164, 136), Color3.fromRGB(84, 24, 26), Color3.fromRGB(30, 28, 30)
-local LOOK = {
-	{ AssetId = 14719555, AccessoryType = Enum.AccessoryType.Hat }, -- Robber Baron Top Hat
-	{ AssetId = 30390853, AccessoryType = Enum.AccessoryType.Face }, -- Monocle
-	{ AssetId = 987022351, AccessoryType = Enum.AccessoryType.Face }, -- Master of Disguise Mustache
-	{ AssetId = 99860652, AccessoryType = Enum.AccessoryType.Neck }, -- Crimson Winter Scarf
-	{ AssetId = 8516648620, AccessoryType = Enum.AccessoryType.Jacket, IsLayered = true, Order = 1, Puffiness = 1 }, -- Business Coat, striped gray
-}
-local HEAD, MOOD = 75853796532602, 129306210206691 -- Sly Guy Face
 
-local function description(dressed: boolean)
-	local d = Instance.new("HumanoidDescription")
-	d.HeadColor, d.LeftArmColor, d.RightArmColor = SKIN, SKIN, SKIN
-	d.TorsoColor, d.LeftLegColor, d.RightLegColor = WAISTCOAT, TROUSERS, TROUSERS
-	if dressed then
-		d.Head, d.MoodAnimation = HEAD, MOOD
-		d:SetAccessories(LOOK, true)
+-- NH_PedlarWear (blender/05_decor/PedlarWear): each part has the name of the limb it goes on, its pivot in that limb's
+-- middle. The coat and trousers of a very fat man take the place of his body; his head and hands stay the character's own.
+local function dress(man: Model)
+	local wear = HouseKit.libraryModel("NH_PedlarWear")
+	if not wear then
+		return
 	end
-	return d
+	local face = man.Head:FindFirstChildOfClass("Decal")
+	if face then
+		face:Destroy() -- (his own is part of what he wears)
+	end
+	for _, limb in man:GetChildren() do
+		if limb:IsA("BasePart") and limb.Name:find("Hand$") then
+			limb.Size *= V(0.64, 1.2, 0.64) -- (to come out of the sleeves)
+		elseif limb:IsA("BasePart") and limb.Name ~= "Head" then
+			limb.Transparency = 1
+		end
+	end
+	for _, source in wear:GetChildren() do
+		local limb = source:IsA("BasePart") and man:FindFirstChild((source.Name:gsub("Glass$", "")))
+		if limb then
+			local piece = source:Clone()
+			piece.Name = "Wear" .. source.Name
+			piece.Anchored = false
+			piece.Massless = true
+			piece:PivotTo(limb.CFrame)
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = limb, piece
+			weld.Parent = piece
+			piece.Parent = man
+		end
+	end
 end
 
 local function seat(chair: Model)
-	local man
-	for _, dressed in { true, false } do -- (an item that cannot be had must not cost us the man)
-		local ok, made = pcall(function()
-			return Players:CreateHumanoidModelFromDescriptionAsync(description(dressed), Enum.HumanoidRigType.R15)
-		end)
-		if ok then
-			man = made
-			break
-		end
-		warn("[Merchant] the pedlar's character:", made)
-	end
-	if not man then
+	local look = Instance.new("HumanoidDescription")
+	look.HeadColor, look.LeftArmColor, look.RightArmColor = SKIN, SKIN, SKIN
+	look.TorsoColor, look.LeftLegColor, look.RightLegColor = WAISTCOAT, TROUSERS, TROUSERS
+	local ok, man = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(look, Enum.HumanoidRigType.R15)
+	end)
+	if not ok then
+		warn("[Merchant] the pedlar's character:", man)
 		return
 	end
+	dress(man)
 	man.Name = "Pedlar"
 	for _, d in man:GetDescendants() do
 		if d:IsA("LuaSourceContainer") then

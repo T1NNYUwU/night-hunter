@@ -54,6 +54,11 @@ MATS = {
     "PhotoLocket": ((104, 90, 69), 0.6),
     "Dial": ((132, 123, 102), 0.6),
     "Rug": ((56, 13, 16), 1.0),
+    "Wool": ((37, 43, 42), 1.0),          # the pedlar's coat and trousers
+    "Tweed": ((56, 43, 34), 1.0),
+    "Shirt": ((112, 105, 92), 0.95),
+    "Silk": ((92, 66, 40), 0.7),          # his neckcloth
+    "GreyHair": ((74, 69, 64), 0.85),
 }
 # real surfaces (Poly Haven, CC0), toned to the colours above: folder, contrast, how much of their own colour stays
 SRC = os.path.join(HERE, "..", "_src", "textures")
@@ -62,7 +67,7 @@ SURFACE = {
     "Iron": ("rust_coarse_01", .9, .25), "Brass": ("rust_coarse_01", 1, .3), "Steel": ("rust_coarse_01", .7, .1),
     "Copper": ("rust_coarse_01", 1, .6), "Rust": ("rust_coarse_01", 1.2, .9), "Stone": ("grey_plaster_02", 1, .5),
     "OldMarble": ("marble_01", 1.6, .5), "NightMarble": ("marble_01", 2.6, .2),
-    "Linen": ("rough_linen", 1.5, 0), "Rag": ("hessian_230", .8, .2), "Leather": ("brown_leather", 1.2, .4),
+    "Linen": ("rough_linen", 1.5, 0), "Shirt": ("rough_linen", 1, 0), "Rag": ("hessian_230", .8, .2), "Leather": ("brown_leather", 1.2, .4), "Wool": ("hessian_230", .8, .05), "Tweed": ("hessian_230", .9, .05),
     "Dead": ("bark_brown_02", 1, .4), "Brick": ("dark_brick_wall", .8, .12),
 }
 METAL = {"Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
@@ -166,6 +171,14 @@ def texture(name):
             v[star < 0.24] = 0.45
             v[(star > 0.22) & (star < 0.24) | (star < 0.07)] = 1.7
             v = v * (1 + 0.16 * _noise(rng, 4, 4, n)) * (1 + 0.1 * _noise(rng, 90, 90, n))
+        elif name == "Silk":                          # dull ochre, wine-red bands with small flowers between them
+            band = np.abs(y * 6 % 1 - .5)
+            cu, cw = x * 12 % 1 - .5, (y * 12 - .5) % 1 - .5
+            flower = np.hypot(cu, cw) < .19 + .08 * np.cos(5 * np.arctan2(cw, cu))
+            v = (1 + .08 * _noise(rng, 4, 4, n) + .05 * _noise(rng, 90, 6, n))[..., None] * np.ones(3)
+            v[band < .16] *= (.62, .3, .36)
+            v[flower & (band >= .2)] *= (.45, .55, .8)
+            v[(band > .16) & (band < .19)] *= .45
         elif name in ("Marble", "BlackMarble"):
             veins = np.abs(np.sin(2 * np.pi * (x + 2 * y) + 2.4 * _noise(rng, 3, 3, n)))
             v = 1 + 0.1 * _noise(rng, 4, 4, n) + (-0.35 if name == "Marble" else 1.2) * np.clip(1 - veins * 9, 0, 1)
@@ -183,6 +196,9 @@ def texture(name):
         im.save()
         bpy.data.images.remove(im)
     return bpy.data.images.load(path, check_existing=True)
+
+
+WORN = ("Wool", "Tweed", "Shirt", "Silk", "GreyHair")      # on a living man: no dust, no worn edges
 
 
 def material(name, big):
@@ -219,7 +235,9 @@ def material(name, big):
     edge = out("Math", "MULTIPLY", edge, noise)
     up = node("SeparateXYZ", [geo.outputs["Normal"]]).outputs[2]
     dust = out("Math", "MULTIPLY", out("Math", "MAXIMUM", out("Math", "SUBTRACT", up, 0.6), 0.0), out("Math", "MULTIPLY", noise, 0.45))
-    gain = out("Math", "MULTIPLY", shade, out("Math", "MULTIPLY_ADD", edge, 0.3 if name == "Cloth" else 1.6, 1.0))
+    if name in WORN:
+        dust = out("Math", "MULTIPLY", dust, 0.0)
+    gain = out("Math", "MULTIPLY", shade, out("Math", "MULTIPLY_ADD", edge, 0.3 if name == "Cloth" else 0.0 if name in WORN else 1.6, 1.0))
     lit = node("VectorMath", [pattern], operation="SCALE")
     nt.links.new(gain, lit.inputs["Scale"])
     dusty = node("MixRGB", [dust, lit.outputs[0], (0.16, 0.14, 0.12, 1)]).outputs[0]
@@ -582,6 +600,8 @@ class Piece:
         if len(baked) > 1:
             bpy.ops.object.join()
         whole = bpy.context.view_layer.objects.active
+        for o in objs:                                 # two skins in one place would shade each other in blotches
+            o.hide_render = True
         scene.render.engine, scene.cycles.samples, scene.cycles.device = "CYCLES", 16, "CPU"
         look = bpy.data.materials.new(self.name)       # the finished look: one material, one set of pictures and coordinates
         look.use_nodes = look.use_backface_culling = True
@@ -608,6 +628,8 @@ class Piece:
                 t = nm
             nt.links.new(t.outputs[0], b.inputs[socket])
         bpy.data.objects.remove(whole)
+        for o in objs:
+            o.hide_render = False
         for o in baked:
             for f in o.data.polygons:
                 f.material_index = 0

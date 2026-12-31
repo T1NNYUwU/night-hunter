@@ -23,10 +23,10 @@ function PedlarView.pose(breath: number, deal: number)
 	local up = (1 - math.cos(deal * math.pi * 4)) / 2 -- twice up and down
 	local b = breath * 1.5
 	return {
-		RightShoulder = turned(18 + b + 24 * up, 0, 10 + b),
-		RightElbow = turned(62 + 48 * up, 6, 0),
-		LeftShoulder = turned(20 + b, 0, -8 - b),
-		LeftElbow = turned(62, -28, 0),
+		RightShoulder = turned(18 + b + 24 * up, 0, 17 + b),
+		RightElbow = turned(62 + 48 * up, -5, 0),
+		LeftShoulder = turned(20 + b, 0, -17 - b),
+		LeftElbow = turned(62, 6, 0),
 		RightHip = turned(88, 0, 8),
 		LeftHip = turned(88, 0, -8),
 		RightKnee = turned(-86, 0, 0),
