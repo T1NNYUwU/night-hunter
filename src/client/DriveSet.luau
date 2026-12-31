@@ -26,7 +26,9 @@ local LOOKS = {
 	HeadLights = { Color3.fromRGB(214, 210, 196), Enum.Material.Glass, 0 }, -- (Neon while they burn)
 	Reflector = { Color3.fromRGB(255, 200, 130), Enum.Material.Neon, 0 },
 	TailLights = { Color3.fromRGB(190, 24, 18), Enum.Material.Neon, 0 },
-	Panes = { Color3.fromRGB(16, 21, 32), Enum.Material.Glass, 0 },
+	Panes = { Color3.fromRGB(17, 19, 22), Enum.Material.Glass, 0 },
+	Lamps = { Color3.fromRGB(214, 140, 66), Enum.Material.Neon, 0 },
+	Ivy = { Color3.fromRGB(36, 46, 34), Enum.Material.Grass, 0 },
 	LitPanes = { Color3.fromRGB(214, 140, 66), Enum.Material.Neon, 0 },
 }
 

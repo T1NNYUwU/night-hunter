@@ -1,6 +1,6 @@
-"""The house from outside, for the scenes with the car: only its front and roofs, 116 wide. A middle block with a porch and a gable,
-two wings, a tower at one end so that it is not a doll's house. Front -y, the wall of the wings at y = 0.
-Parts: MansionFront, Panes (dark windows), LitPanes (one room with a light: the client puts it out), Watcher (a shape in that window)."""
+"""The house from outside, for the scenes with the car: only its front and roofs, 100 wide. A middle block with a porch and a gable,
+two wings, all of what the hall inside is made of: round arches, stained pale marble, black iron, near-black oak, two small lamps. Front -y, the wall of the wings at y = 0.
+Parts: MansionFront, Panes (dark windows), LitPanes (one room with a light: the client puts it out), Lamps (beside the door), Ivy, Watcher (a shape in that window)."""
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_kit"))
@@ -69,52 +69,51 @@ def dormer(x, y, z):
     p.extrude("Slate", [(x - 2.9, z + 5.1), (x + 2.9, z + 5.1), (x, z + 7.4)], "y", y - 1.3, y + 6)
 
 
-def chimney(x, y, z0, z1):
-    p.box("Brick", (3.4, 2.4, z1 - z0), (x, y, (z0 + z1) / 2), chamfer=False)
-    p.box("OldMarble", (4, 3, .6), (x, y, z1))
-    for s in (-1, 1):
-        p.lathe("Brick", [(.5, z1 + .3), (.42, z1 + 1.9), (.55, z1 + 2)], (x + s * .8, y, 0), 8)
+def chimney(x, y, z):
+    """A stack standing on the flat of a roof at z: stone foot, panelled brick, a stepped head, three pots."""
+    p.box("Stone", (6, 3.6, 1.6), (x, y, z + .6), chamfer=False)
+    p.box("OldMarble", (6.5, 4.1, .4), (x, y, z + 1.6), chamfer=False)
+    p.box("Brick", (5, 2.8, 7), (x, y, z + 5), chamfer=False)
+    for a in (-2.2, 0, 2.2):                           # ribs, so that three flues can be read in it
+        p.box("Brick", (.7, 3.2, 5.6), (x + a, y, z + 4.8), chamfer=False)
+    for u, h in ((.35, 7.7), (.75, 8.2)):
+        p.box("Brick", (5 + 2 * u, 2.8 + 2 * u, .5), (x, y, z + h), chamfer=False)
+    p.box("OldMarble", (7.1, 4.9, .45), (x, y, z + 8.7), chamfer=False)
+    for a in (-1.8, 0, 1.8):
+        p.lathe("Brick", [(.62, z + 8.9), (.5, z + 9.2), (.42, z + 10.7), (.56, z + 10.8), (.52, z + 11.1)], (x + a, y, 0), 6, caps=(False, True))
 
 
-# wings and middle
-block(-50, -17, 0)
-block(17, 46, 0)
+def pilaster(x, y, z0=2.2, z1=28.6):
+    for z, h, w in ((z0 + .5, 1, 2.4), (z1 - .4, .5, 2.2), (z1, .4, 2.6)):
+        p.box("OldMarble", (w, .9, h), (x, y - .3, z), chamfer=False)
+    p.box("OldMarble", (1.7, .5, z1 - z0 - 1), (x, y - .22, (z0 + z1) / 2), chamfer=False)
+
+
+# wings and middle, the same on both sides. Few windows, tall and round-headed like the arches of the hall, and much bare wall
+W, X = 50, (25.2, 41.8)
+for s in (-1, 1):
+    block(*sorted((s * 17, s * W)), 0)
+    roof(*sorted((s * 17, s * W)), 0, 16, eaves, 11)
+    pilaster(s * 33.5, 0)
+    for x in X:
+        window(s * x, 0, ground + 1.2, 4.2, 9.6)
+        window(s * x, 0, upper + 1, 4, 9, light=s * x == -X[0])
+    dormer(s * 33.5, .8, eaves + .6)
+    chimney(s * 41, 9.5, eaves + 11)
+    chimney(s * 8.6, 10, eaves + 14)
+    window(s * 11.6, -4, ground + 1.2, 4, 9.6)
+    window(s * 11.6, -4, upper + 1, 3.8, 9)
+for x0, x1, y in ((-W, -17, 0), (17, W, 0), (-17, 17, -4)):       # courses cut into the stone of the ground floor
+    for z in np.arange(3.6, 15, 1.9):
+        p.box("Void", (x1 - x0 - 3.2, .1, .09), ((x0 + x1) / 2, y, z), chamfer=False)
 block(-17, 17, -4, deep=20)
-for x in (-44.5, -37, -29.5, -22):
-    window(x, 0, ground + 1, 3.8, 9)
-    window(x, 0, upper + 1, 3.6, 8, False, light=x == -29.5)
-for x in (22, 29.5, 37, 42.8):
-    window(x, 0, ground + 1, 3.6 if x < 42 else 2.6, 9)
-    window(x, 0, upper + 1, 3.6 if x < 42 else 2.6, 8, False)
-for x in (-12, 12):
-    window(x, -4, ground + 1, 3.8, 9)
-for x in (-12, -5, 5, 12):
-    window(x, -4, upper + 1, 3.4, 8, False)
-window(0, -4, upper + .4, 4.2, 10)
-roof(-50, -17, 0, 16, eaves, 11)
-roof(17, 46, 0, 16, eaves, 11)
+window(0, -4, upper + .6, 6.4, 11.2)
 roof(-17, 17, -4, 16, eaves, 14)
-for x in (-41, -26, 25, 38):
-    dormer(x, .8, eaves + .6)
-for x, y, z0, z1 in ((-46, 10, 32, 49), (-20, 9, 38, 52), (20, 9, 38, 52)):
-    chimney(x, y, z0, z1)
 # the gable over the middle, with a round window
 p.extrude("OldMarble", [(-11, eaves + .1), (11, eaves + .1), (0, eaves + 8.6)], "y", -5.6, 0)
 p.extrude("Stone", [(-9, eaves + .9), (9, eaves + .9), (0, eaves + 7.6)], "y", -5.75, -5.5)
 p.hoop("OldMarble", 1.3, 1.8, -6.1, -5.6, (0, eaves + 3.3), 0, 360, 20)
 panes.append([(1.35 * math.cos(t), -5.8, eaves + 3.3 + 1.35 * math.sin(t)) for t in [2 * math.pi * i / 20 for i in range(20)]])
-# the tower at the end of the right wing
-c, k = (51, 3), 7
-wall = lambda r, z: [(c[0] + r * math.cos(t), c[1] + r * math.sin(t), z) for t in [math.pi / 8 + math.pi / 4 * i for i in range(8)]]
-p.rings("Stone", [wall(k + .5, 0), wall(k + .5, 2.2), wall(k, 2.3), wall(k, 38)], 2, chamfer=False)
-for z in (15.4, 30, 37.6):
-    p.rings("OldMarble", [wall(k, z - .5), wall(k + .8, z), wall(k + .8, z + .5), wall(k, z + .6)], 2, chamfer=False)
-p.rings("Slate", [wall(k + 1.2, 38), wall(k * .72, 43), wall(k * .4, 50), wall(.12, 60)], 2, chamfer=False)
-p.lathe("Iron", [(.12, 59.5), (.5, 60.6), (.1, 61.5), (.04, 65)], (*c, 0), 8)
-face = c[1] - k * math.cos(math.pi / 8)
-for z, h in ((ground + 1, 9), (upper + 1, 8), (31.4, 5)):
-    window(c[0], face, z, 2.6, h)
-
 # porch: six steps, four columns, a balcony on top; the door behind it stands open on darkness
 for i in range(5):
     p.box("Stone", (19 - i * .9, 3 + (5 - i) * 1.1 + 5, .42), (0, -4 - (3 + (5 - i) * 1.1 + 5) / 2, .21 + i * .42), chamfer=False)
@@ -124,10 +123,16 @@ for x in (-7.2, -4.6, 4.6, 7.2):
     p.box("OldMarble", (1.8, 1.8, .4), (x, -10.4, 13.4))
 p.box("OldMarble", (17.4, 8, 1.3), (0, -7.9, 14.2))
 p.box("OldMarble", (18.4, 9, .45), (0, -7.9, 15.1))
-for i in range(24):
-    x = -8.4 + i * .73
-    p.lathe("OldMarble", [(.18, 15.3), (.26, 15.8), (.12, 16.5), (.18, 17)], (x, -11.8, 0), 6)
-p.box("OldMarble", (17.6, .7, .35), (0, -11.8, 17.2))
+p.box("Iron", (17, .16, .16), (0, -11.8, 15.6), chamfer=False)       # the iron railing of the gallery inside, out here on the balcony
+p.box("Iron", (17.4, .3, .2), (0, -11.8, 18), chamfer=False)
+for i in range(7):
+    x = -8.4 + i * 2.8
+    p.box("Iron", (.26, .26, 2.9), (x, -11.8, 16.6), chamfer=False)
+    p.ball("Iron", (.5, .5, .5), (x, -11.8, 18.3), 4, 3)
+    if i < 6:
+        for e in (-1, 1):
+            p.tube("Iron", [(x + 1.4 + e * a, -11.8, b) for a, b in ((0, 15.6), (.95, 16.1), (1.05, 16.8), (.6, 17.2), (.25, 16.85), (.5, 16.6))], .06, 2)
+        p.box("Iron", (.09, .09, 2.4), (x + 1.4, -11.8, 16.8), chamfer=False)
 line = arch(6.6, 2.1, 9.4, 8)
 p.rings("Void", [[(a, y, b) for a, b in line] for y in (-4.12, -4.02)], chamfer=False)
 p.hoop("OldMarble", 3.3, 4.1, -4.7, -4, (0, 9.4), 0, 180, 16)
@@ -136,17 +141,55 @@ for s in (-1, 1):
     p.m = move(s * 3.2, -4.3, 2.1) @ turn("Z", s * 62)     # the leaves, pushed inwards as far as one can see
     p.box("Wood", (3.1, .24, 8.6), (-s * 1.55, -.2, 4.3))
     for z, h in ((2.1, 2.6), (5.9, 4)):
-        p.box("Planks", (2.1, .1, h), (-s * 1.55, -.36, z), chamfer=False)
+        p.box("Wood", (2.3, .12, h), (-s * 1.55, -.36, z))
+        p.box("Planks", (1.7, .14, h - .6), (-s * 1.55, -.42, z))
+    p.ball("Brass", (.3, .3, .3), (-s * 2.75, -.55, 4.1), 4, 3)
     p.m = None
-    p.box("Iron", (.12, .9, .12), (s * 5.4, -4.6, 9.6))    # lanterns beside the door, dead
-    p.lathe("Iron", [(.02, 8.2), (.3, 8.4), (.42, 9.2), (.1, 9.6)], (s * 5.4, -5.0, 0), 6)
-for i in range(26):                                    # ivy: ragged dark patches climbing one corner of each wing
-    s = -1 if i % 2 else 1
-    x, z = (-48 if s < 0 else 19) + p.rng.uniform(-1, 7) * (1 - i / 40), p.rng.uniform(1, 4 + i * .75)
-    b = [(x + p.rng.uniform(1, 2.6) * math.cos(t), -.12 - .01 * i, max(.05, z + p.rng.uniform(1.2, 3) * math.sin(t))) for t in [2 * math.pi * q / 9 for q in range(9)]]
-    p.rings("Needles", [b, [(q[0], q[1] - .25, q[2]) for q in b]], chamfer=False)
+    x = s * 5.9                                        # lanterns beside the door, on brackets
+    p.box("Iron", (.5, .14, 1.4), (x, -4.1, 10), chamfer=False)
+    p.tube("Iron", [(x, -4.1, 10.4), (x, -4.7, 10.8), (x, -5.2, 10.5), (x, -5.2, 10.1)], .07, 3)
+    p.lathe("Iron", [(.62, 9.75), (.5, 9.95), (.12, 10.2)], (x, -5.2, 0), 6)
+    p.lathe("Iron", [(.08, 8.0), (.3, 8.2), (.44, 8.35)], (x, -5.2, 0), 6, caps=(True, True))
+    for k in range(6):
+        t = math.pi / 3 * k
+        p.tube("Iron", [(x + .4 * math.cos(t), -5.2 + .4 * math.sin(t), 8.3), (x + .52 * math.cos(t), -5.2 + .52 * math.sin(t), 9.8)], .035, 2)
+p.part("Lamps")
+for s in (-1, 1):
+    p.lathe("Glow", [(.33, 8.36), (.44, 9.76)], (s * 5.9, -5.2, 0), 6)
 
-for name, mat, shapes in (("Panes", "Moon", panes), ("LitPanes", "Glow", lit)):
+# ivy: stems that climb and fork, a leaf at every hand's breadth, thick at the foot and thin where it still grows
+p.part("Ivy")
+LEAF = [(0, -.1), (.32, -.22), (.5, .12), (.24, .3), (0, .78), (-.24, .3), (-.5, .12), (-.32, -.22)]
+rnd = p.rng
+
+
+def leaf(x, y, z, size):
+    m = move(x, y, z) @ turn("X", rnd.uniform(-38, 8)) @ turn("Z", rnd.uniform(-32, 32)) @ turn("Y", 180 + rnd.uniform(-60, 60))
+    b = bmesh.new()
+    b.faces.new([b.verts.new(m @ Vector((a * size, -.05 * (abs(a) < .1), c * size))) for a, c in LEAF])
+    p._add("Ivy", b, chamfer=False, face=(0, -1, 0))
+
+
+def vine(x, y, z, way, long, thick, lo, hi):
+    if long < 2.6:
+        return
+    P = [(x, y - .12, z)]
+    for i in range(int(long / 1.3)):
+        way += rnd.uniform(-.42, .42) - way * .12
+        x, z = min(hi, max(lo, x + 1.3 * math.sin(way))), z + 1.3 * math.cos(way)
+        P.append((x, y - .12, z))
+        left = 1 - i * 1.3 / long
+        for _ in range(2 + int(3.2 * left)):
+            leaf(min(hi, max(lo, x + rnd.gauss(0, .3 + .75 * left))), y - rnd.uniform(.12, .5), max(1.5, z + rnd.uniform(-.8, .8)), rnd.uniform(.75, 1.25) * (.75 + .5 * left))
+        if thick > .07 and i > 1 and left > .3 and rnd.random() < .3:
+            vine(x, y, z, way + rnd.choice((-1, 1)) * rnd.uniform(.6, 1.1), long * rnd.uniform(.3, .5) * left, thick * .5, lo, hi)
+    p.tube("Ivy", P, thick, 2, thick * .3)
+
+
+for x, long in ((-49, 27), (-47.6, 20), (-46.2, 12), (-19, 15), (-17.8, 9), (18.4, 23), (20, 17), (48.8, 10), (47.4, 6)):
+    vine(x, 0, .2, 0, long, .16, -49.7 if x < -30 else -22 if x < 0 else 17.4 if x < 30 else 45, -44.6 if x < -30 else -17.4 if x < 0 else 22 if x < 30 else 49.7)
+
+for name, mat, shapes in (("Panes", "NightPane", panes), ("LitPanes", "Glow", lit)):
     p.part(name)
     for q in shapes:
         p.sheet(mat, q, (0, -1, 0), [(0, 0)] * len(q))
@@ -154,5 +197,5 @@ for name, mat, shapes in (("Panes", "Moon", panes), ("LitPanes", "Glow", lit)):
 p.part("Watcher")
 man = [(-1.5, 0), (-1.5, 2.6), (-1.35, 3.15), (-.95, 3.42), (-.42, 3.6), (-.3, 3.8), (-.33, 4.02), (-.47, 4.3), (-.52, 4.7), (-.46, 5.05), (-.28, 5.3), (0, 5.38)]
 man += [(-x, z) for x, z in man[-2::-1]]
-p.sheet("Void", [(-29.1 + x, -.1, upper + 1 + z) for x, z in man], (0, -1, 0), [(0, 0)] * len(man))
+p.sheet("Void", [(-X[0] + .4 + x, -.1, upper + 1 + z) for x, z in man], (0, -1, 0), [(0, 0)] * len(man))
 p.save(pixels=2048)

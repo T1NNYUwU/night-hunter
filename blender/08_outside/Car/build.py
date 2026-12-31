@@ -26,6 +26,17 @@ for y in [-7.4, -7.3, -7.1, -6.6, -6, -5, -4, -3, -2, 0, 2, 3.4, 4.5, 5.5, 6.4, 
     rows.append([(x, y, z) for x, z in side] + [(-x, y, z) for x, z in side[::-1]])
 
 
+def skin(y):
+    """The flank at y, from the sill up to the lid: x, z."""
+    w, lo, hi = at(y, WIDE), at(y, SILL), at(y, LID)
+    return [(w * .88, lo), (w * .97, lo + .14), (w, lo + (hi - lo) * .42), (w * .995, lo + (hi - lo) * .62), (w * .965, hi - .2), (w * .93, hi - .06), (w * .85, hi), (w * .45, hi + .07)]
+
+
+def flank(y, z):
+    """How far out the flank is at this height."""
+    return float(np.interp(z, [q[1] for q in skin(y)[:6]], [q[0] for q in skin(y)[:6]]))
+
+
 def cut(bm, tool):
     """bm minus tool, both closed."""
     objs = []
@@ -63,6 +74,22 @@ def block(x0, x1, y0, y1, z0, z1):
     return solid([[(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)] for z in (z0, z1)])
 
 
+def letters(text, high, z):
+    """Flat black letters on a number plate, the middle of the line at this height."""
+    c = bpy.data.curves.new("text", "FONT")
+    c.body, c.align_x, c.align_y, c.size, c.offset, c.resolution_u, c.space_character = text, "CENTER", "CENTER", high * 1.35, high * .02, 3, 1.12
+    o = bpy.data.objects.new("text", c)
+    bpy.context.scene.collection.objects.link(o)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    me.transform(move(0, -.031, z) @ turn("X", 90))
+    while me.uv_layers:                                # text brings a map of its own, which would be taken for the baked one
+        me.uv_layers.remove(me.uv_layers[0])
+    b = bmesh.new()
+    b.from_mesh(me)
+    bpy.data.objects.remove(o)
+    p._add("Void", b, chamfer=False, face=(0, -1, 0), known=True)
+
+
 hull = solid(rows)
 hull = cut(hull, block(-2.62, 2.62, -2.3, 3.3, 1.25, 5))          # the cabin's hollow
 for y in AX:
@@ -95,18 +122,20 @@ bar((bx + .02, .55, belt - .1), (tx + .02, .6, top), .22)
 bar((bx, B0 - .35, belt - .1), (tx, B1 - .2, top), .62)
 bar((bx + .1, .55, 1.2), (bx + .1, .55, belt), .2)
 for s in (-1, 1):                                     # chrome under the windows, a strip along the flank
-    p.box("Steel", (.06, 6.9, .08), (s * 2.86, .85, 3.38))
-    p.box("Steel", (.05, 9.6, .09), (s * 3.07, 0.2, 2.2))
+    for y0, y1, z, r in ((-2.5, 3.9, lambda y: at(y, LID) - .13, .04), (-3.3, 3.2, lambda y: 2.2, .045)):       # both lie on the metal, between the wheel arches
+        ys = np.linspace(y0, y1, 9)
+        p.rings("Steel", [[(s * (flank(y, z(y)) + a), y, z(y) + b) for a, b in ((-.03, -r), (.025, -r), (.025, r), (-.03, r))] for y in ys], chamfer=False)
     for y, z0, z1 in ((-2.35, 1.15, 3.3), (.56, 1.05, 3.34), (3.28, 2.3, 3.34)):     # the gaps round the doors
-        p.box("Void", (.03, .045, z1 - z0), (s * (at(y, WIDE) - .012), y, (z0 + z1) / 2), chamfer=False)
+        p.rings("Void", [[(s * (flank(y, z) + a), y + b, z) for a, b in ((-.03, -.022), (.006, -.022), (.006, .022), (-.03, .022))] for z in [z0] + [q[1] for q in skin(y) if z0 < q[1] < z1] + [z1]], chamfer=False)
     for y in (0.05, 2.75):
-        p.box("Steel", (.09, .55, .1), (s * 3.07, y, 2.85))
+        p.box("Steel", (.09, .55, .1), (s * (flank(y, 2.85) + .03), y, 2.85))
     p.box("Paint", (.42, .22, .32), (s * 3.12, -2.05, 3.62))                         # wing mirrors
     p.box("Steel", (.34, .03, .25), (s * 3.12, -1.93, 3.62))
-    p.box("Paint", (.3, .08, .08), (s * 2.86, -2.05, 3.5))
-p.box("Void", (5.3, .04, .03), (0, -2.98, 3.395), chamfer=False)                      # bonnet and boot lid
-p.box("Void", (5.0, .04, .03), (0, 4.62, 3.45), chamfer=False)
-p.box("Steel", (.07, 3.9, .07), (0, -4.9, 3.33), rot=(3.2, 0, 0))
+    p.box("Paint", (.34, .1, .34), (s * 2.82, -2.05, 3.42))
+for y in (-2.98, 4.62):                               # bonnet and boot lid
+    over = skin(y)[5:]
+    p.rings("Void", [[(x, y + b, z + c) for b, c in ((-.02, -.03), (.02, -.03), (.02, .006), (-.02, .006))] for x, z in [(-x, z) for x, z in over] + over[::-1]], chamfer=False)
+p.rings("Steel", [[(a, y, at(y, LID) + .07 + b) for a, b in ((-.035, -.03), (.035, -.03), (.02, .025), (-.02, .025))] for y in (-7.05, -6.6, -6, -5, -4, -3.05)], chamfer=False)
 
 # nose: grille between two round lamps, bumper, number plate
 p.box("Void", (5.0, .16, .82), (0, -7.38, 2.18))
@@ -125,12 +154,17 @@ for y, d in ((-7.62, -1), (7.55, 1)):                  # bumpers with their ends
     p.rings("Steel", [[(x, q + d * b, z + a) for a, b in ((-.2, -.08), (-.2, .05), (0, .1), (.2, .05), (.2, -.08))] for x, q, z in path], chamfer=False)
     for s in (-1, 1):
         p.box("Rubber", (.16, .16, .5), (s * 1.5, y + d * .1, 1.36))
-    p.box("Enamel", (1.5, .05, .42), (0, y + d * .13, 1.38 if d < 0 else 2.15) if d < 0 else (0, 7.4, 2.2))
+    p.m = move(0, -7.87, 1.32) if d < 0 else move(0, 7.44, 1.93) @ turn("Z", 180)
+    p.box("Void", (1.78, .05, .7), (0, .03, 0), chamfer=False)
+    p.box("Enamel", (1.72, .05, .64), (0, 0, 0), chamfer=False)
+    letters("7NH", .44, .04)
+    letters("THAILAND", .135, -.235)
+    p.m = None
 p.box("Void", (5.0, .1, .62), (0, 7.3, 2.62))
 p.box("Steel", (5.1, .12, .05), (0, 7.33, 2.95))
 p.box("Steel", (5.1, .12, .05), (0, 7.33, 2.29))
 p.tube("Iron", [(1.7, 6.2, .85), (1.7, 7.6, .8)], .1, 8)
-p.box("Void", (4.9, 13.2, .3), (0, 0, .95))             # what is under it
+p.box("Void", (4.3, 12, .24), (0, 0, 1.0))             # what is under it
 
 # inside: floor, two rows of seats, dashboard, wheel
 p.box("Rag", (5.2, 5.6, .1), (0, .5, 1.3))
@@ -176,10 +210,11 @@ for y in AX:
         p.part(f"Wheel{i}", (s * TRACK, y, R))
         p.m = move(s * TRACK, y, R) @ turn("Y", s * 90)
         p.lathe("Rubber", [(.62, -.32), (.9, -.36), (1.0, -.3), (R, -.2), (R, .2), (1.0, .3), (.9, .36), (.62, .32)], (0, 0, 0), 22)
-        p.lathe("Steel", [(.64, .3), (.6, .33), (.56, .2), (.44, .22), (.36, .34), (.2, .4), (.001, .42)], (0, 0, 0), 20)
-        p.lathe("Void", [(.62, -.3), (.001, -.2)], (0, 0, 0), 14, inside=False)
+        disc = lambda mat, line, n: p.rings(mat, [[(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)] for r, z in line], 2, (True, True), chamfer=False)
+        disc("Steel", [(.64, -.3), (.65, .3), (.68, .34), (.64, .36), (.6, .3), (.57, .16), (.42, .2), (.36, .24)], 32)       # a pressed rim, closed behind
+        disc("Steel", [(.34, .2), (.34, .3), (.3, .36), (.18, .41), (.04, .43)], 24)                                          # the chrome cap
         for k in range(10):
             t = 2 * math.pi * k / 10
-            p.box("Void", (.07, .12, .03), (.5 * math.cos(t), .5 * math.sin(t), .215), rot=(0, 0, math.degrees(t)))
+            p.box("Void", (.075, .11, .03), (.49 * math.cos(t), .49 * math.sin(t), .182), rot=(0, 0, math.degrees(t)), chamfer=False)
         p.m = None
 p.save(pixels=2048)
