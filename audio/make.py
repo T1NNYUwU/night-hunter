@@ -526,6 +526,26 @@ def struck(f, s, seed=0, parts=((1, 1, 1), (2.76, .5, .5), (5.4, .25, .22), (8.9
     return sum(np.sin(2 * PI * f * q * t + seed + i) * g * np.exp(-t / (s * .28 * d)) for i, (q, g, d) in enumerate(parts)) * np.minimum(1, t / .0008)
 
 
+def engine(s, f, seed=0):
+    """Four cylinders heard from inside: f = beats a second at every sample."""
+    ph = 2 * PI * np.cumsum(f * (1 + .012 * wander(s, 14, seed))) / SR
+    beat = sum(np.sin(k * ph / 2 + k * k) * g for k, g in ((1, .3), (2, 1), (3, .22), (4, .55), (6, .3), (8, .16), (12, .08)))
+    return band(drive(beat, 1.6), 30, 900) + .16 * band(noise(s), 200, 1400) * (.6 + .4 * np.sin(ph))
+
+
+def car_drive():
+    """Inside the car on a wet road at night: the motor low, tyres, wind round the pillars. A loop."""
+    s, n = 10, int(10 * SR)
+    x = engine(s + 1, 41 + 2.0 * np.sin(2 * PI * np.arange(n + SR) / n), 30) * .55
+    x += band(noise(s + 1), 90, 700) * .5 + band(noise(s + 1), 1200, 4200) * .05
+    k = np.sin(np.linspace(0, PI / 2, SR))
+    x[:SR] = x[:SR] * k + x[n:] * k[::-1]
+    x = x[:n]
+    for at in (2.3, 2.42, 7.1, 7.22):                      # a seam in the road, front wheels and back
+        put(x, thud(58, .3, .2), at, .3)
+    return x
+
+
 def mix(s, *layers):
     x = np.zeros(int(s * SR))
     for at, y, g in layers:
@@ -565,7 +585,12 @@ THINGS = {
     "win": lambda: hall(mix(6.5, *((at, felt(q, 5, .2, i), g) for i, (at, q, g) in enumerate(((0, "D2", .9), (0, "A3", .5), (.5, "D4", .5), (1.0, "F#4", .5), (1.6, "A4", .55), (2.5, "D5", .4)))))[None].repeat(2, 0), .4, 3.5, 3500).mean(0),
     "fail": lambda: hall(mix(6.5, (0, thud(32, 1.5, .5), .9), *((at, felt(q, 6, .35, i), g) for i, (at, q, g) in enumerate(((0, "D1", 1.1), (0, "Eb2", .6), (.02, "A2", .4), (1.5, "Bb4", .25), (2.3, "A4", .25), (3.2, "Eb4", .2)))))[None].repeat(2, 0), .45, 4, 1800).mean(0),
 }
-SHEETS = {"steps": STEPS, "house": HOUSE, "body": BODY, "things": THINGS}
+CAR = {                                                    # the car of the first and the last scene
+    "carDoor": lambda: room(mix(.8, (0, grain(.06, 900, 4000, .008), .4), (.05, thud(82, .5, 1.1), 1), (.07, grain(.12, 300, 1600, .02), .6), (.1, struck(640, .25, 2, BRASS), .05)), .4, .1, 3000),
+    "carStart": lambda: mix(2.4, (0, engine(1.1, np.full(int(1.1 * SR), 11.0), 31) * (.35 + .65 * (np.sin(2 * PI * 5.2 * t_(1.1)) > 0)), .5), (1.0, engine(1.4, np.interp(t_(1.4), (0, .25, 1.4), (24, 62, 27)), 32) * env(1.4, (0, 0), (.08, 1), (1.4, .5)), 1)),
+    "carStop": lambda: mix(2.6, (0, band(noise(2.0), 500, 5200) * env(2.0, (0, .1), (.5, 1), (1.7, .5), (2.0, 0)) * (.6 + .4 * wander(2.0, 45, 33)), .55), (0, engine(2.6, np.interp(t_(2.6), (0, 1.8, 2.3, 2.6), (44, 24, 22, 8)), 34) * env(2.6, (0, 1), (2.2, .7), (2.5, 0), (2.6, 0)), .8)),
+}
+SHEETS = {"car": CAR, "steps": STEPS, "house": HOUSE, "body": BODY, "things": THINGS}
 GAP = .12                                                  # seconds of nothing between two of them
 
 
@@ -602,7 +627,7 @@ def music_box():
     return loop_room(x, .5, .12, 5000, 3)
 
 
-ALL = {"hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5,
+ALL = {"car": None, "car_drive": -21, "hunter_slam": -14, "hunter_breath": -23, "hunter_scream": -13, "hunter_growl": -17, "hunter_catch": -11, "music_lobby": -24, "music_day": -25, "music_night": -26, "music_stalk": -25, "music_chase": -15.5,
        "music_box": -20, "steps": None, "house": None, "body": None, "things": None}  # (None: every sound in it is already as loud as it should be)
 for name in sys.argv[1:] or ALL:
     x = np.atleast_2d(sheet(name) if name in SHEETS else globals()[name]())

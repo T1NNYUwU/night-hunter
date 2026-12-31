@@ -16,6 +16,7 @@ local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
 local Clips = require(Shared:WaitForChild("Clips"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local DriveSet = require(script.Parent:WaitForChild("DriveSet"))
 
 local PAINTING_ROOMS = { 16, 17, 10 } -- the master's own room first, then the gallery
 
@@ -109,6 +110,7 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 	local dismissed: number? = nil -- PhaseEndsAt of the "caught" scene you left
 	local asked = false
 	local places = {} -- [shot] = { from eye, from look, to eye, to look }
+	local outside = nil -- the road and the car, while a scene shows them
 
 	local function askSkip()
 		if scene == "caught" then
@@ -138,7 +140,9 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 		if not origin then
 			return nil
 		end
-		if shot.at then
+		if shot.outside then
+			return nil -- (DriveSet)
+		elseif shot.at then
 			local target = if shot.at == "hunter" then house:FindFirstChild("Hunter") else findPainting(house, origin)
 			if not target then
 				return nil
@@ -190,6 +194,10 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 		end
 		table.clear(leaves)
 		scene = nil
+		if outside then
+			outside.destroy()
+			outside = nil
+		end
 		frame.Visible = false
 		ContextActionService:UnbindAction("NightHunterSkip")
 		controls(true)
@@ -211,6 +219,12 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 		table.clear(places)
 		frame.Visible = true
 		controls(false)
+		for _, shot in Story.SCENES[name] do
+			if shot.outside then
+				outside = DriveSet.new()
+				break
+			end
+		end
 		ContextActionService:BindActionAtPriority("NightHunterSkip", function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then
 				askSkip()
@@ -271,16 +285,27 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 				swingDoor(Story.doorAngle(along))
 			end
 			local place = places[index]
+			local view, fog = nil, 0
+			if outside then
+				view, fog = outside.update(shot, along)
+			end
 			if place then
 				local ease = along * along * (3 - 2 * along)
+				view = CFrame.lookAt(place[1]:Lerp(place[3], ease), place[2]:Lerp(place[4], ease))
+			end
+			if view then
 				local camera = Workspace.CurrentCamera
 				camera.CameraType = Enum.CameraType.Scriptable
-				camera.CFrame = CFrame.lookAt(place[1]:Lerp(place[3], ease), place[2]:Lerp(place[4], ease))
+				camera.CFrame = view
+				camera.Focus = view
 				camera.FieldOfView = 55
 			end
-			frame.BackgroundTransparency = if place then 1 - dark else 0
+			-- black between the shots; in the thickest fog the whole picture goes grey
+			local grey = math.clamp((fog - 0.7) / 0.3, 0, 1)
+			frame.BackgroundColor3 = DriveSet.FOG:Lerp(Color3.new(), if grey > 0 then dark else 1)
+			frame.BackgroundTransparency = if view then 1 - math.max(dark, grey) else 0
 			words.Text = shot.text
-			words.Position = UDim2.fromScale(0.5, if scene == "caught" then 0.58 elseif place then 0.79 else 0.5) -- (after a lost night the survey code stands at the foot)
+			words.Position = UDim2.fromScale(0.5, if scene == "caught" then 0.58 elseif view then 0.79 else 0.5) -- (after a lost night the survey code stands at the foot)
 			words.TextTransparency = 1 - math.clamp(math.min(along, 1 - along) * shot.seconds / 0.6, 0, 1)
 			words.TextStrokeTransparency = 0.5 + 0.5 * words.TextTransparency
 			local need = state:GetAttribute("SceneNeed") or 1

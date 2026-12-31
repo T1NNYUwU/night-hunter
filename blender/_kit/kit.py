@@ -58,6 +58,10 @@ MATS = {
     "Tweed": ((56, 43, 34), 1.0),
     "Shirt": ((112, 105, 92), 0.95),
     "Silk": ((92, 66, 40), 0.7),          # his neckcloth
+    "Paint": ((40, 52, 47), 0.32),         # an old family car, bottle green
+    "Rubber": ((17, 17, 18), 0.9),
+    "Needles": ((38, 50, 43), 1.0),       # pines at night
+    "Slate": ((37, 40, 46), 0.75),
     "Grille": ((104, 78, 46), 0.95),      # gold-brown weave before a loudspeaker
     "GreyHair": ((112, 96, 75), 0.85),   # the skin under his cropped hair
 }
@@ -71,7 +75,7 @@ SURFACE = {
     "Linen": ("rough_linen", 1.5, 0), "Shirt": ("rough_linen", 1, 0), "Rag": ("hessian_230", .8, .2), "Leather": ("brown_leather", 1.2, .4), "Wool": ("hessian_230", .8, .05), "Tweed": ("hessian_230", .9, .05),
     "Grille": ("hessian_230", 1.2, .1), "Dead": ("bark_brown_02", 1, .4), "Brick": ("dark_brick_wall", .8, .12),
 }
-METAL = {"Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
+METAL = {"Paint": .3, "Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
 # never baked: see-through or shining, always in a part of their own. colour, roughness, opacity, glow
 PLAIN = {
     "Hair1": ((134, 115, 90), .7, 1, 0), "Hair2": ((78, 62, 46), .75, 1, 0), "Hair3": ((160, 142, 116), .65, 1, 0),   # the pedlar's: ash blond going grey
