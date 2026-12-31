@@ -1,5 +1,5 @@
 --!nonstrict
--- The lobby: the coach house at the foot of the hill, where people wait out of the storm. One room, a fire, a radio,
+-- The lobby: the coach house at the foot of the hill, where people gather before they go to look into the haunted house. One room, a fire, a radio,
 -- and four doors in the far wall (Party.luau says where). Built from plain parts, with the mansion's own furniture
 -- where the place has the AssetLibrary. Its floor is at y 0, so a place in the world is a place in the room.
 

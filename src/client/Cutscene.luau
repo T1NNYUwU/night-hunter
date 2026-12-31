@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("NightHunter")
 local Story = require(Shared:WaitForChild("Story"))
 local HouseGraph = require(Shared:WaitForChild("HouseGraph"))
 local Sounds = require(Shared:WaitForChild("Sounds"))
+local Clips = require(Shared:WaitForChild("Clips"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local PAINTING_ROOMS = { 16, 17, 10 } -- the master's own room first, then the gallery
@@ -153,7 +154,41 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 		return nil
 	end
 
+	-- The front door slams by itself. Only on this screen: on the server it is shut all along.
+	local leaves = {} -- [leaf] = where it stands when shut
+	local slammed = false
+
+	local function swingDoor(angle: number)
+		if next(leaves) == nil then
+			local house = Workspace:FindFirstChild("NightHunterHouse")
+			local door = house and house:FindFirstChild("FrontDoor", true)
+			for _, name in { "LeafL", "LeafR" } do
+				local leaf = door and door:FindFirstChild(name)
+				if leaf then
+					leaves[leaf] = leaf:GetPivot()
+				end
+			end
+		end
+		for leaf, home in leaves do
+			leaf:PivotTo(home * CFrame.Angles(0, math.rad(if leaf.Name == "LeafL" then -angle else angle), 0))
+		end
+		if angle == 0 and not slammed then
+			slammed = true
+			if not Clips.play(SoundService, "doorShut", 1) then
+				local bang = Instance.new("Sound")
+				bang.SoundId = Sounds.door
+				bang.PlayOnRemove = true
+				bang.Parent = SoundService
+				bang:Destroy()
+			end
+		end
+	end
+
 	local function finish()
+		for leaf, home in leaves do
+			leaf:PivotTo(home) -- (skipped halfway)
+		end
+		table.clear(leaves)
 		scene = nil
 		frame.Visible = false
 		ContextActionService:UnbindAction("NightHunterSkip")
@@ -172,7 +207,7 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 	end
 
 	local function begin(name: string)
-		scene, asked = name, false
+		scene, asked, slammed = name, false, false
 		table.clear(places)
 		frame.Visible = true
 		controls(false)
@@ -231,6 +266,9 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 			local shot = Story.SCENES[scene][index]
 			if places[index] == nil then
 				places[index] = placeOf(shot) or false
+			end
+			if shot.door == "slam" then
+				swingDoor(Story.doorAngle(along))
 			end
 			local place = places[index]
 			if place then

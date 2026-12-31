@@ -30,6 +30,8 @@ for name, shots in Story.SCENES do
 	assert(math.abs(start - Story.length(name)) < 1e-6)
 	assert(Story.at(name, 1e9) == #shots and Story.at(name, -5) == 1)
 end
+assert(Story.doorAngle(0) == 100 and Story.doorAngle(0.35) == 100 and Story.doorAngle(0.5) == 0 and Story.doorAngle(1) == 0)
+assert(Story.SCENES.intro[2].door == "slam", "the door shuts by itself")
 assert(Story.length("caught") == 8, "the caught scene fills the report (REPORT_SECONDS)")
 assert(Story.length("intro") <= 40 and Story.length("escaped") <= 40, "a scene is 20-40 seconds")
 print("ok: the scenes")
