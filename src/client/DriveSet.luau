@@ -22,13 +22,12 @@ local MOVES = { -- Roblox's own movements, by the kind of body
 }
 -- glass and lamps come without a picture: name = colour, material, transparency
 local LOOKS = {
-	Glass = { Color3.fromRGB(120, 140, 150), Enum.Material.Glass, 0.8 },
+	Glass = { Color3.fromRGB(96, 112, 118), Enum.Material.Glass, 0.7, 0.12 }, -- (the last: how much it mirrors)
 	HeadLights = { Color3.fromRGB(214, 210, 196), Enum.Material.Glass, 0 }, -- (Neon while they burn)
 	Reflector = { Color3.fromRGB(255, 200, 130), Enum.Material.Neon, 0 },
 	TailLights = { Color3.fromRGB(190, 24, 18), Enum.Material.Neon, 0 },
-	Panes = { Color3.fromRGB(17, 19, 22), Enum.Material.Glass, 0 },
+	Panes = { Color3.fromRGB(58, 70, 80), Enum.Material.Glass, 0.55, 0.12 }, -- curtains and a dark room are modelled behind it
 	Lamps = { Color3.fromRGB(214, 140, 66), Enum.Material.Neon, 0 },
-	Ivy = { Color3.fromRGB(36, 46, 34), Enum.Material.Grass, 0 },
 	LitPanes = { Color3.fromRGB(214, 140, 66), Enum.Material.Neon, 0 },
 }
 
@@ -108,7 +107,7 @@ function DriveSet.new()
 		for _, d in m:GetDescendants() do
 			local look = LOOKS[d.Name]
 			if look and d:IsA("BasePart") then
-				d.Color, d.Material, d.Transparency = look[1], look[2], look[3]
+				d.Color, d.Material, d.Transparency, d.Reflectance = look[1], look[2], look[3], look[4] or 0
 				d.CastShadow = false
 			end
 		end

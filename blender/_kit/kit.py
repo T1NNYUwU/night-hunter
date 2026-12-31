@@ -63,13 +63,18 @@ MATS = {
     "Needles": ((38, 50, 43), 1.0),       # pines at night
     "Forest": ((36, 33, 29), 0.95),       # dead leaves on mud, beside the road
     "Road": ((40, 41, 44), 0.75),         # wet in patches, see material()
-    "Slate": ((37, 40, 46), 0.75),
+    "Slate": ((40, 43, 48), 0.7),
+    "Ashlar": ((92, 90, 85), 0.9),        # a big house from outside: squared stone, and the dressed stone round its openings
+    "Dressed": ((112, 108, 99), 0.85),
+    "IvyLeaf": ((34, 43, 28), 0.8),
+    "Turf": ((52, 58, 32), 1.0),
     "Grille": ((104, 78, 46), 0.95),      # gold-brown weave before a loudspeaker
     "GreyHair": ((112, 96, 75), 0.85),   # the skin under his cropped hair
 }
 # real surfaces (Poly Haven, CC0), toned to the colours above: folder, contrast, how much of their own colour stays
 SRC = os.path.join(HERE, "..", "_src", "textures")
 SURFACE = {
+    "Slate": ("roof_slates_03", 1.3, .3), "IvyLeaf": ("brown_mud_leaves_01", 1.1, .3), "Turf": ("leafy_grass", 1.7, .6),
     "Wood": ("dark_wood", .8, .35), "Planks": ("dark_wooden_planks", 1, .5), "Cloth": ("floral_jacquard", 2.2, 0),
     "Iron": ("rust_coarse_01", .9, .25), "Brass": ("rust_coarse_01", 1, .3), "Steel": ("rust_coarse_01", .7, .1),
     "Copper": ("rust_coarse_01", 1, .6), "Rust": ("rust_coarse_01", 1.2, .9), "Stone": ("grey_plaster_02", 1, .5),
@@ -82,12 +87,12 @@ METAL = {"Paint": .3, "Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
 PLAIN = {
     "Hair1": ((134, 115, 90), .7, 1, 0), "Hair2": ((78, 62, 46), .75, 1, 0), "Hair3": ((160, 142, 116), .65, 1, 0),   # the pedlar's: ash blond going grey
     "Leaves": ((255, 255, 255), .9, 1, 0),        # cut out of a picture, see leaves() and Piece.card()
-    "Glass": ((120, 140, 150), 0.1, 0.2, 0),
+    "Glass": ((120, 140, 150), 0.02, 0.12, 0),
     "Mirror": ((70, 78, 82), 0.05, 1, 0),
     "Glow": ((255, 190, 110), 0.5, 1, 4),
     "GlowRed": ((255, 40, 30), 0.5, 1, 3),
     "Moon": ((28, 40, 72), 0.2, 0.6, 0.6),
-    "NightPane": ((24, 27, 30), 0.15, 1, 0),      # windows of a house where nobody is
+    "NightPane": ((40, 50, 58), 0.03, 0.3, 0),    # windows of a house where nobody is: glass, the dark room is built behind it
     "Ivy": ((36, 46, 34), .9, 1, 0),
     "Blood": ((110, 10, 14), 0.2, 0.9, 0),
 }
@@ -199,6 +204,15 @@ def texture(name):
             v = 1 + 0.1 * _noise(rng, 3, 3, n) + 0.1 * _noise(rng, 24, 24, n) + 0.08 * _noise(rng, 100, 100, n)
         elif name == "Enamel":                        # smooth, only a little yellowed and stained
             v = 1 + 0.07 * _noise(rng, 3, 3, n) + 0.015 * _noise(rng, 90, 90, n)
+        elif name == "Ashlar":                        # smooth squared blocks, eight courses of four, thin joints: clean, only a little uneven
+            row = (y * 8).astype(int)
+            u, w = (x * 4 + .5 * (row % 2)) % 4, y * 8 % 1
+            v = 1 + rng.uniform(-.035, .035, (8, 4))[row, u.astype(int)] + .025 * _noise(rng, 90, 90, n)
+            v[(np.minimum(u % 1, 1 - u % 1) < .008) | (np.minimum(w, 1 - w) < .016)] *= .6
+        elif name == "Dressed":
+            v = 1 + .025 * _noise(rng, 90, 90, n)
+        elif name == "Paint":
+            v = 1 + 0.012 * _noise(rng, 2, 2, n) + 0.01 * _noise(rng, 90, 90, n)
         else:
             v = 1 + 0.08 * _noise(rng, 4, 4, n) + 0.09 * _noise(rng, 40, 40, n)
         px = np.ones((n, n, 4), np.float32)
@@ -211,6 +225,7 @@ def texture(name):
     return bpy.data.images.load(path, check_existing=True)
 
 
+WEATHER = ("Slate", "Ashlar", "Dressed", "Brick")           # outside for a hundred years: rain streaks, soot, moss at the foot
 WORN = ("Wool", "Tweed", "Shirt", "Silk", "GreyHair")      # on a living man: no dust, no worn edges
 
 
@@ -238,7 +253,7 @@ def material(name, big):
     uv = node("UVMap", uv_map="Tile").outputs[0]
     pattern = node("TexImage", [uv], image=texture(name)).outputs[0]
     ao = node("AmbientOcclusion", samples=16)
-    ao.inputs["Distance"].default_value = min(1.2, max(0.05, big * 0.12))
+    ao.inputs["Distance"].default_value = 3.0 if big > 40 and name in WEATHER else min(1.2, max(0.05, big * 0.12))
     shade = out("Math", "MULTIPLY_ADD", ao.outputs["AO"], 0.8, 0.2)
     geo = node("NewGeometry")
     soft = node("Bevel", [min(0.07, max(0.006, big * 0.009))], samples=16).outputs[0]
@@ -248,12 +263,21 @@ def material(name, big):
     edge = out("Math", "MULTIPLY", edge, noise)
     up = node("SeparateXYZ", [geo.outputs["Normal"]]).outputs[2]
     dust = out("Math", "MULTIPLY", out("Math", "MAXIMUM", out("Math", "SUBTRACT", up, 0.6), 0.0), out("Math", "MULTIPLY", noise, 0.45))
-    if name in WORN:
+    if name in WORN or name == "Paint" or name in WEATHER and big > 40:
         dust = out("Math", "MULTIPLY", dust, 0.0)
-    gain = out("Math", "MULTIPLY", shade, out("Math", "MULTIPLY_ADD", edge, 0.3 if name == "Cloth" else 0.0 if name in WORN else 1.6, 1.0))
+    gain = out("Math", "MULTIPLY", shade, out("Math", "MULTIPLY_ADD", edge, 0.3 if name == "Cloth" else 0.0 if name in WORN else .2 if big > 40 else 1.6, 1.0))
     lit = node("VectorMath", [pattern], operation="SCALE")
     nt.links.new(gain, lit.inputs["Scale"])
     dusty = node("MixRGB", [dust, lit.outputs[0], (0.16, 0.14, 0.12, 1)]).outputs[0]
+    if name in WEATHER and big > 40:
+        def cloud(scale, low, gain):
+            at = node("VectorMath", [geo.outputs["Position"], scale], operation="MULTIPLY").outputs[0]
+            v = node("TexNoise", [at, None, 1.0, 5.0]).outputs[0]
+            return out("Math", "MINIMUM", out("Math", "MAXIMUM", out("Math", "MULTIPLY", out("Math", "SUBTRACT", v, low), gain), 0.0), 1.0)
+        streak = out("Math", "MULTIPLY", cloud((.8, .8, .03), .4, 1.6), .22)      # long and faint, no spots
+        dusty = node("MixRGB", [streak, dusty, (.012, .012, .012, 1)]).outputs[0]
+        foot = out("Math", "MAXIMUM", out("Math", "MULTIPLY_ADD", node("SeparateXYZ", [geo.outputs["Position"]]).outputs[2], -.16, 1.0), 0.0)
+        dusty = node("MixRGB", [out("Math", "MULTIPLY", foot, .5), dusty, (.018, .026, .012, 1)]).outputs[0]
     rough, bump = MATS[name][1], node("BsdfPrincipled")
     if name in SURFACE:
         def picture(kind):
@@ -327,13 +351,21 @@ def leaves():
             needles(spine(u), spine(u + .03), 30, box)
             stroke(spine(u), spine(u + .035), 9 - 7 * u, 8 - 7 * u, (.11, .08, .06), box)
         box = (0, 0, 1024, 1000)
-        for _ in range(210):                           # grass: a fan of blades that bend over, the outer ones lower
-            o = np.clip(rng.normal(), -2, 2) / 2
-            x, high, lean = 512 + o * 85, rng.uniform(.35, 1) ** .8 * 950 * (1 - .62 * abs(o)), o * 330 + rng.normal() * 45
-            g = rng.uniform(.5, 1.2)
-            P = [np.array([x + lean * t * t, high * (t - .22 * t * t * abs(lean) / 300)]) for t in np.linspace(0, 1, 9)]
+        for q in range(430):                           # grass: a ragged tuft, green blades among dry ones, a few stalks gone to seed
+            stalk = q > 412
+            o = np.clip(rng.normal() * .5, -1, 1)
+            x, high = 512 + o * 330 + rng.normal() * 20, (rng.uniform(.8, .97) if stalk else rng.uniform(.25, .85)) * 990 * (1 - .4 * abs(o))
+            lean = o * 60 + rng.normal() * (60 if stalk else 110)
+            g, dry = rng.uniform(.5, 1.15), rng.random() < .4
+            tone = (.25 * g, .215 * g, .135 * g) if dry or stalk else (.135 * g, .165 * g, .085 * g)
+            P = [np.array([x + lean * t * t, high * (t - .25 * t * t * min(1, abs(lean) / 160))]) for t in np.linspace(0, 1, 9)]
             for i in range(8):
-                stroke(P[i], P[i + 1], 4.5 - i * .5, 4 - i * .5, (.25 * g, .215 * g, .145 * g), box)
+                w = 2.6 if stalk else 6.2 * (1 - i / 8) ** .7
+                stroke(P[i], P[i + 1], w, w if stalk else max(.8, 6.2 * (1 - (i + 1) / 8) ** .7), tone, box)
+            if stalk:
+                for t in np.linspace(.72, 1, 26):
+                    c = P[0] * 0 + np.array([np.interp(t, np.linspace(0, 1, 9), [v[k] for v in P]) for k in (0, 1)])
+                    stroke(c, c + np.array([rng.normal() * 13, 24]), 2.6, 1, (.27 * g, .22 * g, .15 * g), box)
         box = (1024, 0, 2048, 1000)
 
         def twig(a, t, long, w, deep):
@@ -379,6 +411,19 @@ def plain(name):
             m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
             m.node_tree.links.new(t.outputs[1], b.inputs["Alpha"])
             b.inputs["Specular IOR Level"].default_value = .1
+        if name in ("Glass", "NightPane"):             # clear in front, a mirror at a slant
+            t = m.node_tree
+            clear, gloss, mix, fres, end = [t.nodes.new("ShaderNode" + k) for k in ("BsdfTransparent", "BsdfGlossy", "MixShader", "Fresnel", "OutputMaterial")]
+            clear.inputs[0].default_value = [1 - alpha + alpha * c for c in rgb[:3]] + [1]
+            gloss.inputs["Roughness"].default_value, fres.inputs[0].default_value = rough, 1.75
+            for a, i in ((fres, 0), (clear, 1), (gloss, 2)):
+                t.links.new(a.outputs[0], mix.inputs[i])
+            for n in t.nodes:
+                n.select = False
+                if n.type == "OUTPUT_MATERIAL":
+                    n.is_active_output = n == end
+            t.links.new(mix.outputs[0], end.inputs[0])
+            m.surface_render_method = "BLENDED"
         if name == "Mirror":
             b.inputs["Metallic"].default_value = 1
     return m
@@ -442,6 +487,7 @@ class Piece:
         self.lit = lambda co: (0, 0, 1)                # which way leaves take their light from
         self.m = None                                  # set to a Matrix to turn or move what is added next
         self.parts = {}
+        self.sheets = None                             # lists of part names that get a set of pictures of their own; None = one set for all
         self.part(name)
 
     def part(self, name, pivot=(0, 0, 0)):
@@ -714,61 +760,63 @@ class Piece:
 
         bpy.context.view_layer.update()
         budget.thin(objs, budget.limit(self.name))
-        for o in baked:
-            o.select_set(True)
-            o.data.uv_layers.active = o.data.uv_layers.new(name="UVMap")
-        bpy.context.view_layer.objects.active = baked[0]
-        bpy.ops.object.mode_set(mode="EDIT")           # all parts share one picture
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=6 / pixels)
-        bpy.ops.object.mode_set(mode="OBJECT")
-        bpy.ops.object.duplicate()                     # baked as one mesh: part by part, each one's margin would run over the others
-        if len(baked) > 1:
-            bpy.ops.object.join()
-        whole = bpy.context.view_layer.objects.active
-        for o in objs:                                 # two skins in one place would shade each other in blotches
-            o.hide_render = True
-        scene.render.engine, scene.cycles.samples, scene.cycles.device = "CYCLES", 16, "CPU"
-        look = bpy.data.materials.new(self.name)       # the finished look: one material, one set of pictures and coordinates
-        look.use_nodes = look.use_backface_culling = True
-        nt = look.node_tree
-        b = next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED")
-        for kind, socket in (("color", "Base Color"), ("rough", "Roughness"), ("metal", "Metallic"), ("normal", "Normal")):
-            im = bpy.data.images.new(f"{self.name}_{kind}", pixels, pixels)
-            if kind != "color":
-                im.colorspace_settings.name = "Non-Color"
-            for m in slots.values():
-                n = m.node_tree.nodes
-                t = n.get("target") or n.new("ShaderNodeTexImage")
-                t.name, t.image, n.active = "target", im, t
-                m.node_tree.links.new(n[m["ends"][kind]].outputs[0], n[m["end"]].inputs[0])
-            scene.cycles.samples = 16 if kind == "color" else 4
-            bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", margin=6)
-            if kind == "normal":                       # a stray pixel that leans flat over shows as a black dot: its neighbours' instead
-                px = np.array(im.pixels[:]).reshape(pixels, pixels, 4)
-                near = np.stack([np.roll(px, (y, x), (0, 1)) for y in (-2, 0, 2) for x in (-2, 0, 2) if x or y])
-                stray = (px[..., 2] < .62) & (np.median(near[..., 2], 0) > .75)
-                px[stray] = np.median(near, 0)[stray]
-                im.pixels[:] = px.ravel()
-            im.filepath_raw, im.file_format = f"{path}_{kind}.png", "PNG"
-            im.save()
-            t = nt.nodes.new("ShaderNodeTexImage")
-            t.image = im
-            if kind == "normal":
-                nm = nt.nodes.new("ShaderNodeNormalMap")
-                nt.links.new(t.outputs[0], nm.inputs["Color"])
-                t = nm
-            nt.links.new(t.outputs[0], b.inputs[socket])
-        bpy.data.objects.remove(whole)
-        for o in objs:
-            o.hide_render = False
-        for o in baked:
-            for f in o.data.polygons:
-                f.material_index = 0
-            o.data.materials.clear()
-            o.data.materials.append(look)
-            o.data.uv_layers.remove(o.data.uv_layers["Tile"])
-            o.select_set(False)
+        for group in [[o for o in baked if o.name in names] for names in self.sheets] if self.sheets else [baked]:
+            tag = "" if group[0] is baked[0] else "_" + group[0].name
+            for o in group:
+                o.select_set(True)
+                o.data.uv_layers.active = o.data.uv_layers.new(name="UVMap")
+            bpy.context.view_layer.objects.active = group[0]
+            bpy.ops.object.mode_set(mode="EDIT")           # all parts share one picture
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=6 / pixels)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            bpy.ops.object.duplicate()                     # baked as one mesh: part by part, each one's margin would run over the others
+            if len(group) > 1:
+                bpy.ops.object.join()
+            whole = bpy.context.view_layer.objects.active
+            for o in objs:                                 # two skins in one place would shade each other in blotches
+                o.hide_render = o in group or o not in baked
+            scene.render.engine, scene.cycles.samples, scene.cycles.device = "CYCLES", 16, "CPU"
+            look = bpy.data.materials.new(self.name + tag)       # the finished look: one material, one set of pictures and coordinates
+            look.use_nodes = look.use_backface_culling = True
+            nt = look.node_tree
+            b = next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED")
+            for kind, socket in (("color", "Base Color"), ("rough", "Roughness"), ("metal", "Metallic"), ("normal", "Normal")):
+                im = bpy.data.images.new(f"{self.name}{tag}_{kind}", pixels, pixels)
+                if kind != "color":
+                    im.colorspace_settings.name = "Non-Color"
+                for m in slots.values():
+                    n = m.node_tree.nodes
+                    t = n.get("target") or n.new("ShaderNodeTexImage")
+                    t.name, t.image, n.active = "target", im, t
+                    m.node_tree.links.new(n[m["ends"][kind]].outputs[0], n[m["end"]].inputs[0])
+                scene.cycles.samples = 16 if kind == "color" else 4
+                bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", margin=6)
+                if kind == "normal":                       # a stray pixel that leans flat over shows as a black dot: its neighbours' instead
+                    px = np.array(im.pixels[:]).reshape(pixels, pixels, 4)
+                    near = np.stack([np.roll(px, (y, x), (0, 1)) for y in (-2, 0, 2) for x in (-2, 0, 2) if x or y])
+                    stray = (px[..., 2] < .62) & (np.median(near[..., 2], 0) > .75)
+                    px[stray] = np.median(near, 0)[stray]
+                    im.pixels[:] = px.ravel()
+                im.filepath_raw, im.file_format = f"{path}{tag}_{kind}.png", "PNG"
+                im.save()
+                t = nt.nodes.new("ShaderNodeTexImage")
+                t.image = im
+                if kind == "normal":
+                    nm = nt.nodes.new("ShaderNodeNormalMap")
+                    nt.links.new(t.outputs[0], nm.inputs["Color"])
+                    t = nm
+                nt.links.new(t.outputs[0], b.inputs[socket])
+            bpy.data.objects.remove(whole)
+            for o in objs:
+                o.hide_render = False
+            for o in group:
+                for f in o.data.polygons:
+                    f.material_index = 0
+                o.data.materials.clear()
+                o.data.materials.append(look)
+                o.data.uv_layers.remove(o.data.uv_layers["Tile"])
+                o.select_set(False)
         return objs
 
     def save(self, size=None, pixels=1024, floor=True):

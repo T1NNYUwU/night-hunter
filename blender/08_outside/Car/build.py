@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kit
 from kit import *
 
-p = kit.Piece("Car", tile=3)
+p = kit.Piece("Car", tile=3, fine=.55)
 AX = (-4.65, 4.55)                                    # the axles; front = -Y
 R, TRACK = 1.05, 2.62
 
@@ -16,20 +16,20 @@ def at(y, table):
 
 
 # lower body: half width, sill and shoulder height, height of the lid (bonnet, waist, boot) along the length
-WIDE = [(-7.4, 2.55), (-7.1, 2.82), (-6, 2.98), (-3, 3.06), (2, 3.08), (5.5, 2.98), (7, 2.8), (7.35, 2.6)]
+WIDE = [(-7.4, 2.66), (-7.1, 2.86), (-6, 2.98), (-3, 3.06), (2, 3.08), (5.5, 3.02), (7, 2.92), (7.35, 2.84)]
 SILL = [(-7.4, 1.35), (-7, 1.02), (-6, .9), (6, .9), (7, 1.05), (7.35, 1.35)]
-LID = [(-7.4, 2.75), (-7.2, 2.95), (-6.6, 3.05), (-3.0, 3.3), (-2.4, 3.34), (3.4, 3.4), (6.4, 3.3), (7.1, 3.15), (7.35, 2.95)]
+LID = [(-7.4, 2.8), (-7.3, 2.95), (-7.1, 3.0), (-6.6, 3.06), (-3.0, 3.3), (-2.4, 3.34), (3.4, 3.4), (6.4, 3.32), (7.24, 3.27), (7.33, 3.2), (7.35, 3.1)]
 rows = []
-for y in [-7.4, -7.3, -7.1, -6.6, -6, -5, -4, -3, -2, 0, 2, 3.4, 4.5, 5.5, 6.4, 6.9, 7.2, 7.35]:
+for y in [-7.4, -7.3, -7.1, -6.6, -6, -5, -4, -3, -2, 0, 2, 3.4, 4.5, 5.5, 6.4, 6.9, 7.24, 7.33, 7.35]:
     w, lo, hi = at(y, WIDE), at(y, SILL), at(y, LID)
-    side = [(w * .88, lo), (w * .97, lo + .14), (w, lo + (hi - lo) * .42), (w * .995, lo + (hi - lo) * .62), (w * .965, hi - .2), (w * .93, hi - .06), (w * .85, hi), (w * .45, hi + .07)]
+    side = [(w * .9, lo), (w * .985, lo + .12), (w, lo + (hi - lo) * .4), (w * .998, lo + (hi - lo) * .68), (w * .975, lo + (hi - lo) * .74), (w * .95, hi - .06), (w * .93, hi), (w * .45, hi + .05)]
     rows.append([(x, y, z) for x, z in side] + [(-x, y, z) for x, z in side[::-1]])
 
 
 def skin(y):
     """The flank at y, from the sill up to the lid: x, z."""
     w, lo, hi = at(y, WIDE), at(y, SILL), at(y, LID)
-    return [(w * .88, lo), (w * .97, lo + .14), (w, lo + (hi - lo) * .42), (w * .995, lo + (hi - lo) * .62), (w * .965, hi - .2), (w * .93, hi - .06), (w * .85, hi), (w * .45, hi + .07)]
+    return [(w * .9, lo), (w * .985, lo + .12), (w, lo + (hi - lo) * .4), (w * .998, lo + (hi - lo) * .68), (w * .975, lo + (hi - lo) * .74), (w * .95, hi - .06), (w * .93, hi), (w * .45, hi + .05)]
 
 
 def flank(y, z):
@@ -103,10 +103,10 @@ belt, top = 3.36, 4.98
 F0, F1, B0, B1 = -2.75, -1.35, 4.35, 3.05              # windscreen foot and head, rear window foot and head
 bx, tx = 2.72, 2.2
 roof = []
-for y, k, z in ((F1 - .12, .9, -.05), (F1 + .1, .97, .02), (-.4, 1, .1), (.9, 1, .13), (2.2, 1, .1), (B1 - .1, .97, .03), (B1 + .12, .9, -.05)):
-    w = tx * k + .08
-    prof = [(w, top + z - .16), (w + .02, top + z - .06), (w * .93, top + z + .04), (w * .6, top + z + .13), (0, top + z + .16)]
-    roof.append([(x, y, q) for x, q in prof] + [(-x, y, q) for x, q in prof[-2::-1]])
+for y, k, z in ((F1 - .26, .97, -.1), (F1 - .2, .985, -.03), (F1 + .1, 1, .03), (-.4, 1, .07), (.9, 1, .08), (2.2, 1, .07), (B1, 1, .03), (B1 + .24, .985, -.03), (B1 + .3, .97, -.1)):       # wider and longer than the pillars that carry it
+    w = (tx + .16) * k
+    prof = [(w - .02, top - .1), (w + .03, top - .04), (w, top + z + .02), (w * .9, top + z + .08), (w * .5, top + z + .12), (0, top + z + .13)]
+    roof.append([(x, y, max(q, top - .1)) for x, q in prof] + [(-x, y, max(q, top - .1)) for x, q in prof[-2::-1]])
 p.rings("Paint", roof, chamfer=False)
 
 
@@ -117,25 +117,59 @@ def bar(a, b, w, d=.16, mat="Paint"):
         p.rings(mat, [[(s * (q.x + dx), q.y + dy, q.z) for dx, dy in ((-d / 2, -w / 2), (d / 2, -w / 2), (d / 2, w / 2), (-d / 2, w / 2))] for q in (a, b)], chamfer=False)
 
 
-bar((bx, F0, belt - .1), (tx, F1, top), .2)
-bar((bx + .02, .55, belt - .1), (tx + .02, .6, top), .22)
-bar((bx, B0 - .35, belt - .1), (tx, B1 - .2, top), .62)
-bar((bx + .1, .55, 1.2), (bx + .1, .55, belt), .2)
-for s in (-1, 1):                                     # chrome under the windows, a strip along the flank
-    for y0, y1, z, r in ((-2.5, 3.9, lambda y: at(y, LID) - .13, .04), (-3.3, 3.2, lambda y: 2.2, .045)):       # both lie on the metal, between the wheel arches
-        ys = np.linspace(y0, y1, 9)
-        p.rings("Steel", [[(s * (flank(y, z(y)) + a), y, z(y) + b) for a, b in ((-.03, -r), (.025, -r), (.025, r), (-.03, r))] for y in ys], chamfer=False)
-    for y, z0, z1 in ((-2.35, 1.15, 3.3), (.56, 1.05, 3.34), (3.28, 2.3, 3.34)):     # the gaps round the doors
-        p.rings("Void", [[(s * (flank(y, z) + a), y + b, z) for a, b in ((-.03, -.022), (.006, -.022), (.006, .022), (-.03, .022))] for z in [z0] + [q[1] for q in skin(y) if z0 < q[1] < z1] + [z1]], chamfer=False)
-    for y in (0.05, 2.75):
-        p.box("Steel", (.09, .55, .1), (s * (flank(y, 2.85) + .03), y, 2.85))
+bar((bx, F0, belt - .1), (tx, F1, top - .04), .2)
+bar((bx + .02, .55, belt - .1), (tx + .02, .6, top - .04), .22)
+bar((bx, B0 - .35, belt - .1), (tx, B1 - .2, top - .04), .62)
+for s in (-1, 1):
+    for y0, y1 in ((-2.32, .53), (.6, 3.22)):          # two doors: pressed panels that stand proud of the body, a dark gap round them
+        zs = [1.13] + [q[1] for q in skin((y0 + y1) / 2)[2:5]] + [3.27]
+        for mat, more, out in (("Void", .035, .008), ("Paint", 0, .05)):
+            rows = []
+            for z in [zs[0] - more] + zs[1:-1] + [zs[-1] + more]:
+                ys = (y0 - more, y0 - more, y0 - more + .035, (y0 + y1) / 2, y1 + more - .035, y1 + more, y1 + more)
+                rows.append([(s * (flank(y, z) + d), y, z) for y, d in zip(ys, (-.05, out * .4, out, out, out, out * .4, -.05))])
+            p.rings(mat, rows, chamfer=False)
+        y = y1 - .5                                    # the handle over its hollow, a keyhole
+        p.box("Void", (.03, .62, .2), (s * (flank(y, 2.95) + .045), y, 2.93), chamfer=False)
+        p.box("Steel", (.06, .56, .07), (s * (flank(y, 2.98) + .1), y, 2.98))
+        p.ball("Steel", (.03, .08, .08), (s * (flank(y, 2.76) + .055), y + .16, 2.76), 8, 4)
+    for y in AX:                                       # lips of the wheel arches
+        p.m = move(s * 3.0, y, R) @ turn("Z", 90)
+        p.hoop("Paint", 1.28, 1.38, -.1, .1, (0, 0), 2, 178, 18)
+        p.m = None
+    p.tube("Paint", [(s * (tx + .2), y, z) for y, z in ((F1 - .1, top - .03), (-.4, top + .03), (2.2, top + .03), (B1 + .1, top - .03))], .035, 4)      # rain gutter
+    for a0, a1, b0, b1 in ((F0 + .14, .43, F1 + .16, .48), (.68, B0 - .68, .72, B1 - .53)):          # rubber round the side windows
+        q = [(s * (bx + .05), a0, belt + .02), (s * (bx + .05), a1, belt + .02), (s * (tx + .06), b1, top - .12), (s * (tx + .06), b0, top - .12)]
+        for a, b in zip(q, q[1:] + q[:1]):
+            p.tube("Rubber", [a, b], .045, 4)
+    p.tube("Rubber", [(s * (bx + .05), -1.55, belt + .02), (s * (tx + .06), F1 + .24, top - .12)], .04, 4)    # the little triangular window
     p.box("Paint", (.42, .22, .32), (s * 3.12, -2.05, 3.62))                         # wing mirrors
     p.box("Steel", (.34, .03, .25), (s * 3.12, -1.93, 3.62))
-    p.box("Paint", (.34, .1, .34), (s * 2.82, -2.05, 3.42))
-for y in (-2.98, 4.62):                               # bonnet and boot lid
-    over = skin(y)[5:]
-    p.rings("Void", [[(x, y + b, z + c) for b, c in ((-.02, -.03), (.02, -.03), (.02, .006), (-.02, .006))] for x, z in [(-x, z) for x, z in over] + over[::-1]], chamfer=False)
-p.rings("Steel", [[(a, y, at(y, LID) + .07 + b) for a, b in ((-.035, -.03), (.035, -.03), (.02, .025), (-.02, .025))] for y in (-7.05, -6.6, -6, -5, -4, -3.05)], chamfer=False)
+    p.box("Paint", (.34, .1, .3), (s * 2.86, -2.05, 3.42))
+
+
+def lid(ys, w0, w1):
+    """Bonnet or boot lid: a pressed plate lying on the body with a dark gap round it, two folds along it."""
+    for mat, more, up in (("Void", .035, .006), ("Paint", 0, .05)):
+        rows = []
+        for i, y in enumerate(ys):
+            end = i in (0, len(ys) - 1)
+            w, y = np.interp(y, (ys[0], ys[-1]), (w0, w1)) + more, y + (more if i else -more) * end
+            top_at = lambda x: float(np.interp(x, [q[0] for q in skin(y)[:5:-1]], [q[1] for q in skin(y)[:5:-1]]))
+            h, c = up * (.8 if end else 1), at(y, WIDE) * .45
+            half = [(w, -.06), (w, h * .4), (w - .035, h), (c + .14, h + (.03 if mat == "Paint" and not end else 0)), (c, h)]
+            rows.append([(x, y, top_at(x) + d) for x, d in half] + [(-x, y, top_at(x) + d) for x, d in half[::-1]])
+        p.rings(mat, rows, chamfer=False)
+
+
+lid((-7.12, -7.05, -6.6, -6, -5, -4, -3.05, -3), 2.45, 2.62)
+lid((4.62, 4.68, 5.5, 6.4, 6.9, 7.14, 7.2), 2.6, 2.5)
+p.box("Void", (4.6, .2, .03), (0, -2.86, at(-2.86, LID) + .06), chamfer=False)       # the air intake under the windscreen
+glassy = lambda x, t, off=.05: (x, F0 + (F1 - F0) * t - off * .76, belt + (top - belt) * t + off * .65)
+for x in (2.0, -.05):                                  # wipers, at rest
+    p.ball("Steel", (.13, .13, .1), (x, F0 - .06, belt + .06), 8, 4)
+    p.tube("Steel", [(x, F0 - .06, belt + .1), glassy(x - .5, .1, .1), glassy(x - 1.0, .15, .07)], .025, 4)
+    p.tube("Rubber", [glassy(x - .12, .07, .035), glassy(x - 1.0, .13, .035), glassy(x - 1.9, .17, .035)], .03, 4)
 
 # nose: grille between two round lamps, bumper, number plate
 p.box("Void", (5.0, .16, .82), (0, -7.38, 2.18))
@@ -167,11 +201,27 @@ p.tube("Iron", [(1.7, 6.2, .85), (1.7, 7.6, .8)], .1, 8)
 p.box("Void", (4.3, 12, .24), (0, 0, 1.0))             # what is under it
 
 # inside: floor, two rows of seats, dashboard, wheel
+def cushion(w, d, h, at, tilt=0):
+    """A padded block with round corners and a round rim."""
+    p.m = move(*at) @ turn("X", tilt)
+    rows = []
+    r = min(d, h) * .38
+    for z, k in ((-h / 2, r), (-h / 2 + r * .3, r * .3), (-h / 2 + r, 0), (h / 2 - r, 0), (h / 2 - r * .3, r * .3), (h / 2, r)):
+        a, b, c = w / 2 - k, d / 2 - k, min(d, w) * .3 * (1 - k / d)
+        rows.append([(sx * (a - c) + c * math.cos(t), sy * (b - c) + c * math.sin(t), z) for sx, sy, t0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for t in [math.radians(t0 + 45 * i) for i in range(3)]])
+    p.rings("Leather", rows, caps=(True, True), chamfer=False)
+    p.m = None
+
+
 p.box("Rag", (5.2, 5.6, .1), (0, .5, 1.3))
 for y, xs, w in ((-.45, (-1.22, 1.22), 1.9), (2.35, (0,), 4.7)):
     for x in xs:
-        p.box("Leather", (w, 1.6, .5), (x, y, 1.72))
-        p.box("Leather", (w, .42, 1.75), (x, y + .85, 2.7), rot=(-10, 0, 0))
+        cushion(w, 1.7, .55, (x, y, 1.72))
+        cushion(w, .46, 1.8, (x, y + .85, 2.7), -10)
+    for x in (-1.22, 1.22):                            # a headrest for each of the four, on two steel pins
+        cushion(1.05, .34, .58, (x, y + 1.04, 3.88), -10)
+        for a in (-.25, .25):
+            p.box("Steel", (.05, .05, .3), (x + a, y + 1.0, 3.56), rot=(-10, 0, 0), chamfer=False)
 p.box("Leather", (5.1, .8, .75), (0, -2.35, 2.95))
 p.box("Wood", (5.0, .06, .3), (0, -1.94, 2.95))
 p.box("Void", (1.3, .06, .3), (1.22, -1.92, 3.12))
@@ -186,6 +236,11 @@ p.box("Void", (.09, .05, .55), (0, 0, -.27))
 p.m = None
 p.tube("Void", [(1.22, -1.5, 2.95), (1.22, -2.2, 2.6)], .07, 6)
 p.box("Void", (.8, .06, .2), (0, -1.55, 4.72))          # the mirror over the windscreen
+
+for y0, y1, d in ((F0, F1, -1), (B0, B1, 1)):          # rubber round the windscreen and the rear window
+    q = [(-bx + .1, y0 + d * .03, belt + .03), (bx - .1, y0 + d * .03, belt + .03), (tx - .1, y1 + d * .03, top - .08), (-tx + .1, y1 + d * .03, top - .08)]
+    for a, b in zip(q, q[1:] + q[:1]):
+        p.tube("Rubber", [a, b], .05, 4)
 
 # the glass: windscreen, rear window, two panes a side
 p.part("Glass")
@@ -209,10 +264,10 @@ for y in AX:
         i += 1
         p.part(f"Wheel{i}", (s * TRACK, y, R))
         p.m = move(s * TRACK, y, R) @ turn("Y", s * 90)
-        p.lathe("Rubber", [(.62, -.32), (.9, -.36), (1.0, -.3), (R, -.2), (R, .2), (1.0, .3), (.9, .36), (.62, .32)], (0, 0, 0), 22)
-        disc = lambda mat, line, n: p.rings(mat, [[(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)] for r, z in line], 2, (True, True), chamfer=False)
-        disc("Steel", [(.64, -.3), (.65, .3), (.68, .34), (.64, .36), (.6, .3), (.57, .16), (.42, .2), (.36, .24)], 32)       # a pressed rim, closed behind
-        disc("Steel", [(.34, .2), (.34, .3), (.3, .36), (.18, .41), (.04, .43)], 24)                                          # the chrome cap
+        disc = lambda mat, line, n, caps=(True, True): p.rings(mat, [[(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)] for r, z in line], 2, caps, chamfer=False)
+        disc("Rubber", [(.7, -.34), (.95, -.35), (R, -.22), (R, .22), (.95, .35), (.67, .33), (.65, .2)], 28, (True, False))
+        disc("Steel", [(.64, -.3), (.65, .3), (.68, .34), (.64, .36), (.6, .3), (.57, .16), (.42, .2), (.36, .24)], 26)       # a pressed rim, closed behind
+        disc("Steel", [(.34, .2), (.34, .3), (.3, .36), (.18, .41), (.04, .43)], 16)                                          # the chrome cap
         for k in range(10):
             t = 2 * math.pi * k / 10
             p.box("Void", (.075, .11, .03), (.49 * math.cos(t), .49 * math.sin(t), .182), rot=(0, 0, math.degrees(t)), chamfer=False)
