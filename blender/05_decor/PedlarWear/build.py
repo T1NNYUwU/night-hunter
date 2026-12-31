@@ -25,20 +25,6 @@ def patch(mat, P, out=.004, thick=.014):
     p.rings(mat, [[on(x, z, o) for x, z in P] for o in (out - .02, out + thick)], 1, (False, True), chamfer=False)
 
 
-def lock(path, wide, thick=.03):
-    """A smooth lock of hair lying on the head, thin at both ends."""
-    P = [Vector(q) for q in spline(path, 2)]
-    rows = []
-    for i, q in enumerate(P):
-        t = i / (len(P) - 1)
-        d = P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]
-        up = Vector((q.x, q.y, max(0, q.z - HEAD - .3))).normalized()
-        side = d.cross(up).normalized()
-        w = .08 + .92 * math.sin(math.pi * min(1, .25 + t * .75)) ** .7
-        rows.append([q + side * wide / 2 * w * a + up * thick * w * b for a, b in ((-1, -.3), (-.65, .7), (0, 1), (.65, .7), (1, -.3))])
-    p.rings("GreyHair", rows, caps=(False, False), chamfer=False)
-
-
 # ---- cloth
 def even(b, times=14):
     """Straightens the edges the scissors left, and the cloth beside them."""
@@ -168,43 +154,52 @@ def strip(mat, line, half, out=(.004, .024)):
 
 
 p.part("Head", (0, 0, HEAD))
-# eyes half shut, looking sly; brows, one up; lines under the eyes
+# eyes half shut, looking sly
 for s in (-1, 1):
     lid = .115 if s < 0 else .1
     patch("Void", [(s * .2 + .062 * math.cos(t), .13 + max(-.115, min(lid - .03, .11 * math.sin(t)))) for t in [2 * math.pi * i / 24 for i in range(24)]])
     patch("Hair", [(s * .2 + x, .13 + z) for x, z in ((-.1, lid - .045), (.1, lid - .045), (.085, lid - .015), (-.085, lid - .015))], .012, .012)
     patch("Enamel", [(s * .2 - .022 + .015 * math.cos(t), .145 + .015 * math.sin(t)) for t in [2 * math.pi * i / 10 for i in range(10)]], .014, .006)
-    up = .05 if s < 0 else 0
-    for j in range(4):
-        lock([on(s * .06, .245 + up * .4 + .012 * j, .004), on(s * .15, .285 + up + .014 * j, .014), on(s * .25, .29 + up + .01 * j, .014), on(s * .35, .235 + up * .7 + .006 * j, .002)], .045, .022)
-    p.tube("Skin", [on(s * .12, -.005, .0), on(s * .2, -.03, .001), on(s * .29, -.005, .0)], .008, 4)
-# a full moustache of long locks, brushed outwards
-for s in (-1, 1):
-    for i in range(9):
-        t = i / 8
-        lock([on(s * .008, -.075 - .07 * t, .03), on(s * .1, -.09 - .115 * t, .06 + .02 * math.sin(math.pi * t)), on(s * .24, -.115 - .11 * t, .055 + .015 * math.sin(math.pi * t)),
-              on(s * .37, -.105 - .06 * t, .04), on(s * (.47 + .02 * t), -.03 - .03 * t, .035)], .06, .035)
-# short grey hair combed back from the forehead, whiskers at the sides
-def scalp(a, u, out=0.):
-    """a round the head from the front, u from the crown (0) down to the neck (1)."""
-    r, z = (.62 * math.sin(u * 2.4), .33 + .3 * math.cos(u * 2.4)) if u < .65 else (.62, .33 + .3 * math.cos(1.56) - (u - .65) * 1.35)
-    q = Vector((r * math.sin(a), -r * math.cos(a) + .01, z))
-    return q + (q - Vector((0, 0, .1))).normalized() * out + Vector((0, 0, HEAD))
+# clean-shaven; a smile that goes up on one side, a fold at each end of it
+p.tube("Void", [on(-.17, -.105, -.003), on(-.09, -.137, .0), on(.02, -.145, .0), on(.12, -.12, .0), on(.2, -.065, -.003)], .011, 5)
+for x, z, h in ((-.19, -.1, .03), (.225, -.055, .045)):
+    s = 1 if x > 0 else -1
+    p.tube("Tweed", [on(x - s * .012, z + h, -.004), on(x + s * .006, z, -.002), on(x - s * .008, z - h, -.004)], .006, 4)
+# hair cropped short, combed forward from the crown: one smooth cap with low waves in it, the strands in its picture
 def low(a):
-    """How far down the hair grows."""
+    """Where it ends (height on the head): a round hairline, corners at the temples, short before the ear, the nape behind."""
     away = abs((a + math.pi) % (2 * math.pi) - math.pi)
-    return .4 + .6 * min(1, max(0, (away - .75) / .55)) ** 1.5
-p.rings("GreyHair", [[scalp(2 * math.pi * i / 40, .02 + (low(2 * math.pi * i / 40) - .03) * u / 8, .012) for i in range(40)] for u in range(9)], 2, (True, False), chamfer=False)
-for i in range(-4, 5):                                  # back over the head
-    a = i * .19
-    lock([scalp(a, low(a) + .02, .0), scalp(a * 1.02, .3, .03), scalp(a * 1.1, .14, .035), Vector((math.sin(a) * .13, .12, HEAD + .665)), Vector((math.sin(a) * .3, .38, HEAD + .57))], .15, .035)
-for i in range(22):                                     # down the sides and the back
-    a = .98 + i * (2 * math.pi - 1.96) / 21
-    side = 1 if a < math.pi else -1
-    lock([scalp(a - side * .22, .24, .0), scalp(a - side * .1, .45, .03), scalp(a, .68, .035), scalp(a + side * .03, low(a) - .06, .025), scalp(a + side * .03, low(a) + .03, .0)], .21, .035)
-for s in (-1, 1):
-    for i in range(3):
-        lock([on(s * (.79 - .055 * i), .2, .01), on(s * (.79 - .055 * i), .04, .035), on(s * (.76 - .06 * i), -.14, .035), on(s * (.7 - .06 * i), -.24 - .02 * i, .01)], .09, .03)
+    return float(np.interp(away, *HAIRLINE)) + .008 * math.sin(11 * a) + .006 * math.sin(23 * a + 1)
+line = spline([(0, .455, 0), (.35, .45, 0), (.66, .4, 0), (.86, .24, 0), (1.0, .08, 0), (1.2, -.02, 0), (1.5, -.01, 0), (1.72, .03, 0), (2.0, -.2, 0), (2.5, -.27, 0), (math.pi, -.28, 0)], 4)
+HAIRLINE = [q[0] for q in line], [q[1] for q in line]
+EDGE, SIDE, DOME = .875, .3, .52                        # from the crown to where the sides begin; how high that is; how high the dome over it
+def scalp(a, far, out=0.):
+    """a round the head from the front, far from the crown over the dome and down; out: how far off the skin."""
+    if far < EDGE:
+        f = far / EDGE * math.pi / 2
+        r, z = (.612 + out) * math.sin(f), SIDE + (DOME + out) * math.cos(f)
+    else:
+        r, z = .612 + out, SIDE - (far - EDGE)
+    back = .16 * max(0, 1 - far / EDGE) ** 1.2          # the crown lies towards the back
+    return Vector((r * math.sin(a), -r * math.cos(a) + back, HEAD + z))
+def ends(a):
+    z = low(a) - SIDE
+    return EDGE * math.acos(z / DOME) / (math.pi / 2) if z > 0 else EDGE - z
+AROUND, DOWN = 64, 12
+b = bmesh.new()
+grid, cloth = [], []
+for i in range(AROUND + 1):
+    a = 2 * math.pi * i / AROUND + math.pi
+    grid.append([b.verts.new(scalp(a, ends(a) * k / (DOWN - 1) - .015 * (k > 0), 0 if k < DOWN - 1 else -.02)) for k in range(DOWN)])
+    cloth += [(i / AROUND * 3, ends(a) * k / (DOWN - 1) * .8) for k in range(DOWN)]
+for x, y in zip(grid, grid[1:]):
+    for k in range(DOWN - 1):
+        b.faces.new((x[k], x[k + 1], y[k + 1], y[k]))
+b.normal_update()
+b.verts.index_update()
+if sum(f.normal.dot(f.calc_center_median() - Vector((0, 0, HEAD))) for f in b.faces) < 0:
+    bmesh.ops.reverse_faces(b, faces=b.faces)
+p._add("GreyHair", b, whole=cloth, chamfer=False, known=True)
 # the rim of an eyeglass, on a chain
 eye = on(.2, .125, .05)
 ringed = [(eye[0] + .15 * math.cos(t) * .95, eye[1] + .05 * math.cos(t) * .95, eye[2] + .155 * math.sin(t)) for t in [2 * math.pi * i / 28 for i in range(29)]]
@@ -213,6 +208,42 @@ p.tube("Brass", [ringed[0], on(.42, .1, .06), on(.45, -.08, .04), on(.44, -.3, .
 p.part("HeadGlass", (0, 0, HEAD))
 o = [(q[0], q[1] + .004, q[2]) for q in ringed[:-1]]
 p.sheet("Glass", o, (0, -1, 0), [(0, 0)] * len(o))
+
+# the hair itself, hair by hair in three shades: blades of three triangles, too many and too small for a picture
+strands = [bmesh.new() for _ in range(3)]
+def hair(root, mid, tip, wide, shade):
+    b = strands[shade]
+    out = (mid - Vector((0, 0, HEAD + .1))).normalized()
+    side = (tip - root).cross(out).normalized() * wide / 2
+    v = [b.verts.new(q) for q in (root - side, root + side, mid + side * .9, mid - side * .9, tip)]
+    for f in ((v[0], v[1], v[2], v[3]), (v[3], v[2], v[4])):
+        f = b.faces.new(f)
+        f.normal_update()
+        if f.normal.dot(out) < 0:
+            f.normal_flip()
+n = 0
+while n < 2900:
+    a, far = rng.uniform(-math.pi, math.pi), rng.uniform(.01, 1.5)
+    long = rng.uniform(.1, .17)
+    if far > ends(a) - .05 or rng.random() > min(1, far / EDGE + .05):       # as many to every bit of skin
+        continue
+    n += 1
+    to = min(far + long, ends(a) + rng.uniform(-.02, .035))
+    front = max(0, math.cos(a))
+    lean = -math.sin(a) * .1 * min(1, far) + rng.gauss(0, .05)               # forward at the sides, never quite even
+    up = rng.uniform(.01, .03) + .02 * front * (far > .4)
+    hair(scalp(a, far, .0), scalp(a + lean * .5, (far + to) / 2, up * .8), scalp(a + lean, to, up), rng.uniform(.012, .02), rng.choice((0, 0, 1, 2)))
+for s in (-1, 1):                                       # brows: short, thin, drawn down towards the nose
+    for i in range(48):
+        t = (i + rng.random()) / 48
+        x = .075 + .22 * t
+        z = .225 + .055 * math.sin(math.pi * min(1, t * .8 + .1)) + (.02 if s < 0 else 0) * t + rng.uniform(-.017, .017) * (1 - .6 * t)
+        long = rng.uniform(.045, .075)
+        rise = .05 * (1 - 1.7 * t)
+        hair(Vector(on(s * x, z, .001)), Vector(on(s * (x + long * .5), z + rise * .7, .012)), Vector(on(s * (x + long), z + rise, .012)), .0075, 1)
+for i, b in enumerate(strands):
+    p.part(f"HeadHair{i + 1}", (0, 0, HEAD))
+    p._add(f"Hair{i + 1}", b, chamfer=False, known=True)
 
 p.part("UpperTorso")
 # the man under the clothes: only to hang them on

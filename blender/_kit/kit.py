@@ -58,7 +58,7 @@ MATS = {
     "Tweed": ((56, 43, 34), 1.0),
     "Shirt": ((112, 105, 92), 0.95),
     "Silk": ((92, 66, 40), 0.7),          # his neckcloth
-    "GreyHair": ((74, 69, 64), 0.85),
+    "GreyHair": ((112, 96, 75), 0.85),   # the skin under his cropped hair
 }
 # real surfaces (Poly Haven, CC0), toned to the colours above: folder, contrast, how much of their own colour stays
 SRC = os.path.join(HERE, "..", "_src", "textures")
@@ -73,6 +73,7 @@ SURFACE = {
 METAL = {"Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
 # never baked: see-through or shining, always in a part of their own. colour, roughness, opacity, glow
 PLAIN = {
+    "Hair1": ((134, 115, 90), .7, 1, 0), "Hair2": ((78, 62, 46), .75, 1, 0), "Hair3": ((160, 142, 116), .65, 1, 0),   # the pedlar's: ash blond going grey
     "Glass": ((120, 140, 150), 0.1, 0.2, 0),
     "Mirror": ((70, 78, 82), 0.05, 1, 0),
     "Glow": ((255, 190, 110), 0.5, 1, 4),
@@ -179,6 +180,8 @@ def texture(name):
             v[band < .16] *= (.62, .3, .36)
             v[flower & (band >= .2)] *= (.45, .55, .8)
             v[(band > .16) & (band < .19)] *= .45
+        elif name == "GreyHair":                      # strands, running up the picture
+            v = 1 + .3 * _noise(rng, 44, 5, n) + .22 * _noise(rng, 110, 9, n) + .12 * _noise(rng, 9, 3, n)
         elif name in ("Marble", "BlackMarble"):
             veins = np.abs(np.sin(2 * np.pi * (x + 2 * y) + 2.4 * _noise(rng, 3, 3, n)))
             v = 1 + 0.1 * _noise(rng, 4, 4, n) + (-0.35 if name == "Marble" else 1.2) * np.clip(1 - veins * 9, 0, 1)
@@ -618,6 +621,12 @@ class Piece:
                 m.node_tree.links.new(n[m["ends"][kind]].outputs[0], n[m["end"]].inputs[0])
             scene.cycles.samples = 16 if kind == "color" else 4
             bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "EMIT", margin=6)
+            if kind == "normal":                       # a stray pixel that leans flat over shows as a black dot: its neighbours' instead
+                px = np.array(im.pixels[:]).reshape(pixels, pixels, 4)
+                near = np.stack([np.roll(px, (y, x), (0, 1)) for y in (-2, 0, 2) for x in (-2, 0, 2) if x or y])
+                stray = (px[..., 2] < .62) & (np.median(near[..., 2], 0) > .75)
+                px[stray] = np.median(near, 0)[stray]
+                im.pixels[:] = px.ravel()
             im.filepath_raw, im.file_format = f"{path}_{kind}.png", "PNG"
             im.save()
             t = nt.nodes.new("ShaderNodeTexImage")

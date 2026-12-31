@@ -58,7 +58,7 @@ local function dress(man: Model)
 		end
 	end
 	for _, source in wear:GetChildren() do
-		local limb = source:IsA("BasePart") and man:FindFirstChild((source.Name:gsub("Glass$", "")))
+		local limb = source:IsA("BasePart") and man:FindFirstChild(source.Name:match("^(.-)Glass$") or source.Name:match("^(.-)Hair%d$") or source.Name)
 		if limb then
 			local piece = source:Clone()
 			piece.Name = "Wear" .. source.Name

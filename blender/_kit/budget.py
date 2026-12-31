@@ -16,11 +16,14 @@ COPIES = {
     "Leaf": 20, "Doorway": 20, "Archway": 3, "ArchwayNarrow": 4, "Window": 24, "Curtain": 24, "WindowBoards": 8, "Asset_Baluster": 120, "Asset_Newel": 12,
     "Asset_IronPanel": 12, "Handrail": 20, "Gallerypost": 14, "Landingpost": 2, "Galleryarch": 12, "StairCurved": 1, "StairStraight": 3, "OfferingStand": 4, "HallPlant": 4,
 }
-MORE = {"HideWardrobe": 2, "PedlarDrapes": 3.2, "PedlarWear": 5.4, "PedlarTable": 2, "chair": 1.6, "Candelabra": 1.8, "standingCandelabra": 1.2, "barrel": 1.9, "Chandelier": 1.5, "LionHead": 1.3, "MusicBox": 1.4, "fireplace": 1.4, "fireplaceOak": 1.4, "fireplaceBlack": 1.4, "fireplaceGrey": 1.4, "fireplace_own": 1.2, "fireplaceOak_own": 1.2, "fireplaceBlack_own": 1.2, "fireplaceGrey_own": 1.2, "trophy": 1.2, "rockingHorse": 1.4, "SilverLocket": 1.6, "Altar": 1.3, "HunterRig": 2, "Leaf": 1.6, "Doorway": 2.6, "Gallerypost": 1.5, "Asset_Baluster": 1.6, "Asset_Newel": 1.3, "StairCurved": 3.5, "StairStraight": 1.4, "StairWalls": 3, "LionGate": 3, "gate": 1.5, "FrontDoor": 2.4, "DoorFrame": 2.1, "PorcelainDoll": 1.5, "PorcelainDoll_own": 1}      # looked at from close by
+MORE = {"HideWardrobe": 2, "PedlarDrapes": 3.2, "PedlarWear": 6.4, "PedlarTable": 2, "chair": 1.6, "Candelabra": 1.8, "standingCandelabra": 1.2, "barrel": 1.9, "Chandelier": 1.5, "LionHead": 1.3, "MusicBox": 1.4, "fireplace": 1.4, "fireplaceOak": 1.4, "fireplaceBlack": 1.4, "fireplaceGrey": 1.4, "fireplace_own": 1.2, "fireplaceOak_own": 1.2, "fireplaceBlack_own": 1.2, "fireplaceGrey_own": 1.2, "trophy": 1.2, "rockingHorse": 1.4, "SilverLocket": 1.6, "Altar": 1.3, "HunterRig": 2, "Leaf": 1.6, "Doorway": 2.6, "Gallerypost": 1.5, "Asset_Baluster": 1.6, "Asset_Newel": 1.3, "StairCurved": 3.5, "StairStraight": 1.4, "StairWalls": 3, "LionGate": 3, "gate": 1.5, "FrontDoor": 2.4, "DoorFrame": 2.1, "PorcelainDoll": 1.5, "PorcelainDoll_own": 1}      # looked at from close by
 
 
 def limit(name):
     return int(min(max(30000 / COPIES.get(name, 1), 500), 6000) * MORE.get(name, 1))
+
+
+MESH = 19900                                            # Roblox refuses a mesh over 20,000
 
 
 def thin(objs, most):
@@ -38,16 +41,22 @@ def thin(objs, most):
     def count():
         return [sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs]
 
+    def cap():
+        for o, t in zip(objs, count()):
+            if t > MESH:
+                change(o, ratio=MESH / t * .995, use_collapse_triangulate=True)
+
     if sum(count()) <= most:
-        return
+        return cap()
     raw = sum(count())
     for o in objs:
         change(o, decimate_type="DISSOLVE", angle_limit=math.radians(4), delimit={"MATERIAL", "UV"})
     tris = count()
     print("THIN", raw, "flat", sum(tris), "limit", most)
     if sum(tris) <= most:
-        return
+        return cap()
     small = sum(t for t in tris if t < 200)
     for o, t in zip(objs, tris):
         if t >= 200:
             change(o, ratio=(most - small) / (sum(tris) - small) * .995, use_collapse_triangulate=True)
+    cap()
