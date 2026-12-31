@@ -198,6 +198,10 @@ function Economy.start(ctx)
 		end
 		player:SetAttribute("Coins", coins - item.price)
 		player:SetAttribute(inventoryKey(itemId), owned + 1)
+		local state = Workspace:FindFirstChild("NightHunterState")
+		if state then
+			state:SetAttribute("PedlarDeals", (state:GetAttribute("PedlarDeals") or 0) + 1) -- he nods at the buyer (PedlarView)
+		end
 	end)
 
 	-- A short line in the middle of the screen (Client shows ItemNote until ItemNoteUntil).

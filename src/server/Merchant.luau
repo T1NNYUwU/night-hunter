@@ -3,8 +3,8 @@
 -- doors (DAY_WALL_Z). The pedlar's room (HouseGeometry.SHOP) opens off it: he sells there from behind his table. At
 -- nightfall his doors shut, whoever is still inside is put out into the hall, and the wall goes.
 -- The room is furniture like any other (FurnitureLayout.rooms[26]). The shop itself is Economy (server) and ShopPanel
--- (client, opened by "ShopPrompt"). The man is a Roblox R15 character made big; what he wears and sits on is the piece
--- "Merchant" (blender/05_decor/Merchant). PedlarView (client) poses his arms and turns his head.
+-- (client, opened by "ShopPrompt"). The man is a Roblox R15 character made big, dressed from Roblox's own catalog (LOOK),
+-- on an armchair of the house. PedlarView (client) poses and moves him.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,22 +34,53 @@ local function unseen(parent, name, size, cf)
 	return p
 end
 
--- The pedlar himself, in his robe. Yields.
-local BIG = 1.7 -- times a player's size
-local CHEST, HEAD_WIDTH = 3.7, 2.04 -- from blender/05_decor/Merchant: the middle of his chest over his seat's foot; the head his hat was made on
-local COAT, SKIN, GLOVE = Color3.fromRGB(40, 36, 37), Color3.fromRGB(176, 138, 114), Color3.fromRGB(58, 38, 28)
-local function seat(robe: Model)
-	local ok, man = pcall(function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
-	end)
-	if not ok then
-		warn("[Merchant] no character:", man)
+-- The pedlar himself, in his chair. Yields. Everything he wears is an item by Roblox (catalog ids, nothing of ours to upload).
+local BIG = 1.4 -- times a player's size
+local SEAT = 2.27 -- how high the chair's cushion is over its foot (NH_armchair at the size FurnitureLayout gives it)
+local SKIN, WAISTCOAT, TROUSERS = Color3.fromRGB(204, 164, 136), Color3.fromRGB(84, 24, 26), Color3.fromRGB(30, 28, 30)
+local LOOK = {
+	{ AssetId = 14719555, AccessoryType = Enum.AccessoryType.Hat }, -- Robber Baron Top Hat
+	{ AssetId = 30390853, AccessoryType = Enum.AccessoryType.Face }, -- Monocle
+	{ AssetId = 987022351, AccessoryType = Enum.AccessoryType.Face }, -- Master of Disguise Mustache
+	{ AssetId = 99860652, AccessoryType = Enum.AccessoryType.Neck }, -- Crimson Winter Scarf
+	{ AssetId = 8516648620, AccessoryType = Enum.AccessoryType.Jacket, IsLayered = true, Order = 1, Puffiness = 1 }, -- Business Coat, striped gray
+}
+local HEAD, MOOD = 75853796532602, 129306210206691 -- Sly Guy Face
+
+local function description(dressed: boolean)
+	local d = Instance.new("HumanoidDescription")
+	d.HeadColor, d.LeftArmColor, d.RightArmColor = SKIN, SKIN, SKIN
+	d.TorsoColor, d.LeftLegColor, d.RightLegColor = WAISTCOAT, TROUSERS, TROUSERS
+	if dressed then
+		d.Head, d.MoodAnimation = HEAD, MOOD
+		d:SetAccessories(LOOK, true)
+	end
+	return d
+end
+
+local function seat(chair: Model)
+	local man
+	for _, dressed in { true, false } do -- (an item that cannot be had must not cost us the man)
+		local ok, made = pcall(function()
+			return Players:CreateHumanoidModelFromDescriptionAsync(description(dressed), Enum.HumanoidRigType.R15)
+		end)
+		if ok then
+			man = made
+			break
+		end
+		warn("[Merchant] the pedlar's character:", made)
+	end
+	if not man then
 		return
 	end
 	man.Name = "Pedlar"
 	for _, d in man:GetDescendants() do
-		if d:IsA("LuaSourceContainer") or d:IsA("BodyColors") then
+		if d:IsA("LuaSourceContainer") then
 			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = d.Name == "HumanoidRootPart"
+			d.CanCollide = false
+			d.CanTouch = false
 		end
 	end
 	local humanoid = man:FindFirstChildOfClass("Humanoid")
@@ -57,44 +88,11 @@ local function seat(robe: Model)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.EvaluateStateMachine = false -- he sits: no walking, no falling
 	man:ScaleTo(BIG)
-	for _, part in man:GetDescendants() do
-		if part:IsA("BasePart") then
-			local arm = part.Name:find("Arm")
-			part.Anchored = part.Name == "HumanoidRootPart"
-			part.CanCollide = false
-			part.CanTouch = false
-			part.Color = if part.Name == "Head" then SKIN elseif part.Name:find("Hand") then GLOVE else COAT
-			part.Material = if arm then Enum.Material.Fabric else Enum.Material.SmoothPlastic
-			if part.Name:find("Leg") or part.Name:find("Foot") then
-				part.Transparency = 1 -- (crossed under the robe, which has his knees)
-			elseif arm and part.Name:find("Lower") then
-				local cuff = box(man, "Cuff", V(0.5, part.Size.X * 1.3, part.Size.Z * 1.3), part.CFrame * CFrame.new(0, -part.Size.Y * 0.42, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(18, 16, 17), Enum.Material.Fabric, false)
-				cuff.Shape = Enum.PartType.Cylinder
-				cuff.Anchored = false
-				cuff.Massless = true
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0, weld.Part1 = part, cuff
-				weld.Parent = cuff
-			end
-		end
-	end
-	local foot = robe:GetPivot()
-	local chest = man:FindFirstChild("UpperTorso")
+	-- the middle of his chest is 1.7 over what he sits on, at a player's size
+	local foot = chair:GetPivot()
 	man:PivotTo(foot)
-	man:PivotTo(man:GetPivot() + (foot * V(0, CHEST, 0) - chest.Position))
-	local hat, head = robe:FindFirstChild("Hat"), man:FindFirstChild("Head")
-	if hat then
-		local k = head.Size.X / HEAD_WIDTH
-		local pivot = CFrame.new(hat.PivotOffset.Position * k) * hat.PivotOffset.Rotation -- (the hat's pivot is the middle of the head)
-		hat.Size *= k
-		hat.CFrame = head.CFrame * pivot:Inverse()
-		hat.Anchored = false
-		hat.Massless = true
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = head, hat
-		weld.Parent = hat
-	end
-	man.Parent = robe
+	man:PivotTo(man:GetPivot() + (foot * V(0, SEAT + 1.7 * BIG, 0.1) - man.UpperTorso.Position))
+	man.Parent = chair
 end
 
 function Merchant.start(house)
@@ -127,9 +125,9 @@ function Merchant.start(house)
 	end)
 
 	local room = house.root.Furniture:FindFirstChild(ROOM.name)
-	local robe = room and room:FindFirstChild("Merchant")
-	if robe then
-		task.spawn(seat, robe)
+	local chair = room and room:FindFirstChild("PedlarChair")
+	if chair then
+		task.spawn(seat, chair)
 	end
 
 	-- the prompt over his table

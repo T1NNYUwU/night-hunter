@@ -503,10 +503,10 @@ end
 
 -- BESIDE THE HALL -------------------------------------------------------------------------------------
 
-rooms[26] = function(f) -- Pedlar's Room (24 x 24, HouseGeometry.SHOP). Archway W (z 0). The pedlar (Merchant puts him in the piece of that name) sits at the far end behind his table, between red drapes; the red runner leads there.
-	local DAIS, TABLE = 0.7, 3.1
+rooms[26] = function(f) -- Pedlar's Room (24 x 24, HouseGeometry.SHOP). Archway W (z 0). The pedlar (Merchant puts him in PedlarChair) sits at the far end behind his table, between red drapes; the red runner leads there.
+	local TABLE = 3.1
 	f.wall("pedlarDrapes", "E", 0)
-	f.piece("pedlar", 8.2, 0, 90, { y = DAIS, name = "Merchant" })
+	f.piece("armchair", 8.2, 0, 90, { scale = 1.12, color = RED, name = "PedlarChair" }) -- (its feet stand inside the drapes' platform)
 	f.piece("pedlarTable", 2.8, 0, 90)
 	for _, s in { -1, 1 } do
 		f.piece("candelabra", 2.8, s * 3.5, 90, { y = TABLE })

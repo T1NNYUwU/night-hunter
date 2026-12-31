@@ -41,7 +41,7 @@ local WALK_THROUGH = {
 	planter = true, toyBlocks = true, rockingHorse = true, smallTable = true, sink = true, toilet = true, clothesline = true,
 	rug = true, painting = true, mirror = true, antlers = true, cobweb = true,
 	gothicChair = true, rockingChair = true, pianoBench = true,
-	bookPile = true, goblets = true, mantelClock = true, oilLamp = true, vase = true, bust = true, pedlar = true, -- (his drapes' collider covers him)
+	bookPile = true, goblets = true, mantelClock = true, oilLamp = true, vase = true, bust = true,
 }
 
 ---------------------------------------------------------------- block builders
@@ -1183,13 +1183,7 @@ builders.standingCandelabra = function(m, base, size)
 	return foot
 end
 
--- The pedlar's corner in plain parts (the sculpted ones: blender/05_decor/Merchant, PedlarDrapes, PedlarTable).
--- pedlar = his robe and cushions; Merchant (server) puts the man in them.
-builders.pedlar = function(m, base, size)
-	ball(m, base, "Cushion", 4.6, V(0, -0.6, 0), HouseKit.CLOTH_RED, Enum.Material.Fabric)
-	return ball(m, base, "Robe", 4.6, V(0, 2.9, -0.2), Color3.fromRGB(40, 36, 37), Enum.Material.Fabric)
-end
-
+-- The pedlar's corner in plain parts (the sculpted ones: blender/05_decor/PedlarDrapes, PedlarTable).
 builders.pedlarDrapes = function(m, base, size)
 	local w, h, d = size.X, size.Y, size.Z
 	part(m, base, "Dais", V(w, 0.7, d), V(0, 0.35, 0), WOOD_DARK)
@@ -1277,7 +1271,6 @@ local CATALOG = {
 	suitOfArmor = item(V(3.1, 7.2, 2.5), METAL, Enum.Material.Metal, builders.suitOfArmor, "Asset_ArmorBust"), -- (the generated fluted armour on its stand; parts if missing)
 	standingCandelabra = item(V(2.3, 6, 1.3), BRASS, Enum.Material.Metal, builders.standingCandelabra, "NH_standingCandelabra"),
 	statuette = item(V(1.1, 2.4, 1.1), DIRTY_WHITE, Enum.Material.Marble, builders.statuette, "NH_statuette"),
-	pedlar = item(V(6, 8, 4.6), WOOD_DARK, Enum.Material.Fabric, builders.pedlar, "NH_Merchant"),
 	pedlarDrapes = item(V(15, 11.6, 7), WOOD_DARK, Enum.Material.Wood, builders.pedlarDrapes, "NH_PedlarDrapes"),
 	pedlarTable = item(V(8.4, 3.1, 2.6), WOOD_DARK, Enum.Material.Wood, builders.pedlarTable, "NH_PedlarTable"),
 	-- generated library pieces (AssetLibrary): no block version

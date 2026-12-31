@@ -96,21 +96,42 @@ end, function(kind, side)
 end, function(side, along, width)
 	assert(side ~= "W" or math.abs(along) - width / 2 > Geometry.SHOP_DOOR_WIDTH / 2, "a picture hangs in the archway")
 end)
-assert(seen.pedlar and seen.pedlarTable and seen.pedlarDrapes and seen.pedlar[1] > seen.pedlarTable[1], "the pedlar does not sit behind his table")
+assert(seen.armchair and seen.pedlarTable and seen.pedlarDrapes and seen.armchair[1] > seen.pedlarTable[1], "the pedlar does not sit behind his table")
 print("ok: the pedlar's room")
 
--- how he holds his arms: hands in front of him, low, the left one turned in over his belly
+-- how he sits: hands in front of him, thighs level, shins down
 local view = luau.load(fs.readFile("src/client/PedlarView.luau"), { environment = setmetatable({ CFrame = roblox.CFrame, script = { Parent = { WaitForChild = function() end } }, require = function()
 	return {}
 end, game = { GetService = function() end } }, { __index = _G }) })()
-for name, side in { Right = 1, Left = -1 } do
-	local upper, lower = view.arm(name, 0)
+local function hand(pose, name)
+	local upper, lower = pose[name .. "Shoulder"], pose[name .. "Elbow"]
 	local elbow = upper * Vector3.new(0, -1, 0)
-	local hand = elbow + (upper * lower) * Vector3.new(0, -1, 0)
-	assert(hand.Z < -0.9 and math.abs(hand.Y) < 1.2, `his {name} hand is at {hand}`)
-	assert(elbow.X * side > 0, `his {name} elbow is inside his body`)
-	if name == "Left" then
-		assert(hand.X * side < elbow.X * side, "his left hand is turned out")
-	end
+	return elbow, elbow + (upper * lower) * Vector3.new(0, -1, 0)
 end
-print("ok: the pedlar's arms")
+local rest = view.pose(0, 1)
+for name, side in { Right = 1, Left = -1 } do
+	local elbow, at = hand(rest, name)
+	assert(at.Z < -0.9 and math.abs(at.Y) < 1.2, `his {name} hand is at {at}`)
+	assert(elbow.X * side > 0, `his {name} elbow is inside his body`)
+	local knee = rest[name .. "Hip"] * Vector3.new(0, -1, 0)
+	local foot = (rest[name .. "Hip"] * rest[name .. "Knee"]) * Vector3.new(0, -1, 0)
+	assert(knee.Z < -0.9 and foot.Y < -0.9, `he does not sit: knee {knee}, foot {foot}`)
+end
+-- a deal: the hand goes up and down twice, he nods twice, and it ends as it began
+local ups, nods, last, rising = 0, 0, select(2, hand(rest, "Right")).Y, false
+for i = 0, 100 do
+	local pose, nod = view.pose(0, i / 100)
+	local y = select(2, hand(pose, "Right")).Y
+	if rising and y < last - 1e-6 then
+		ups += 1
+		assert(nod < math.rad(-10), "he does not nod with his hand up")
+		nods += 1
+	end
+	rising, last = y > last + 1e-6, y
+end
+assert(ups == 2 and nods == 2, `{ups} times up, {nods} nods`)
+for _, u in { 0, 1 } do
+	local pose, nod = view.pose(0, u)
+	assert((select(2, hand(pose, "Right")) - select(2, hand(rest, "Right"))).Magnitude < 1e-3 and math.abs(nod) < 1e-3, "the deal jumps")
+end
+print("ok: the pedlar sits, nods and moves his hand")
