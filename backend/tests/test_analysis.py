@@ -158,6 +158,22 @@ def test_commits_are_not_pooled_or_cross_paired(client):
     assert client.get("/v1/report/figures/catch.png", params={"commit": "c1"}).status_code == 200
 
 
+def test_holm_hand_value():
+    # 0.01*3, then 0.03*2 = 0.06, then 0.04*1 lifted to 0.06 so the order never turns round
+    assert an.holm([0.04, 0.01, 0.03]) == pytest.approx([0.06, 0.03, 0.06])
+    assert an.holm([0.9, 0.8]) == [1.0, 1.0] and an.holm([]) == []
+
+
+def test_report_adjusts_p_within_one_question(client):
+    # belief beats rule on 6 of 6 nights (exact p = 1/32), pomcp and pomcp+fit tie with it
+    _post_sim(client, [_row(b, s, int(b in ("belief", "oracle")), t=5.0 if b in ("belief", "oracle") else None)
+                       for b in ("rule", "belief", "pomcp", "pomcp+fit", "oracle") for s in range(6)])
+    cell = client.get("/v1/report").json()["sim"]["e1@c1"]["m1"]["wander"]
+    assert cell["belief"]["mcnemar_vs_rule"]["p"] == pytest.approx(1 / 32)
+    assert cell["belief"]["mcnemar_vs_rule"]["p_holm"] == pytest.approx(2 / 32)  # with pomcp; not pomcp+fit or oracle
+    assert cell["oracle"]["mcnemar_vs_rule"]["p_holm"] == pytest.approx(1 / 32)
+
+
 def test_human_survival_uses_first_down_event(client):
     # make_log: down event at t=0.5, duration 12.5; second log has no down -> censored at its duration
     quiet = make_log(run_id="run-h-quiet", night=1, condition="rule")
