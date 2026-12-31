@@ -15,6 +15,7 @@ local PLACE = Vector3.new(0, 0, 6000) -- from the world's middle
 local WHEEL = 1.05 -- radius
 local SEATS = { Vector3.new(-1.22, 3, -0.35), Vector3.new(1.22, 3, -0.35), Vector3.new(-1.3, 3, 2.4), Vector3.new(1.3, 3, 2.4) }
 local SMALL = 0.78 -- Roblox bodies are wide: this is how four fit in a car
+local ELBOWROOM = 1.18 -- from the middle of somebody who sits to the outside of an arm: two sit 2.44 apart
 local HEADROOM = 1.8 -- from the middle of somebody who sits to the car's roof
 local FOG = Color3.fromRGB(74, 82, 92)
 local MOVES = { -- Roblox's own movements, by the kind of body
@@ -43,6 +44,26 @@ local function slab(parent, size: Vector3, position: Vector3, color: Color3, mat
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
 	return p
+end
+
+-- The shoulders of a body: what to move, how it is without a change, and how it is with the arms held in, so that two fit side by side.
+local function shoulders(double)
+	local out = {}
+	for _, joint in double:GetDescendants() do
+		local holder, key, arm, rest
+		if joint:IsA("Motor6D") then
+			holder, key, arm = joint, "C0", joint.Part1
+			rest = joint.C0 * joint.C1:Inverse()
+		elseif joint:IsA("AnimationConstraint") and joint.Attachment0 and joint.Attachment1 then
+			holder, key, arm = joint.Attachment0, "CFrame", joint.Attachment1.Parent
+			rest = joint.Attachment0.CFrame * joint.Attachment1.CFrame:Inverse()
+		end
+		if arm and (arm.Name == "LeftUpperArm" or arm.Name == "RightUpperArm" or arm.Name == "Left Arm" or arm.Name == "Right Arm") then
+			local over = math.max(0, math.abs(rest.X) + arm.Size.X / 2 - ELBOWROOM)
+			table.insert(out, { holder = holder, key = key, open = holder[key], held = CFrame.new(-math.sign(rest.X) * over, 0, -over * 0.6) * holder[key] })
+		end
+	end
+	return out
 end
 
 -- A double of each player, for the seats and the walk. They do nothing by themselves.
@@ -99,7 +120,7 @@ local function doubles(parent)
 			end
 			-- how high its middle stands over the ground
 			local high = double.PrimaryPart.Size.Y / 2 + (if body.RigType == Enum.HumanoidRigType.R15 then body.HipHeight else 2 * SMALL)
-			table.insert(out, { model = double, tracks = tracks, high = high, bulky = bulky })
+			table.insert(out, { model = double, tracks = tracks, high = high, bulky = bulky, arms = shoulders(double) })
 		end
 	end
 	return out
@@ -328,6 +349,9 @@ function DriveSet.new()
 		for i, d in cast do
 			for _, handle in d.bulky do
 				handle.LocalTransparencyModifier = if shot.people == "ride" then 1 else 0
+			end
+			for _, arm in d.arms do
+				arm.holder[arm.key] = if shot.people == "ride" then arm.held else arm.open
 			end
 			if shot.people == "ride" then
 				d.model:PivotTo(body * CFrame.new(SEATS[i]))
