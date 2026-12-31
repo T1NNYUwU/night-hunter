@@ -15,7 +15,7 @@
     มองไปข้างหน้า 30 วิ, ลึก 4 macro-action, γ 0.97, UCB1 c 0.5, observation ย่อเหลือ "จับได้ / ไม่เจอ"
   - opponent model (เปิด/ปิดได้): ทำนายก้าวถัดไปของผู้เล่นจาก "อยู่ห้อง/ตู้" × "ปีศาจห่างกี่ห้อง"
 - Story mode (`src/server/Config.luau`): คืน 1–2 belief, 3–6 pomcp, 7 pomcp+model;
-  ความเร็ว/การได้ยินเพิ่มตามคืน (`src/server/NightCycle.luau`: patrol 10→16, charge 15→20, hearing 0.75→1.0)
+  ความเร็ว/การได้ยินเพิ่มตามคืน (`src/shared/Difficulty.luau`: patrol 9→13, charge 14→19, hearing 0.7→1.0 ตั้งแต่ 2026-12-31)
 - Experiment mode: สุ่ม 1 เงื่อนไขต่อรอบ (rule / belief / pomcp / pomcp+model)
 - Backend FastAPI + Postgres บน Render: รับข้อมูลทุกคืน, ฝึกโมเดล train/holdout, dashboard สถิติ
 - ผลจากบอทในตัวจำลอง: ดู [m4-research.md](m4-research.md)
