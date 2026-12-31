@@ -115,8 +115,8 @@ async function load() {
   try { R = await getJSON("/v1/report?" + q); } catch (e) { $("#out").style.opacity = ""; return showError($("#msg"), "โหลดไม่สำเร็จ: " + e.message); }
   $("#out").style.opacity = "";
   chosen = R.meta.sim_selected || "";
-  $("#exp").innerHTML = R.meta.sim_available.map((k) => `<option value="${esc(k)}"${k === chosen ? " selected" : ""}>${esc((SETS[setName(k)] || [setName(k)])[0])}</option>`).join("") || "<option value=''>ยังไม่มีผลตัวจำลอง</option>";
-  $("#exp-note").textContent = (SETS[setName(chosen)] || [, ""])[1];
+  $("#exp").innerHTML = setList(R.meta.sim_available).map((s) => `<option value="${esc(s.key)}"${s.key === chosen ? " selected" : ""}>${esc(s.name)}</option>`).join("") || "<option value=''>ยังไม่มีผลตัวจำลอง</option>";
+  $("#exp-note").textContent = (setList(R.meta.sim_available).find((s) => s.key === chosen) || { text: "" }).text;
   const keepA = groups[keyOf("A")] ? keyOf("A") : url.get("a"), keepB = groups[keyOf("B")] ? keyOf("B") : url.get("b");
   groups = build(R);
   const keys = Object.keys(groups), def = PRESETS.find((p) => groups[p[1]] && groups[p[2]]) || [, keys[0], keys[1] || keys[0]];
