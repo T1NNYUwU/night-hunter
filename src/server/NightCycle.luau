@@ -45,7 +45,6 @@ local HideService = require(script.Parent.HideService)
 local Travel = require(script.Parent.Travel)
 
 local DAY_SECONDS = 30
-local NIGHT_SECONDS = 180
 local REPORT_SECONDS = 8
 local LAST_NIGHT = 7
 local REVIVE_SECONDS = 3
@@ -60,6 +59,7 @@ local RELICS = { "กล่องดนตรี", "ล็อกเก็ตเ�
 local PATROL_SPEED = Difficulty.PATROL_SPEED
 local CHARGE_SPEED = Difficulty.CHARGE_SPEED
 local HEARING = Difficulty.HEARING
+local NIGHT_SECONDS = Difficulty.NIGHT_SECONDS
 
 -- The house is lit a little by day (to plan and shop), and dim at night: a room can be read from its door, its corners cannot. Ambient is the fill light: cold
 -- blue-grey against the warm lamps, and never zero, so floor, wall and doorway stay apart even in the dark.
@@ -1036,9 +1036,9 @@ function NightCycle.start(house)
 	local function beginNight()
 		setMood("night", 4)
 		phase = "Night"
-		phaseEndsAt = Workspace:GetServerTimeNow() + NIGHT_SECONDS
-		wakeAt = Workspace:GetServerTimeNow() + WAKE_SECONDS
 		local n = math.min(night, #PATROL_SPEED)
+		phaseEndsAt = Workspace:GetServerTimeNow() + NIGHT_SECONDS[n]
+		wakeAt = Workspace:GetServerTimeNow() + WAKE_SECONDS
 		hunter.setSpeeds(PATROL_SPEED[n], CHARGE_SPEED[n])
 		hunter.setHearing(HEARING[n])
 		chooseBrain()

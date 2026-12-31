@@ -124,6 +124,10 @@ for _, mapId in { "mansion-16", "mansion-25" } do
 end
 print("ok: random baseline floor")
 
+-- A night lasts as long as in the game; only the last one is longer, and "seconds" still wins.
+assert(Experiment.settings({ night = 6 }).seconds == 180 and Experiment.settings({ night = 7 }).seconds == 240, "night length")
+assert(Experiment.settings({ night = 7, seconds = 60 }).seconds == 60 and Experiment.settings({}).seconds == 180, "seconds override")
+
 -- Experiment settings: passed to Sim, recorded in the header; a random lair is paired across brains.
 local cfg = '{"name":"lairtest","brains":["rule","random"],"bots":["hider"],"maps":["mansion-16"],"seeds":[1,4],'
 	.. '"lair":"random","wakeTicks":16,"patrolSpeed":13,"hearing":0.9,"seconds":20}'

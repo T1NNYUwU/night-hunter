@@ -4,7 +4,7 @@
 --   lune run sim/experiment experiments/<name>.json [--post URL]
 --
 -- Experiment file: { "name", "brains": [...], "bots": [...], "maps": [...], "seeds": [first, last],
---   "sampleLogs": n (default 10), "players": n (default 2), "seconds": n (default 180),
+--   "sampleLogs": n (default 10), "players": n (default 2), "seconds": n (default: that night's, else 180),
 --   "lair": "random" | node id (default: the map's lair), "wakeTicks": n, "patrolSpeed": studs/s,
 --   "hearing": multiplier (defaults: Sim.DEFAULTS) }
 -- "world": "game" = Sim's world closer to the game (real walking distances, revive, bots hear the hunter by
@@ -239,7 +239,7 @@ local function fitModel(graph, mapId: string, bots: { string }, settings, config
 		for seed = FIT_SEEDS[1], FIT_SEEDS[2] do
 			local r = Sim.runEpisode({
 				graph = graph, mapId = mapId, seed = seed, brain = "rule", policy = bot, record = true,
-				players = config.players or 2, seconds = config.seconds or 180,
+				players = config.players or 2, seconds = settings.seconds,
 				quota = if bot == "collector" then settings.quota else nil,
 				lair = settings.lair, wakeTicks = settings.wakeTicks, patrolSpeed = settings.patrolSpeed, hearing = settings.hearing,
 				chargeSpeed = settings.chargeSpeed, world = settings.world, daySeconds = settings.daySeconds,
@@ -296,6 +296,7 @@ function Experiment.settings(config)
 		world = config.world,
 		daySeconds = config.daySeconds, -- nil = 0: by day everybody waits in the front of the hall. 30 = earlier nights, when the whole house was open
 		night = config.night,
+		seconds = config.seconds or night.seconds or 180,
 	}
 end
 
@@ -331,7 +332,7 @@ function Experiment.run(text: string, opts: { progress: ((string) -> ())? }?)
 						model = model,
 						policy = bot,
 						players = config.players or 2,
-						seconds = config.seconds or 180,
+						seconds = settings.seconds,
 						quota = if bot == "collector" then settings.quota else nil, -- 3 as Sim.compare, or the night's goal
 						chargeSpeed = settings.chargeSpeed,
 						world = settings.world,
