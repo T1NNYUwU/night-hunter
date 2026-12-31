@@ -7,6 +7,7 @@ import kit
 from kit import *
 
 p = kit.Piece("Car", tile=3, fine=.55)
+turned = lambda mat, line, n, caps=(True, True): p.rings(mat, [[(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)] for r, z in line], 2, caps, chamfer=False)       # a lathe with exactly n sides
 AX = (-4.65, 4.55)                                    # the axles; front = -Y
 R, TRACK = 1.05, 2.62
 
@@ -94,7 +95,7 @@ hull = solid(rows)
 hull = cut(hull, block(-2.62, 2.62, -2.3, 3.3, 1.25, 5))          # the cabin's hollow
 for y in AX:
     for s in (-1, 1):
-        circle = [(math.cos(2 * math.pi * i / 28), math.sin(2 * math.pi * i / 28)) for i in range(28)]
+        circle = [(math.cos(2 * math.pi * i / 20), math.sin(2 * math.pi * i / 20)) for i in range(20)]
         hull = cut(hull, solid([[(x, y + 1.3 * a, R + 1.3 * b) for a, b in circle] for x in (s * 1.9, s * 3.6)]))
 p._add("Paint", hull, chamfer=False)
 
@@ -132,10 +133,10 @@ for s in (-1, 1):
         y = y1 - .5                                    # the handle over its hollow, a keyhole
         p.box("Void", (.03, .62, .2), (s * (flank(y, 2.95) + .045), y, 2.93), chamfer=False)
         p.box("Steel", (.06, .56, .07), (s * (flank(y, 2.98) + .1), y, 2.98))
-        p.ball("Steel", (.03, .08, .08), (s * (flank(y, 2.76) + .055), y + .16, 2.76), 8, 4)
+        p.box("Steel", (.03, .07, .07), (s * (flank(y, 2.76) + .055), y + .16, 2.76), chamfer=False)
     for y in AX:                                       # lips of the wheel arches
         p.m = move(s * 3.0, y, R) @ turn("Z", 90)
-        p.hoop("Paint", 1.28, 1.38, -.1, .1, (0, 0), 2, 178, 18)
+        p.hoop("Paint", 1.28, 1.38, -.1, .1, (0, 0), 2, 178, 12)
         p.m = None
     p.tube("Paint", [(s * (tx + .2), y, z) for y, z in ((F1 - .1, top - .03), (-.4, top + .03), (2.2, top + .03), (B1 + .1, top - .03))], .035, 4)      # rain gutter
     for a0, a1, b0, b1 in ((F0 + .14, .43, F1 + .16, .48), (.68, B0 - .68, .72, B1 - .53)):          # rubber round the side windows
@@ -181,7 +182,7 @@ p.box("Steel", (5.2, .1, .07), (0, -7.46, 2.62))
 p.box("Steel", (5.2, .1, .07), (0, -7.46, 1.75))
 for s in (-1, 1):
     p.m = move(s * 2.05, -7.42, 2.18) @ turn("X", 90)
-    p.lathe("Steel", [(.3, .0), (.43, .02), (.43, .12), (.36, .17), (.35, .05)], (0, 0, 0), 16)
+    turned("Steel", [(.43, 0), (.43, .12), (.36, .17), (.35, .05)], 16)
     p.m = None
 for y, d in ((-7.62, -1), (7.55, 1)):                  # bumpers with their ends bent round
     path = [(-3.12, y - d * .95, 1.35), (-3.02, y - d * .3, 1.35), (-2.7, y, 1.35), (2.7, y, 1.35), (3.02, y - d * .3, 1.35), (3.12, y - d * .95, 1.35)]
@@ -206,9 +207,9 @@ def cushion(w, d, h, at, tilt=0):
     p.m = move(*at) @ turn("X", tilt)
     rows = []
     r = min(d, h) * .38
-    for z, k in ((-h / 2, r), (-h / 2 + r * .3, r * .3), (-h / 2 + r, 0), (h / 2 - r, 0), (h / 2 - r * .3, r * .3), (h / 2, r)):
+    for z, k in ((-h / 2, r * .8), (-h / 2 + r * .7, 0), (h / 2 - r * .7, 0), (h / 2, r * .8)):
         a, b, c = w / 2 - k, d / 2 - k, min(d, w) * .3 * (1 - k / d)
-        rows.append([(sx * (a - c) + c * math.cos(t), sy * (b - c) + c * math.sin(t), z) for sx, sy, t0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for t in [math.radians(t0 + 45 * i) for i in range(3)]])
+        rows.append([(sx * (a - c) + c * math.cos(t), sy * (b - c) + c * math.sin(t), z) for sx, sy, t0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for t in [math.radians(t0 + 20 + 50 * i) for i in range(2)]])
     p.rings("Leather", rows, caps=(True, True), chamfer=False)
     p.m = None
 
@@ -240,7 +241,7 @@ def on(mat, w, h, d, x, up, out=0, turned=0):
 
 def dial(x, up, r, ticks, needle, out):
     p.m = FACE @ move(x, -up, out)
-    p.lathe("Steel", [(r + .028, 0), (r + .028, .035), (r + .004, .04), (r, .005)], (0, 0, 0), 16)
+    turned("Steel", [(r + .028, 0), (r + .02, .04), (r, .005)], 16 if r > .1 else 10, (False, False))
     p.m = None
     p.part("Dials")
     for i in range(ticks):
@@ -267,7 +268,7 @@ on("Steel", .84, .24, .02, 0, -.13)                      # the radio
 on("Void", .8, .2, .035, 0, -.13)
 for x in (-.32, .32):
     p.m = FACE @ move(x, .13, .03)
-    p.lathe("Steel", [(.06, 0), (.055, .07), (.001, .075)], (0, 0, 0), 10)
+    turned("Steel", [(.06, 0), (.055, .07)], 8, (False, True))
     p.m = None
 for x in (-.16, -.08, 0, .08, .16):
     on("Enamel", .06, .035, .05, x, -.185)
@@ -292,7 +293,7 @@ for s in (-1, 1):                                        # the inside of the doo
         p.box("Steel", (.05, .3, .06), (s * 2.51, y0 + .45, 2.95), chamfer=False)
 
 p.m = move(DRIVER, -1.42, 2.95) @ turn("X", 28)          # the steering wheel, its top away from the driver
-p.hoop("Void", .52, .6, -.04, .04, (0, 0), 0, 360, 28)
+p.hoop("Void", .52, .6, -.04, .04, (0, 0), 0, 360, 22)
 p.box("Void", (1.08, .04, .1), (0, -.02, 0))
 p.box("Void", (.1, .04, .5), (0, -.02, -.28))
 p.box("Leather", (.3, .09, .24), (0, 0, -.02))
@@ -318,7 +319,7 @@ for s in (-1, 1):
 p.part("HeadLights")
 for s in (-1, 1):
     p.m = move(s * 2.05, -7.45, 2.18) @ turn("X", 90)
-    p.lathe("Glow", [(.35, .02), (.3, .1), (.16, .15), (.001, .165)], (0, 0, 0), 16)
+    turned("Glow", [(.35, .02), (.28, .11), (.1, .16)], 16, (False, True))
 p.m = None
 p.part("TailLights")
 for s in (-1, 1):
@@ -330,12 +331,11 @@ for y in AX:
         i += 1
         p.part(f"Wheel{i}", (s * TRACK, y, R))
         p.m = move(s * TRACK, y, R) @ turn("Y", s * 90)
-        disc = lambda mat, line, n, caps=(True, True): p.rings(mat, [[(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)] for r, z in line], 2, caps, chamfer=False)
-        disc("Rubber", [(.7, -.34), (.95, -.35), (R, -.22), (R, .22), (.95, .35), (.67, .33), (.65, .2)], 28, (True, False))
-        disc("Steel", [(.64, -.3), (.65, .3), (.68, .34), (.64, .36), (.6, .3), (.57, .16), (.42, .2), (.36, .24)], 26)       # a pressed rim, closed behind
-        disc("Steel", [(.34, .2), (.34, .3), (.3, .36), (.18, .41), (.04, .43)], 16)                                          # the chrome cap
-        for k in range(10):
-            t = 2 * math.pi * k / 10
+        turned("Rubber", [(.7, -.34), (.95, -.35), (R, -.22), (R, .22), (.95, .35), (.67, .33), (.65, .2)], 20, (True, False))
+        turned("Steel", [(.64, -.3), (.65, .3), (.67, .36), (.6, .3), (.57, .16), (.36, .24)], 20, (True, False))       # a pressed rim, closed behind
+        turned("Steel", [(.34, .2), (.33, .33), (.2, .41)], 12, (False, True))                                          # the chrome cap
+        for k in range(8):
+            t = 2 * math.pi * k / 8
             p.box("Void", (.075, .11, .03), (.49 * math.cos(t), .49 * math.sin(t), .182), rot=(0, 0, math.degrees(t)), chamfer=False)
         p.m = None
 p.save(pixels=2048)

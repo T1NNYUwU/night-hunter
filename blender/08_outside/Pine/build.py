@@ -10,16 +10,16 @@ p = kit.Piece("Pine", tile=6)
 r = p.rng
 H = 34
 p.rings("Dead", [[(k * math.cos(t) + dx, k * math.sin(t), z) for t in [2 * math.pi * i / 8 for i in range(8)]] for k, z, dx in ((1.1, 0, 0), (.7, 1.6, 0), (.42, 14, .15), (.06, H - 1.5, 0))], 2, (False, False), False)
-for i in range(9):                                     # dead stumps of boughs under the crown
+for i in range(5):                                     # dead stumps of boughs under the crown
     a, z = r.uniform(0, 6.3), r.uniform(3, 9)
     p.tube("Dead", [(.4 * math.cos(a), .4 * math.sin(a), z), (r.uniform(1.2, 2.6) * math.cos(a), r.uniform(1.2, 2.6) * math.sin(a), z - .3)], .07, 3, caps=(False, False))
 p.part("Boughs")
 p.lit = lambda co: (co.x, co.y, 3.5)
 turn0 = 0
-for i in range(17):
-    f = i / 16
+for i in range(15):
+    f = i / 14
     z, reach = 7 + (H - 8.5) * f ** .95, 7.4 * (1 - f) ** .8 + 1.1
-    n = 6 if f < .5 else 5 if f < .8 else 4
+    n = 5 if f < .55 else 4
     turn0 += 2.4
     for k in range(n):
         a = turn0 + 2 * math.pi * (k + r.uniform(-.25, .25)) / n
@@ -30,7 +30,7 @@ for i in range(17):
         rows = []
         for t in (0, .5, 1):
             c = out * q * t + Vector((0, 0, z + q * (lift * t - (lift + drop) * t * t)))
-            rows.append((c - side * q * .43, c + side * q * .43))
+            rows.append((c - side * q * .5, c + side * q * .5))
         p.card(rows, "bough")
 for a in (0, 1.57):                                    # the tip
     s = Vector((math.cos(a), math.sin(a), 0)) * .7

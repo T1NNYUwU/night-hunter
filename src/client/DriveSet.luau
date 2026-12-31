@@ -158,7 +158,7 @@ function DriveSet.new()
 
 	-- the ground under everything, the gravel before the house, then the road and its sides piece by piece
 	slab(root, Vector3.new(700, 1, 1400), PLACE + Vector3.new(0, -1.6, 560), Color3.fromRGB(30, 28, 25), Enum.Material.Ground)
-	slab(root, Vector3.new(74, 1, 62), PLACE + Vector3.new(0, -0.53, 44), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
+	slab(root, Vector3.new(74, 1, 75), PLACE + Vector3.new(0, -0.53, 37.5), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
 	slab(root, Vector3.new(22, 1, 74), PLACE + Vector3.new(0, -0.54, 113), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
 	local rng = Random.new(7)
 	for z = 165, 1125, 30 do
@@ -169,10 +169,13 @@ function DriveSet.new()
 	for z = 180, 1080, 60 do
 		stand("Pole", CFrame.new(15.5, 0.6, z))
 	end
-	for _, row in { { 30, 53, 83 }, { 60, 53, 83 }, { 90, 26, 56, 86 }, { 120, 26, 56, 86 }, { 146, 26, 56, 86 } } do
+	for _, row in {
+		{ 20, 53, 83 }, { 34, 53, 83, 113 }, { 60, 53, 83, 113 }, { 90, 26, 56, 86, 116 }, { 120, 26, 56, 86, 116 }, { 146, 26, 56, 86, 116 }, -- before the house
+		{ 0, 93, 123 }, { -30, 93, 123 }, { -44, 15, 45, 75 }, { -74, 15, 45, 75, 105 }, -- beside and behind it
+	} do
 		for i = 2, #row do
 			for _, side in { -1, 1 } do
-				stand("Lawn", CFrame.new(side * row[i], if row[1] == 146 then -0.05 else 0, row[1]) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
+				stand("Lawn", CFrame.new(side * row[i], if row[1] == 146 then -0.05 elseif row[1] == 20 then -0.25 else 0, row[1]) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
 			end
 		end
 	end
@@ -185,12 +188,18 @@ function DriveSet.new()
 			tree("Pine", side * rng:NextNumber(36, 52), z + rng:NextNumber(-6, 6))
 		end
 	end
-	for x = -120, 120, 20 do
-		tree("Pine", x, -46 + rng:NextNumber(-6, 6))
+	for row, z in { -46, -62, -80 } do -- the wood behind the house
+		for x = -130 + 6 * row, 130, 18 do
+			tree(if row == 1 and rng:NextNumber() < 0.15 then "DeadTree" else "Pine", x, z + rng:NextNumber(-6, 6))
+		end
 	end
 	for z = -10, 160, 17 do
 		for _, side in { -1, 1 } do
 			tree("Pine", side * (rng:NextNumber(74, 96) + if z < 30 then 14 else 0), z) -- (clear of the house)
+			tree("Pine", side * rng:NextNumber(100, 120), z + 8)
+			if z > 40 then -- single ones in the garden
+				tree(if rng:NextNumber() < 0.2 then "DeadTree" else "Pine", side * rng:NextNumber(46, 68), z + rng:NextNumber(-7, 7))
+			end
 		end
 	end
 	for _, spot in { { -34, 66 }, { 37, 58 }, { -46, 108 }, { 44, 120 } } do
