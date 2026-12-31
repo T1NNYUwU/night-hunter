@@ -68,13 +68,14 @@ MATS = {
     "Dressed": ((112, 108, 99), 0.9),
     "IvyLeaf": ((34, 43, 28), 0.8),
     "Turf": ((52, 58, 32), 1.0),
+    "Gravel": ((60, 58, 53), 0.95),
     "Grille": ((104, 78, 46), 0.95),      # gold-brown weave before a loudspeaker
     "GreyHair": ((112, 96, 75), 0.85),   # the skin under his cropped hair
 }
 # real surfaces (Poly Haven, CC0), toned to the colours above: folder, contrast, how much of their own colour stays
 SRC = os.path.join(HERE, "..", "_src", "textures")
 SURFACE = {
-    "Slate": ("roof_slates_03", 1.3, .3), "IvyLeaf": ("brown_mud_leaves_01", 1.1, .3), "Turf": ("leafy_grass", 1.7, .6),
+    "Slate": ("roof_slates_03", 1.3, .3), "IvyLeaf": ("brown_mud_leaves_01", 1.1, .3), "Turf": ("leafy_grass", 1.7, .6), "Gravel": ("gravel_floor", 1.3, .4),
     "Wood": ("dark_wood", .8, .35), "Planks": ("dark_wooden_planks", 1, .5), "Cloth": ("floral_jacquard", 2.2, 0),
     "Iron": ("rust_coarse_01", .9, .25), "Brass": ("rust_coarse_01", 1, .3), "Steel": ("rust_coarse_01", .7, .1),
     "Copper": ("rust_coarse_01", 1, .6), "Rust": ("rust_coarse_01", 1.2, .9), "Stone": ("grey_plaster_02", 1, .5),
@@ -229,6 +230,9 @@ WEATHER = ("Slate", "Ashlar", "Dressed", "Brick")           # outside for a hund
 WORN = ("Wool", "Tweed", "Shirt", "Silk", "GreyHair")      # on a living man: no dust, no worn edges
 
 
+GROWN = None                                           # Gravel only: (picture, studs across): red = how much grass, green = dead leaves
+
+
 def material(name, big):
     """Bake source, one output for each picture. color: pattern x corner shadow + worn edges + dust, sent out as light."""
     m = bpy.data.materials.new("bake_" + name)
@@ -314,6 +318,16 @@ def material(name, big):
         pool = out("Math", "MINIMUM", out("Math", "MAXIMUM", out("Math", "MULTIPLY", out("Math", "SUBTRACT", pool, .5), 9.0), 0.0), 1.0)
         rough = node("MixRGB", [pool, rough, (.07, .07, .07, 1)]).outputs[0]
         dusty = node("MixRGB", [pool, dusty, (.006, .007, .008, 1)]).outputs[0]
+    if name == "Gravel" and GROWN:                 # the grass creeps in blade by blade: no outline anywhere
+        at = node("VectorMath", [geo.outputs["Position"], (1 / GROWN[1],) * 3, (.5, .5, 0)], operation="MULTIPLY_ADD").outputs[0]
+        much = node("SeparateColor", [node("TexImage", [at], image=GROWN[0], extension="EXTEND").outputs[0]]).outputs
+        fine = out("Math", "ADD", out("Math", "MULTIPLY", node("TexNoise", [geo.outputs["Position"], None, 1.1, 6.0, .7]).outputs[0], 1.1), out("Math", "MULTIPLY", node("TexNoise", [geo.outputs["Position"], None, 9.0, 3.0]).outputs[0], .5))
+        for k, other in ((much[1], "Forest"), (much[0], "Turf")):
+            k = out("Math", "MULTIPLY", out("Math", "ADD", out("Math", "SUBTRACT", fine, 1.3), k), 2.6)
+            k = out("Math", "MINIMUM", out("Math", "MAXIMUM", k, 0.0), 1.0)
+            there = node("VectorMath", [node("TexImage", [uv], image=texture(other)).outputs[0]], operation="SCALE")
+            nt.links.new(gain, there.inputs["Scale"])
+            dusty = node("MixRGB", [k, dusty, there.outputs[0]]).outputs[0]
     ends = {"color": node("Emission", [dusty]), "normal": bump}
     for kind, v in (("rough", out("Math", "MAXIMUM", rough, out("Math", "MULTIPLY", dust, 2.0))), ("metal", out("Math", "MULTIPLY", 1.0, METAL.get(name, 0.0)))):
         ends[kind] = node("Emission")

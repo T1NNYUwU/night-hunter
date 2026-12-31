@@ -17,7 +17,7 @@ Merchant.start(house)
 -- What stands in the scenes with the car: every client builds that place for itself (client/DriveSet).
 local outside = Instance.new("Folder")
 outside.Name = "NightHunterOutside"
-for _, name in { "Car", "MansionFront", "Pine", "DeadTree", "Gate", "Road", "Verge", "Lawn", "Pole" } do
+for _, name in { "Car", "MansionFront", "Pine", "DeadTree", "Gate", "Road", "Verge", "Lawn", "Gravel", "GravelSide", "GravelCorner", "GravelDrive", "Pole" } do
 	local model = HouseKit.libraryModel("NH_" .. name)
 	if model then
 		local copy = model:Clone()

@@ -13,7 +13,7 @@
 - [ ] ชุดคนขาย `NH_PedlarWear` (ตัวเป็นตัวละคร R15 ของ Roblox ชุดกับหน้าเป็นของเรา) ชื่อชิ้นต้องตรงกับแขนขา (`Head`, `UpperTorso`, `RightUpperArm`… ผม `HeadHair1`–`3` ไม่มีรูป ใช้สีจากวัสดุใน kit `Hair1`–`3`) และห้ามรีเซ็ต pivot เช็กว่าแต่ละชิ้นตรงตัว ก้นพอดีเบาะ และตอนซื้อของมือขยับกับพยักหน้า
 - [ ] ร้านคนขาย `NH_PedlarDrapes` และ `NH_PedlarTable` (ใส่ attribute `Size` ด้วย)
 - [ ] วิทยุของ lobby `NH_Radio` (แยกหน้าปัด `DialGlow`) ใส่ใน AssetLibrary ของที่ lobby แล้วลองกด E ว่าหน้าปัดดับและติด
-- [ ] ฉากขับรถ: `NH_Car` `NH_MansionFront` `NH_Pine` `NH_DeadTree` `NH_Gate` `NH_Road` `NH_Verge` `NH_Lawn` `NH_Pole` ใส่ใน AssetLibrary (ห้ามรวมชิ้นของรถ: `Wheel1`–`4` `HeadLights` `TailLights` `Glass` และของบ้าน: `Walls` `Roof` `Ivy` (มีภาพผิวของตัวเอง) `Panes` `LitPanes` `Watcher` `Lamps` ชิ้น `Boughs` และ `Grass` เป็นภาพโปร่งใส ต้องตั้ง `SurfaceAppearance.AlphaMode = Transparency`) ไม่มีโมเดลพวกนี้ ฉากนอกบ้านจะเป็นจอดำมีแต่ข้อความ
+- [ ] ฉากขับรถ: `NH_Car` `NH_MansionFront` `NH_Pine` `NH_DeadTree` `NH_Gate` `NH_Road` `NH_Verge` `NH_Lawn` `NH_Gravel` `NH_GravelSide` `NH_GravelCorner` `NH_GravelDrive` `NH_Pole` ใส่ใน AssetLibrary (ห้ามรวมชิ้นของรถ: `Wheel1`–`4` `HeadLights` `TailLights` `Glass` และของบ้าน: `Walls` `Roof` `Ivy` (มีภาพผิวของตัวเอง) `Panes` `LitPanes` `Watcher` `Lamps` ชิ้น `Boughs` และ `Grass` เป็นภาพโปร่งใส ต้องตั้ง `SurfaceAppearance.AlphaMode = Transparency`) ไม่มีโมเดลพวกนี้ ฉากนอกบ้านจะเป็นจอดำมีแต่ข้อความ
 - [ ] เสียงฉากเปิดและฉากหนี `scene_intro.ogg` `scene_escaped.ogg` (id ใส่ที่ `sceneIntro` `sceneEscaped`) ก่อนอัปต้องรู้สิทธิ์ของ `gravel_car` (จาก YouTube ช่อง NULL SFX) ถ้าไม่ชัดให้เปลี่ยนเป็นเสียง CC0
 - [ ] ลง id ใน `blender/asset_ids.json`
 

@@ -27,6 +27,7 @@ local LOOKS = {
 	Glass = { Color3.fromRGB(96, 112, 118), Enum.Material.Glass, 0.7, 0.12 }, -- (the last: how much it mirrors)
 	HeadLights = { Color3.fromRGB(214, 210, 196), Enum.Material.Glass, 0 }, -- (Neon while they burn)
 	Reflector = { Color3.fromRGB(255, 200, 130), Enum.Material.Neon, 0 },
+	Puddles = { Color3.fromRGB(24, 29, 36), Enum.Material.SmoothPlastic, 0.1, 0.35 },
 	Dials = { Color3.fromRGB(255, 176, 96), Enum.Material.Neon, 0 }, -- (the clocks and the radio)
 	TailLights = { Color3.fromRGB(190, 24, 18), Enum.Material.Neon, 0 },
 	Panes = { Color3.fromRGB(58, 70, 80), Enum.Material.Glass, 0.55, 0.12 }, -- curtains and a dark room are modelled behind it
@@ -158,9 +159,16 @@ function DriveSet.new()
 
 	-- the ground under everything, the gravel before the house, then the road and its sides piece by piece
 	slab(root, Vector3.new(700, 1, 1400), PLACE + Vector3.new(0, -1.6, 560), Color3.fromRGB(30, 28, 25), Enum.Material.Ground)
-	slab(root, Vector3.new(74, 1, 75), PLACE + Vector3.new(0, -0.53, 37.5), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
-	slab(root, Vector3.new(22, 1, 74), PLACE + Vector3.new(0, -0.54, 113), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
+	slab(root, Vector3.new(74, 1, 75), PLACE + Vector3.new(0, -0.85, 37.5), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
+	slab(root, Vector3.new(22, 1, 74), PLACE + Vector3.new(0, -0.86, 113), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
 	local rng = Random.new(7)
+	for i, z in { 12.5, 37.5, 62.5 } do
+		stand("Gravel", CFrame.new(0, 0, z) * CFrame.Angles(0, (i - 1) * math.pi / 2, 0))
+		local name = if i == 3 then "GravelCorner" else "GravelSide"
+		stand(name, CFrame.new(-25, 0, z)) -- (a piece runs out into the lawn on its -X, the corner on its +Z too)
+		stand(name, CFrame.new(25, 0, z) * CFrame.Angles(0, if i == 3 then math.pi / 2 else math.pi, 0))
+		stand("GravelDrive", CFrame.new(0, 0, z + 75) * CFrame.Angles(0, i * math.pi, 0))
+	end
 	for z = 165, 1125, 30 do
 		stand("Road", CFrame.new(0, -0.24, z))
 		stand("Verge", CFrame.new(-10.9, 0, z))
@@ -175,7 +183,7 @@ function DriveSet.new()
 	} do
 		for i = 2, #row do
 			for _, side in { -1, 1 } do
-				stand("Lawn", CFrame.new(side * row[i], if row[1] == 146 then -0.05 elseif row[1] == 20 then -0.25 else 0, row[1]) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
+				stand("Lawn", CFrame.new(side * row[i], if row[1] == 146 then -0.05 elseif row[1] == 20 then -0.35 else -0.15, row[1]) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
 			end
 		end
 	end
