@@ -569,10 +569,12 @@ THINGS = {
 PASS = .84                                                 # (how far into its shot: see `go` in Story.luau, camera at z 178)
 # --- the first and the last scene: one long stereo track each, laid over the shots of src/shared/Story.luau ---
 
-def recorded(name):
-    """audio/_src: real recordings (OpenGameArt, all CC0: cardoorsfx, car-engine-start-01, car-1-1)."""
-    r = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(HERE, "_src", name + ".ogg"), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+def recorded(name, ch=1):
+    """audio/_src: real recordings. car_*: OpenGameArt, CC0 (cardoorsfx, car-engine-start-01, car-1-1).
+    gravel_*: not in git, their licences do not let us pass them on (gravel_car: NULL SFX on YouTube; gravel_steps: Dragon Studio on Pixabay)."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(HERE, "_src", name + ".ogg"), "-f", "f32le", "-ac", str(ch), "-ar", str(SR), "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(r, "<f4").astype(float)
+    x = x.reshape(-1, ch).T if ch > 1 else x
     return x / np.abs(x).max()
 
 
@@ -628,17 +630,6 @@ def lay(x, y, at, level, side=.5):
 def wind(s, seed, lo=140, hi=900):
     gusts = .45 + .55 * np.clip(wander(s, .35, seed) * .7 + .4, 0, 1)
     return wide(s, lambda c: band(noise(s), lo, hi) * (.75 + .25 * wander(s, 1.3, seed + 5 + c)) + .25 * band(noise(s), 1800, 5200) * gusts ** 2, gusts)
-
-
-def gravel(s, thick, seed):
-    """Stones under tyres or shoes. thick: how many a second, at every sample."""
-    r, n = np.random.default_rng(seed), int(s * SR)
-    x, stone = np.zeros(n + SR), t_(.06)
-    for i in np.flatnonzero(r.random(n) < thick[:n] / SR):
-        f, d = r.uniform(900, 5200), r.uniform(.002, .009)
-        m = int(d * 6 * SR)
-        x[i:i + m] += np.sin(2 * PI * f * stone[:m] + r.uniform(0, 6)) * np.exp(-stone[:m] / d) * r.exponential(.5)
-    return x[:n] + .3 * band(noise(s), 250, 1400) * np.clip(thick[:n] / 260, 0, 1)
 
 
 def owl(seed=0):
@@ -707,17 +698,20 @@ def scene_intro():
     strings(music, seen - .2, ("D2", "A2", "F3", "D4", "E4"), a[4] - seen + .6, 2.6, 2.4, -25, 420)
     lay(music, felt("A4", 6, .2, 3), seen + 1.7, -23, .4)
     lay(music, felt("Bb4", 7, .2, 4), seen + 2.6, -23, .4)
-    # brakes on gravel, the motor shudders out and ticks as it cools
-    q = a[3] - a[2] + 1
-    lay(dry, wide(q, lambda c: gravel(q, np.interp(t_(q), (0, 2.4, 3.2, stop - a[2] - .5, stop - a[2], q), (0, 0, 420, 300, 0, 0)), 60 + c)), a[2], -23)
+    # it stops, the motor shudders out
+    # its tyres on wet gravel once it is through the gate, slower and slower: the recording up to its loudest moment
+    d = stop - a[2] - 1.6
+    y = recorded("gravel_car", 2)[:, int((12.6 - d) * SR):][:, :int(d * SR)]
+    y = np.stack([band(c, 110, None) for c in y])
+    lay(dry, y * np.interp(np.arange(y.shape[1]) / SR, (0, 1.4, d - 1.1, d), (0, 1, .85, 0)), stop - d, -23)
     lay(dry, thud(55, .5, .5), stop, -26)
     lay(dry, motor(.7, np.linspace(17, 5, int(.7 * SR)), 5) * env(.7, (0, 1), (.7, 0)), stop, -26)
-    for i in range(7):
-        lay(dry, struck(2900 - 130 * i, .09, i), stop + .9 + .33 * i ** 1.25, -40, .6)
     # out of the car, up to the house
     lay(dry, recorded("car_door_open"), a[3] + .1, -25, .35)
     lay(dry, recorded("car_door_shut"), a[3] + 1.0, -20, .35)
     lay(dry, recorded("car_door_shut") * .9, a[3] + 1.45, -22, .7)
+    y = band(recorded("gravel_steps"), 90, None)[:int(2.6 * SR)]     # up to the door
+    lay(dry, y * np.interp(np.arange(len(y)) / SR, (0, 1.4, 2.6), (1, .8, 0)), a[3] + 1.75, -29, .5)
     lay(dry, wind(a[4] - stop + 1.4, 70) * env(a[4] - stop + 1.4, (0, 0), (1.2, 1), (a[4] - stop, 1), (a[4] - stop + 1.4, 0)), stop, -28)
     lay(dry, wind(a[1] + .1, 75) * env(a[1] + .1, (0, .6), (a[1], .6), (a[1] + .1, 0)), 0, -34)
     lay(dry, owl(), a[3] - .1, -29, .85)
@@ -753,8 +747,10 @@ def scene_escaped():
     lay(dry, HOUSE["doorOpen"](), a[2] + 1.6, -21)
     z = s - a[2] - 1.8
     lay(dry, wind(z, 80) * env(z, (0, 0), (2.4, 1), (z - 3, 1), (z, 0)), a[2] + 1.8, -28)
-    for i in range(9):                                     # steps on gravel, slower than they came
-        lay(dry, gravel(.3, 700 * np.sin(np.linspace(0, PI, int(.3 * SR))) ** 2, 90 + i), a[3] + .25 + .5 * i + .04 * (i % 3), -28, .42 + .03 * i)
+    y = band(recorded("gravel_steps"), 90, None)[:int(3.75 * SR)]    # back to the car, from the left to the right
+    t = np.arange(len(y)) / SR
+    y, side = y * np.interp(t, (0, .05, 3.5, 3.75), (0, 1, 1, 0)), np.interp(t, (0, 3.75), (.4, .65)) * PI / 2
+    lay(dry, np.stack([y * np.cos(side), y * np.sin(side)]), a[3] + .1, -25)
     lay(dry, recorded("car_door_open"), a[3] + 3.9, -25, .65)
     lay(dry, recorded("car_door_shut"), a[4] - .75, -20, .6)
     # it starts at the first try
@@ -769,7 +765,10 @@ def scene_escaped():
     lay(dry, (y * .5 + band(y, None, 500) * .5) * far, go, -22)
     by = recorded("car_pass")
     lay(dry, by[int(3.05 * SR):], past - 5, -17, .4)
-    lay(dry, wide(n, lambda c: gravel(n, np.interp(t_(n), (0, .5, 1.2, past - go - .8, past - go, n), (0, 0, 330, 300, 0, 0)), 95 + c), far), go, -25)
+    y = recorded("gravel_car", 2)[:, int((12.1 - past + go) * SR):]  # its loudest moment as it goes by
+    y = np.stack([band(c, 110, None) for c in y])
+    t = np.arange(y.shape[1]) / SR
+    lay(dry, y * np.interp(t, (0, .5, 1.6, 99), (0, 0, 1, 1)), go, -21)
     # the house can rest: the theme at last finds its end
     for at, notes, d in ((a[4] + .5, ("Bb1", "F3", "D4", "A4"), 3.6), (a[4] + 3.6, ("F2", "C4", "E4", "A4"), 3.4), (a[5] + .3, ("D2", "A3", "D4", "F#4"), s - a[5] - .3)):
         strings(music, at, notes, d + .5, 1.2, 1.4, -28, int(510 + at * 7))

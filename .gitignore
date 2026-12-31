@@ -34,3 +34,5 @@ blender/**/*.mp4
 
 # Our sounds: audio/make.py makes them again
 audio/*.ogg
+# sounds we may use but not pass on
+audio/_src/gravel_*.ogg
