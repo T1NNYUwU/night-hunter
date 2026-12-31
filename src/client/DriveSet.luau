@@ -13,7 +13,7 @@ local Story = require(Shared:WaitForChild("Story"))
 
 local PLACE = Vector3.new(0, 0, 6000) -- from the world's middle
 local WHEEL = 1.05 -- radius
-local SEATS = { Vector3.new(-1.22, 3, -0.35), Vector3.new(1.22, 3, -0.35), Vector3.new(-1.3, 3, 2.4), Vector3.new(1.3, 3, 2.4) }
+local SEATS = { Vector3.new(1.22, 3, -0.35), Vector3.new(-1.22, 3, -0.35), Vector3.new(-1.3, 3, 2.4), Vector3.new(1.3, 3, 2.4) }
 local SMALL = 0.78 -- Roblox bodies are wide: this is how four fit in a car
 local ELBOWROOM = 1.18 -- from the middle of somebody who sits to the outside of an arm: two sit 2.44 apart
 local HEADROOM = 1.8 -- from the middle of somebody who sits to the car's roof
@@ -27,6 +27,7 @@ local LOOKS = {
 	Glass = { Color3.fromRGB(96, 112, 118), Enum.Material.Glass, 0.7, 0.12 }, -- (the last: how much it mirrors)
 	HeadLights = { Color3.fromRGB(214, 210, 196), Enum.Material.Glass, 0 }, -- (Neon while they burn)
 	Reflector = { Color3.fromRGB(255, 200, 130), Enum.Material.Neon, 0 },
+	Dials = { Color3.fromRGB(255, 176, 96), Enum.Material.Neon, 0 }, -- (the clocks and the radio)
 	TailLights = { Color3.fromRGB(190, 24, 18), Enum.Material.Neon, 0 },
 	Panes = { Color3.fromRGB(58, 70, 80), Enum.Material.Glass, 0.55, 0.12 }, -- curtains and a dark room are modelled behind it
 	Lamps = { Color3.fromRGB(214, 140, 66), Enum.Material.Neon, 0 },
@@ -233,7 +234,7 @@ function DriveSet.new()
 	dash.Color, dash.Range, dash.Brightness = Color3.fromRGB(255, 160, 80), 5, 0.6
 	local dial = slab(car, Vector3.new(0.1, 0.1, 0.1), PLACE, Color3.new(), Enum.Material.SmoothPlastic)
 	dial.Transparency = 1
-	dial.CFrame = car:GetPivot() * CFrame.new(-1.2, 3.3, -1.5)
+	dial.CFrame = car:GetPivot() * CFrame.new(1.2, 3.2, -1.6)
 	dash.Parent = dial
 	-- wisps of mist that drift over the road
 	local mist = slab(root, Vector3.new(60, 1, 90), PLACE, Color3.new(), Enum.Material.SmoothPlastic)

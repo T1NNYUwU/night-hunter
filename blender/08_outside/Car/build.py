@@ -1,5 +1,5 @@
 """The car they come and leave in: an old four-door saloon, 15 studs long. Seats and a dashboard inside, since one shot looks out through its windscreen.
-Parts: Car (all that is baked), Glass, HeadLights, TailLights, Wheel1..4 (turning round their axles)."""
+Parts: Car (all that is baked), Glass, HeadLights, TailLights, Dials (what glows on the dashboard), Wheel1..4 (turning round their axles)."""
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "_kit"))
@@ -222,20 +222,86 @@ for y, xs, w in ((-.45, (-1.22, 1.22), 1.9), (2.35, (0,), 4.7)):
         cushion(1.05, .34, .58, (x, y + 1.04, 3.88), -10)
         for a in (-.25, .25):
             p.box("Steel", (.05, .05, .3), (x + a, y + 1.0, 3.56), rot=(-10, 0, 0), chamfer=False)
-p.box("Leather", (5.1, .8, .75), (0, -2.35, 2.95))
-p.box("Wood", (5.0, .06, .3), (0, -1.94, 2.95))
-p.box("Void", (1.3, .06, .3), (1.22, -1.92, 3.12))
-for x in (.95, 1.5):
-    p.m = move(x, -1.88, 3.12) @ turn("X", 90)
-    p.lathe("Enamel", [(.13, 0), (.13, .02), (.001, .025)], (0, 0, 0), 12)
-p.m = move(1.22, -1.5, 2.95) @ turn("X", -62)           # (Blender's +x is the driver's left hand in the game, seen from the seat)
+# the dashboard: a padded top, a wooden face that leans back, the clocks in front of the driver, vents, radio, glove box
+DRIVER = -1.22                                         # (they drive on the left: the wheel is on the right, which is -x here)
+p.extrude("Leather", [(-2.8, 3.34), (-2.4, 3.45), (-2.02, 3.43), (-1.94, 3.37), (-1.98, 3.3), (-2.1, 3.27), (-2.8, 3.27)], "x", -2.62, 2.62)
+p.extrude("Wood", [(-2.09, 3.3), (-1.93, 2.72), (-2.5, 2.72), (-2.5, 3.3)], "x", -2.6, 2.6)
+p.extrude("Leather", [(-1.9, 2.74), (-1.88, 2.67), (-2.1, 2.48), (-2.8, 2.48), (-2.8, 2.74)], "x", -2.62, 2.62)
+p.box("Rag", (5.2, .05, 1.2), (0, -2.3, 1.95), chamfer=False)
+FACE = move(0, -2.01, 3.01) @ turn("X", -74.6)         # on the wood: x, down, out
+
+
+def on(mat, w, h, d, x, up, out=0, turned=0):
+    """A box on the face of the dashboard, its back at `out`."""
+    p.m = FACE @ move(x, -up, out + d / 2) @ turn("Z", turned)
+    p.box(mat, (w, h, d), (0, 0, 0), chamfer=False)
+    p.m = None
+
+
+def dial(x, up, r, ticks, needle, out):
+    p.m = FACE @ move(x, -up, out)
+    p.lathe("Steel", [(r + .028, 0), (r + .028, .035), (r + .004, .04), (r, .005)], (0, 0, 0), 16)
+    p.m = None
+    p.part("Dials")
+    for i in range(ticks):
+        t = math.radians(-210 + 240 * i / (ticks - 1))
+        big = i % 2 == 0
+        on("Glow", max(r * (.24 if big else .14), .036), max(r * .07, .015), .004, x + r * .8 * math.cos(t), up - r * .8 * math.sin(t), out + .004, math.degrees(t))
+    t = math.radians(needle)
+    on("Glow", r * .66, max(r * .06, .014), .004, x + r * .3 * math.cos(t), up - r * .3 * math.sin(t), out + .012, needle)
+    p.part("Car")
+
+
+on("Void", 1.46, .5, .05, DRIVER, .02)                   # the clocks under their hood
+on("Leather", 1.58, .06, .3, DRIVER, .29)
+for e in (-1, 1):
+    on("Leather", .06, .54, .2, DRIVER + e * .76, .02)
+for x, up, r, n, a in ((-.42, 0, .2, 11, -160), (.42, 0, .2, 11, -120), (0, .12, .085, 4, -60), (0, -.12, .085, 4, -110)):
+    dial(DRIVER + x, up, r, n, a, .05)
+for x, w in ((-2.3, .4), (-.21, .36), (.21, .36), (2.3, .4)):   # vents
+    on("Steel", w + .04, .23, .02, x, .14)
+    on("Void", w, .19, .025, x, .14)
+    for k in (-.055, 0, .055):
+        on("Steel", w, .014, .04, x, .14 + k)
+on("Steel", .84, .24, .02, 0, -.13)                      # the radio
+on("Void", .8, .2, .035, 0, -.13)
+for x in (-.32, .32):
+    p.m = FACE @ move(x, .13, .03)
+    p.lathe("Steel", [(.06, 0), (.055, .07), (.001, .075)], (0, 0, 0), 10)
+    p.m = None
+for x in (-.16, -.08, 0, .08, .16):
+    on("Enamel", .06, .035, .05, x, -.185)
+p.part("Dials")
+on("Glow", .4, .045, .004, 0, -.1, .036)
+p.part("Car")
+on("Void", 1.44, .44, .012, -DRIVER + .02, -.02)         # the glove box
+on("Wood", 1.4, .4, .035, -DRIVER + .02, -.02)
+on("Steel", .2, .05, .06, -DRIVER + .02, .12)
+on("Steel", 5.18, .02, .015, 0, -.275)
+
+p.box("Leather", (.62, .5, 1.25), (0, -2.2, 1.95))       # the middle: a console down to the tunnel, the gear lever, the hand brake
+p.box("Leather", (.48, 2.3, .5), (0, -.85, 1.6))
+p.lathe("Void", [(.17, 0), (.14, .06), (.05, .22)], (0, -1.35, 1.85), 10)
+p.tube("Steel", [(0, -1.35, 2.0), (0, -1.3, 2.3), (0, -1.22, 2.52)], .028, 5)
+p.ball("Void", (.15, .15, .17), (0, -1.2, 2.58), 8, 5)
+p.tube("Void", [(0, -.35, 1.86), (0, -.75, 2.02), (0, -.98, 2.12)], .045, 6)
+for s in (-1, 1):                                        # the inside of the doors
+    for y0, y1 in ((-1.85, .85), (1.1, 3.2)):
+        p.box("Leather", (.06, y1 - y0, 1.75), (s * 2.56, (y0 + y1) / 2, 2.35), chamfer=False)
+        p.box("Leather", (.22, (y1 - y0) * .5, .12), (s * 2.45, (y0 + y1) / 2, 2.55))
+        p.box("Steel", (.05, .3, .06), (s * 2.51, y0 + .45, 2.95), chamfer=False)
+
+p.m = move(DRIVER, -1.42, 2.95) @ turn("X", 28)          # the steering wheel, its top away from the driver
 p.hoop("Void", .52, .6, -.04, .04, (0, 0), 0, 360, 28)
-p.m = p.m @ turn("X", 0)
-p.box("Void", (1.1, .05, .1), (0, 0, 0))
-p.box("Void", (.09, .05, .55), (0, 0, -.27))
+p.box("Void", (1.08, .04, .1), (0, -.02, 0))
+p.box("Void", (.1, .04, .5), (0, -.02, -.28))
+p.box("Leather", (.3, .09, .24), (0, 0, -.02))
 p.m = None
-p.tube("Void", [(1.22, -1.5, 2.95), (1.22, -2.2, 2.6)], .07, 6)
+p.tube("Void", [(DRIVER, -1.44, 2.94), (DRIVER, -2.1, 2.62)], .08, 6)
+for e in (-1, 1):
+    p.tube("Void", [(DRIVER, -1.62, 2.88), (DRIVER + e * .4, -1.6, 2.98)], .02, 4)
 p.box("Void", (.8, .06, .2), (0, -1.55, 4.72))          # the mirror over the windscreen
+p.box("Steel", (.74, .01, .15), (0, -1.515, 4.72), chamfer=False)
 
 for y0, y1, d in ((F0, F1, -1), (B0, B1, 1)):          # rubber round the windscreen and the rear window
     q = [(-bx + .1, y0 + d * .03, belt + .03), (bx - .1, y0 + d * .03, belt + .03), (tx - .1, y1 + d * .03, top - .08), (-tx + .1, y1 + d * .03, top - .08)]

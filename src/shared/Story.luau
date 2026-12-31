@@ -31,7 +31,7 @@ Story.SCENES = {
 		{ seconds = 6.5, outside = true, ride = true, car = { 960, 690 }, people = "ride", fog = { 0.12, 0.12, 0, 1 },
 			from = { V(8, 11, 31), V(0, 3.5, -14) }, to = { V(-3.6, 3, 13.5), V(0.6, 3.6, -18) }, text = "คืนนั้นเราขับรถขึ้นเขา ไปสืบเรื่องบ้านผีสิงที่ไม่มีใครเคยหาเจอ" },
 		{ seconds = 5, outside = true, ride = true, car = { 690, 480 }, people = "ride", fog = { 0.12, 1, 0.3, 0.85 }, joins = true,
-			from = { V(0, 4.15, 0.3), V(0, 3.7, -14) }, to = { V(0, 4.15, -0.1), V(0, 3.7, -14) }, text = "อยู่ๆ หมอกก็ลงจัด จนมองไม่เห็นถนน" },
+			from = { V(0, 4.15, 0.3), V(0, 2.6, -14) }, to = { V(0, 4.15, -0.1), V(0, 2.9, -14) }, text = "อยู่ๆ หมอกก็ลงจัด จนมองไม่เห็นถนน" },
 		{ seconds = 7, outside = true, ride = true, car = { 300, 62 }, pace = "brake", people = "ride", fog = { 1, 0.25, 0.08, 0.6 },
 			from = { V(3, 8, 24), V(0, 6, -20) }, to = { V(5, 6, 20), V(0, 15, -62) }, text = "พอพ้นหมอก คฤหาสน์ทั้งหลังก็อยู่ตรงหน้า" },
 		{ seconds = 4, outside = true, car = { 62, 62 }, people = "house", fog = { 0.25, 0.25, 0, 1 }, lightOut = 0.55,
