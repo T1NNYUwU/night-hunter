@@ -174,6 +174,17 @@ def test_report_adjusts_p_within_one_question(client):
     assert cell["oracle"]["mcnemar_vs_rule"]["p_holm"] == pytest.approx(1 / 32)
 
 
+def test_truth_mass_keeps_the_nights_of_one_commit_apart(client):
+    # game-n1 and game-n4 run on the same commit: right about the player on night 1, wrong on night 4
+    for name, night, nodes in (("game-n1", 1, (5, 5)), ("game-n4", 4, (7, 7))):
+        log = make_log(run_id="sim-c1-m1-pomcp-wander-1", night=night, player_nodes=nodes, gitCommit="c1", mapId="m1")
+        body = {"rows": [{**_row("pomcp", 1, 0), "experiment": name}], "logs": [log]}
+        assert client.post("/v1/sim", json=body, headers={"X-Api-Key": "a"}).status_code == 200
+    for name, mass in (("game-n1", 0.5), ("game-n4", 0.0)):
+        rep = client.get("/v1/report", params={"experiment": name}).json()
+        assert rep["truth_mass_over_time"]["sim"]["m1"]["pomcp"] == [[0, pytest.approx(mass), 2]]
+
+
 def test_human_survival_uses_first_down_event(client):
     # make_log: down event at t=0.5, duration 12.5; second log has no down -> censored at its duration
     quiet = make_log(run_id="run-h-quiet", night=1, condition="rule")

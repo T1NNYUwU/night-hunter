@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -206,17 +207,19 @@ def _first_down(gz: bytes | None) -> float | None:
     return float(min(ts)) if ts else None
 
 
-def _sim_rows(session) -> list[dict]:
-    """Every simulator row. A row with catch > players (impossible; /v1/sim rejects it) is kept with
+def _sim_rows(session, experiment: str, commit: str) -> list[dict]:
+    """The simulator rows of one set. A row with catch > players (impossible; /v1/sim rejects it) is kept with
     bad=True so build_report can leave it out and count it, never silently capped."""
     from sqlalchemy import select
 
-    from .db import SimResult
+    from .db import SimResult as S
 
     out = []
-    for r in session.scalars(select(SimResult).order_by(SimResult.id)).all():
+    # plain columns, not objects: the server is small and a set is thousands of rows
+    for r in session.execute(select(S.id, S.brain, S.bot, S.map_id, S.seed, S.catch, S.players, S.first_catch_t, S.duration,
+                                    S.mean_truth_mass).where(S.experiment == experiment, S.git_commit == commit).order_by(S.id)):
         n = r.players or SIM_PLAYERS
-        out.append({"id": r.id, "experiment": r.experiment, "commit": r.git_commit, "brain": r.brain, "bot": r.bot,
+        out.append({"id": r.id, "experiment": experiment, "commit": commit, "brain": r.brain, "bot": r.bot,
                     "map_id": r.map_id, "seed": r.seed, "catch_rate": r.catch / n, "catches": r.catch, "players": n,
                     "caught": r.catch > 0, "first_catch_t": r.first_catch_t, "duration": r.duration,
                     "mean_truth_mass": r.mean_truth_mass, "bad": r.catch > n})
@@ -227,20 +230,21 @@ def _curve(times, events) -> list[list[float]]:
     return [[t, s] for t, s in kaplan_meier(times, events)]
 
 
-def _select_sim(rows: list[dict], experiment: str | None, commit: str | None) -> tuple[list[dict], list[str]]:
+def _select_sim(session, experiment: str | None, commit: str | None) -> tuple[list[dict], list[str]]:
     """Rows of one (experiment, git_commit): the requested one, else the one with the newest row."""
-    keys: dict = {}
-    for r in rows:
-        k = (r["experiment"], r["commit"])
-        keys[k] = max(keys.get(k, 0), r["id"])
+    from sqlalchemy import func, select
+
+    from .db import SimResult
+
+    keys = {(e, c): newest for e, c, newest in session.execute(
+        select(SimResult.experiment, SimResult.git_commit, func.max(SimResult.id)).group_by(SimResult.experiment, SimResult.git_commit))}
     available = [f"{e}@{c[:7]}" for (e, c), _ in sorted(keys.items(), key=lambda kv: kv[1])]
     if experiment is None and commit is None:
         experiment = next((d for d in DEFAULT_EXPERIMENTS if any(e == d for e, _ in keys)), None)
     cands = [k for k in keys if (experiment is None or k[0] == experiment) and (commit is None or k[1].startswith(commit))]
     if not cands:
         return [], available
-    pick = max(cands, key=lambda k: keys[k])
-    return [r for r in rows if (r["experiment"], r["commit"]) == pick], available
+    return _sim_rows(session, *max(cands, key=lambda k: keys[k])), available
 
 
 DEFAULT_EXPERIMENTS = ("game-n1", "main")  # shown first: the world with the game's own rules, else the simple one
@@ -248,7 +252,7 @@ TM_BIN_S = 15
 TM_MAX_LOGS = 400  # ponytail: decompresses up to this many logs per report; cache per commit if it gets slow
 
 
-def _truth_mass_over_time(session, sim_commit: str | None, this_code) -> dict:
+def _truth_mass_over_time(session, experiment: str | None, sim_commit: str | None, this_code) -> dict:
     """Mean truth mass per TM_BIN_S-second bin of the night: sim logs of the selected commit by map and
     brain (condition), human nights by condition. [[bin start s, mean, rows], ...]."""
     from sqlalchemy import select
@@ -258,11 +262,15 @@ def _truth_mass_over_time(session, sim_commit: str | None, this_code) -> dict:
 
     from .db import HUMAN_NIGHTS, Night, NightLog
 
+    picked = (Night.source == "sim") & (Night.git_commit == sim_commit)
+    night = re.search(r"-n(\d+)$", experiment or "")  # game-n1 and game-n4 share a commit; a log's night tells them apart
+    if night:
+        picked &= Night.night == int(night.group(1))
     acc = {"sim": defaultdict(lambda: defaultdict(lambda: defaultdict(list))), "human": defaultdict(lambda: defaultdict(list))}
     q = (select(Night.source, Night.map_id, Night.condition, Night.git_commit, NightLog.gz)
          .join(NightLog, NightLog.night_id == Night.id).where(Night.schema == 2, Night.outcome != "aborted")
          # only the logs used below: counted human nights and the selected sim commit
-         .where(and_(*HUMAN_NIGHTS, this_code) | ((Night.source == "sim") & (Night.git_commit == sim_commit)))
+         .where(and_(*HUMAN_NIGHTS, this_code) | picked)
          .order_by(Night.id.desc()).limit(TM_MAX_LOGS))
     for source, map_id, cond, commit, gz in session.execute(q).all():
         if source == "sim" and (sim_commit is None or commit != sim_commit):
@@ -305,7 +313,7 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
     from .db import HUMAN_NIGHTS, Night, NightLog, human_code
     from .logs import roster_entries
 
-    sim, available = _select_sim(_sim_rows(session), experiment, commit)
+    sim, available = _select_sim(session, experiment, commit)
     bad = sum(1 for r in sim if r["bad"])
     sim = [r for r in sim if not r["bad"]]
     # one row per (map, bot, brain, seed): keep the lowest id, count the rest
@@ -399,7 +407,7 @@ def build_report(session, experiment: str | None = None, commit: str | None = No
     }
 
     tm, tm_map = defaultdict(list), defaultdict(lambda: defaultdict(list))
-    over_time = _truth_mass_over_time(session, sim[0]["commit"] if sim else None, this_code)
+    over_time = _truth_mass_over_time(session, *((sim[0]["experiment"], sim[0]["commit"]) if sim else (None, None)), this_code)
     for r in sim:
         if r["mean_truth_mass"] is not None:
             tm[r["brain"]].append(r["mean_truth_mass"])
