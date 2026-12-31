@@ -24,9 +24,8 @@ const vsRule = (e, rule) => { const m = e.mcnemar_vs_rule; if (!m || !rule) retu
 const sec = (id, title, what, body) => `<section id="${id}" class="rsec"><h2>${title}</h2>${what ? `<p class="what">${what}</p>` : ""}${body}</section>`;
 let chosen = new URLSearchParams(location.search).get("set") || "", code = new URLSearchParams(location.search).get("code") || "";
 function sets(available, selected) {
-  $("#sets").innerHTML = available.length ? available.map((k) => { const d = SETS[setName(k)] || ["ชุด " + setName(k), "ชุดใหม่ ยังไม่มีคำอธิบาย"],
-      old = available.slice(available.indexOf(k) + 1).some((o) => setName(o) === setName(k));  // (oldest first)
-    return `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(d[0])}${old ? " (รุ่นก่อน)" : ""}</b><small>${esc(d[1])}${old ? " ใช้ปีศาจและบอทรุ่นก่อนหน้า" : ""}</small><code>${esc(k)}</code></button>`; }).join("")
+  $("#sets").innerHTML = available.length ? setList(available).map(({ key: k, name, text }) =>
+    `<button role="radio" aria-checked="${k === selected}" class="${k === selected ? "on" : ""}" data-k="${esc(k)}"><b>${esc(name)}</b><small>${esc(text)}</small><code>${esc(k)}</code></button>`).join("")
     : '<p class="muted">ยังไม่มีผลตัวจำลอง</p>';
 }
 function summary(tree) {  // the answer first: which brain catches most, and is it really better than Rule
@@ -58,7 +57,7 @@ async function load() {
   chosen = r.meta.sim_selected || "";
   sets(r.meta.sim_available, chosen);
   history.replaceState(null, "", location.pathname + (chosen ? "?set=" + encodeURIComponent(chosen) + (code ? "&code=" + encodeURIComponent(code) : "") : ""));
-  const tree = Object.values(r.sim)[0] || {}, setLabel = (SETS[setName(chosen || "@")] || [chosen])[0];
+  const tree = Object.values(r.sim)[0] || {}, setLabel = (setList(r.meta.sim_available).find((s) => s.key === chosen) || { name: chosen }).name;
   const parts = [];
 
   // 2. the answer
