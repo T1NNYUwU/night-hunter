@@ -3,11 +3,11 @@
 --   Waiting  nobody has pressed PLAY yet (title screen)
 --   Day      prepare and shop; the hunter sleeps in its lair (visible); objectives appear
 --   Night    the hunter hunts; complete tonight's objective; caught players go down until revived
---   Report   result of the night, then the next Day (or back to night 1, or the title after escaping)
+--   Report   result of the night, then the next Day (or the end of the run: the lobby, or the title without one)
 -- Objectives by night: supplies (collect crates), power (fix fuse boxes), escape (night 7:
 -- find the relics hidden in the mansion, set them on the four stands before the lion in the hall, take
 -- the key from its open mouth, unlock the front door and walk out into the dark).
--- Lose a night = time runs out or everyone is down → back to night 1.
+-- Lose a night = time runs out or everyone is down → the run is over, everybody goes back to the lobby.
 -- Which hunter brain hunts each night comes from Config (story: smarter every night;
 -- experiment: one random condition per run, for the playtest). Every night is recorded by
 -- Telemetry as a schema-2 research log (hunter decisions, players at 5 Hz, events) and sent
@@ -50,7 +50,6 @@ local LAST_NIGHT = 7
 local REVIVE_SECONDS = 3
 local WAKE_SECONDS = 8 -- the hunter stays asleep for the first seconds of the night
 local PARTY_WAIT = 25 -- the longest a party from the lobby waits for its last member to load
-local AWAY_SECONDS = 90 -- nobody moved, hid or did anything this long: a lost night goes back to the title
 
 local SCHEDULE = Difficulty.SCHEDULE
 local RELICS = { "กล่องดนตรี", "ล็อกเก็ตเงิน", "ตุ๊กตากระเบื้อง", "รูปถ่ายเก่า" } -- the relics of night 7
@@ -110,7 +109,6 @@ function NightCycle.start(house)
 	local downsThisNight = 0
 	local lair = HouseGraph.DEFAULT_LAIR
 	local wakeAt = 0
-	local lastActive = 0 -- server time someone last walked, hid or did something (AWAY_SECONDS)
 
 	local stateFolder = Workspace:FindFirstChild("NightHunterState") or Instance.new("Folder")
 	stateFolder.Name = "NightHunterState"
@@ -199,7 +197,6 @@ function NightCycle.start(house)
 		house = house,
 		hunter = hunter,
 		onItemUsed = function(player, itemId)
-			lastActive = Workspace:GetServerTimeNow()
 			telemetry.event("item", player, { item = itemId })
 		end,
 		phase = function()
@@ -340,7 +337,6 @@ function NightCycle.start(house)
 
 	local function advance(player: Player, coins: number, room: number, position: Vector3)
 		progress += 1
-		lastActive = Workspace:GetServerTimeNow()
 		econ.addCoins(player, coins)
 		hunter.emitSound(room, position, "crate", nil, player) -- every objective is loud work
 		local at = position - origin
@@ -925,7 +921,6 @@ function NightCycle.start(house)
 
 	local function startRun()
 		night = 1
-		lastActive = Workspace:GetServerTimeNow()
 		econ.resetRun()
 		telemetry.beginRun()
 		runCondition = nil
@@ -1097,15 +1092,6 @@ function NightCycle.start(house)
 			return
 		end
 		local now = Workspace:GetServerTimeNow()
-		if phase == "Day" or phase == "Night" then
-			for _, player in Players:GetPlayers() do
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				local v = root and root.AssemblyLinearVelocity
-				if (v and Vector3.new(v.X, 0, v.Z).Magnitude > 1) or (hide and hide.isHidden(player)) then
-					lastActive = now -- (a teleport to the spawn has no velocity, so it never counts)
-				end
-			end
-		end
 		if phase == "Waiting" then
 			if startBy and (arrived() >= partySize or now >= startBy) then
 				startBy = nil
@@ -1158,10 +1144,8 @@ function NightCycle.start(house)
 				beginDay()
 			elseif result == "Complete" then
 				playScene("escaped", goHome)
-			elseif now - lastActive >= AWAY_SECONDS then
-				goHome() -- nobody is playing (AFK): wait for PLAY instead of starting night after night
 			else
-				startRun() -- the hunter won: straight back to night 1
+				goHome() -- the hunter won: there is no second try in here
 			end
 		end
 	end)

@@ -1,4 +1,4 @@
-"""What lies beside the road, 30 long: a ditch, a bank under dead leaves, dry grass, stones, bushes, a post with a reflector. The road's
+"""What lies beside the road, 30 long: a ditch, a bank under dead leaves, dry grass, stones, bushes. The road's
 edge is x = 0 and the wood goes out along +x; both ends fit another one, and turned half round it does for the other side.
 Parts: Verge, Grass (see-through picture, like the pine's)."""
 import os
@@ -33,8 +33,6 @@ for i in range(8):                                     # stones
     p.rings("Stone", [[(x + k * q * math.cos(turn0 + t), y + k * q * .75 * math.sin(turn0 + t), high(x, y + L / 2) + k * z) for t in [2 * math.pi * i / 7 for i in range(7)]] for q, z in ((1, -.4), (1.05, .15), (.8, .6), (.35, .8))], 2, chamfer=False)
 a = Vector((11, -9, 0))                                # a fallen trunk
 p.rings("Dead", [[q + Vector((0, math.cos(t), math.sin(t))) * k for t in [2 * math.pi * i / 7 for i in range(7)]] for q, k in (((a + Vector((0, 0, high(11, 6) + .5))), .75), ((a + Vector((9, 2.4, high(20, 8) + .3))), .5))], 0, chamfer=False)
-p.box("Enamel", (.42, .3, 3.4), (1.0, 4, 1.5), chamfer=False)       # the post
-p.box("Void", (.44, .32, .5), (1.0, 4, 2.75), chamfer=False)
 p.part("Grass")
 for i in range(96):
     x = r.uniform(.3, 6) if i < 48 else r.uniform(5, 26)
@@ -47,7 +45,4 @@ for i in range(96):
         s = Vector((math.cos(a + k), math.sin(a + k), 0)) * h * .5
         lean = Vector((r.uniform(-.2, .2), r.uniform(-.2, .2), 1)) * h
         p.card([(foot - s, foot + s), (foot + lean - s, foot + lean + s)], "bush" if bush else "grass")
-p.part("Reflector")
-for y in (3.8, 4.2):
-    p.sheet("Glow", [(.88, y, 2.55), (1.12, y, 2.55), (1.12, y, 2.95), (.88, y, 2.95)], (0, y - 4, 0))
 p.save(pixels=2048, floor=False)

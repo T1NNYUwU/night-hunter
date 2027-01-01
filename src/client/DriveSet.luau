@@ -26,7 +26,6 @@ local MOVES = { -- Roblox's own movements, by the kind of body
 local LOOKS = {
 	Glass = { Color3.fromRGB(96, 112, 118), Enum.Material.Glass, 0.7, 0.12 }, -- (the last: how much it mirrors)
 	HeadLights = { Color3.fromRGB(214, 210, 196), Enum.Material.Glass, 0 }, -- (Neon while they burn)
-	Reflector = { Color3.fromRGB(255, 200, 130), Enum.Material.Neon, 0 },
 	Puddles = { Color3.fromRGB(24, 29, 36), Enum.Material.SmoothPlastic, 0.1, 0.35 },
 	Dials = { Color3.fromRGB(255, 176, 96), Enum.Material.Neon, 0 }, -- (the clocks and the radio)
 	TailLights = { Color3.fromRGB(190, 24, 18), Enum.Material.Neon, 0 },

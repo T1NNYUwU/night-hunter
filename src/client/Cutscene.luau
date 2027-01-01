@@ -1,7 +1,7 @@
 --!nonstrict
 -- Shows the scenes of Story.luau: the camera, two black bars, a line of text, and the way to skip.
 -- "Story" phase (before night 1, after night 7): the server keeps the time and ends it, early if everybody who watches
--- has asked to. After a lost night the short "caught" scene runs behind the result; that one you leave on your own.
+-- has asked to.
 
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -107,15 +107,12 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 
 	local tune: Sound? = nil
 	local scene: string? = nil -- the one on screen
-	local dismissed: number? = nil -- PhaseEndsAt of the "caught" scene you left
 	local asked = false
 	local places = {} -- [shot] = { from eye, from look, to eye, to look }
 	local outside = nil -- the road and the car, while a scene shows them
 
 	local function askSkip()
-		if scene == "caught" then
-			dismissed = state:GetAttribute("PhaseEndsAt")
-		elseif scene and not asked then
+		if scene and not asked then
 			asked = true
 			remotes:WaitForChild("SkipScene"):FireServer()
 		end
@@ -251,8 +248,6 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 			return nil
 		elseif phase == "Story" then
 			return state:GetAttribute("Scene")
-		elseif phase == "Report" and state:GetAttribute("Result") == "Fail" and dismissed ~= state:GetAttribute("PhaseEndsAt") then
-			return "caught"
 		end
 		return nil
 	end
@@ -311,7 +306,7 @@ function Cutscene.mount(gui: ScreenGui, state: Instance, player: Player, remotes
 			if tune and not tune.Looped and tune.IsLoaded and t < tune.TimeLength and math.abs(tune.TimePosition - t) > 0.3 then
 				tune.TimePosition = math.max(0, t) -- (loaded late, or came in late)
 			end
-			words.Position = UDim2.fromScale(0.5, if scene == "caught" then 0.58 elseif view then 0.79 else 0.5) -- (after a lost night the survey code stands at the foot)
+			words.Position = UDim2.fromScale(0.5, if view then 0.79 else 0.5)
 			words.TextTransparency = 1 - math.clamp(math.min(along, 1 - along) * shot.seconds / 0.6, 0, 1)
 			words.TextStrokeTransparency = 0.5 + 0.5 * words.TextTransparency
 			local need = state:GetAttribute("SceneNeed") or 1

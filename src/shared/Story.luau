@@ -52,10 +52,6 @@ Story.SCENES = {
 		{ seconds = 6, outside = true, car = { 212, 480, -3, -3 }, people = "ride", fog = { 0.25, 1, 0.3, 0.9 },
 			from = { V(3, 6, 196), V(-3, 3, 300) }, to = { V(3, 9, 200), V(-3, 3, 300) }, text = "ในที่สุด บ้านก็ได้พัก" },
 	},
-	caught = {
-		{ seconds = 4.5, level = 1, from = { V(-58, 6, -8), V(0, 5, -8) }, to = { V(-46, 6, -8), V(0, 5, -8) }, text = "บ้านกลับมาเงียบอีกครั้ง" },
-		{ seconds = 3.5, level = 0, from = { V(0, 6, 60), V(0, 6, 80) }, to = { V(0, 6, 64), V(0, 6, 80) }, text = "จนมีคนกลุ่มใหม่เข้ามาสืบเรื่องบ้านผีสิง" },
-	},
 } :: { [string]: { Shot } }
 
 function Story.length(scene: string): number
