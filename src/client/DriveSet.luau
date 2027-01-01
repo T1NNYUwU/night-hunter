@@ -146,6 +146,10 @@ function DriveSet.new()
 			m:ScaleTo(scale)
 		end
 		for _, d in m:GetDescendants() do
+			if d:IsA("MeshPart") and (d.Name == "Grass" or d.Name == "Boughs") then
+				d.DoubleSided = true -- (its cards are made with one side only: half the triangles)
+				d.CastShadow = d.Name ~= "Grass"
+			end
 			local look = LOOKS[d.Name]
 			if look and d:IsA("BasePart") then
 				d.Color, d.Material, d.Transparency, d.Reflectance = look[1], look[2], look[3], look[4] or 0
@@ -159,11 +163,11 @@ function DriveSet.new()
 
 	-- the ground under everything, the gravel before the house, then the road and its sides piece by piece
 	slab(root, Vector3.new(700, 1, 1400), PLACE + Vector3.new(0, -1.6, 560), Color3.fromRGB(30, 28, 25), Enum.Material.Ground)
-	slab(root, Vector3.new(74, 1, 75), PLACE + Vector3.new(0, -0.85, 37.5), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
-	slab(root, Vector3.new(22, 1, 74), PLACE + Vector3.new(0, -0.86, 113), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
+	slab(root, Vector3.new(74, 1, 75), PLACE + Vector3.new(0, -1.5, 37.5), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
+	slab(root, Vector3.new(22, 1, 74), PLACE + Vector3.new(0, -1.5, 113), Color3.fromRGB(70, 68, 64), Enum.Material.Pebble)
 	local rng = Random.new(7)
 	for i, z in { 12.5, 37.5, 62.5 } do
-		stand("Gravel", CFrame.new(0, 0, z) * CFrame.Angles(0, (i - 1) * math.pi / 2, 0))
+		stand("Gravel", CFrame.new(0, 0, z) * CFrame.Angles(0, (i - 1) * math.pi, 0))
 		local name = if i == 3 then "GravelCorner" else "GravelSide"
 		stand(name, CFrame.new(-25, 0, z)) -- (a piece runs out into the lawn on its -X, the corner on its +Z too)
 		stand(name, CFrame.new(25, 0, z) * CFrame.Angles(0, if i == 3 then math.pi / 2 else math.pi, 0))
@@ -178,7 +182,7 @@ function DriveSet.new()
 		stand("Pole", CFrame.new(15.5, 0.6, z))
 	end
 	for _, row in {
-		{ 20, 53, 83 }, { 34, 53, 83, 113 }, { 60, 53, 83, 113 }, { 90, 26, 56, 86, 116 }, { 120, 26, 56, 86, 116 }, { 146, 26, 56, 86, 116 }, -- before the house
+		{ 20, 52, 82 }, { 34, 52, 82, 112 }, { 60, 52, 82, 112 }, { 89.5, 26, 56, 86, 116 }, { 120, 26, 56, 86, 116 }, { 146, 26, 56, 86, 116 }, -- before the house
 		{ 0, 93, 123 }, { -30, 93, 123 }, { -44, 15, 45, 75 }, { -74, 15, 45, 75, 105 }, -- beside and behind it
 	} do
 		for i = 2, #row do

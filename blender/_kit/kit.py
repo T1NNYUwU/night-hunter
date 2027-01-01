@@ -87,6 +87,7 @@ METAL = {"Paint": .3, "Iron": .5, "Brass": .75, "Steel": .75, "Copper": .75}
 # never baked: see-through or shining, always in a part of their own. colour, roughness, opacity, glow
 PLAIN = {
     "Hair1": ((134, 115, 90), .7, 1, 0), "Hair2": ((78, 62, 46), .75, 1, 0), "Hair3": ((160, 142, 116), .65, 1, 0),   # the pedlar's: ash blond going grey
+    "Meadow": ((255, 255, 255), .9, 1, 0),        # the same picture with a whole row of grass in place of the bough, see meadow()
     "Leaves": ((255, 255, 255), .9, 1, 0),        # cut out of a picture, see leaves() and Piece.card()
     "Glass": ((120, 140, 150), 0.02, 0.12, 0),
     "Mirror": ((70, 78, 82), 0.05, 1, 0),
@@ -328,6 +329,19 @@ def material(name, big):
             there = node("VectorMath", [node("TexImage", [uv], image=texture(other)).outputs[0]], operation="SCALE")
             nt.links.new(gain, there.inputs["Scale"])
             dusty = node("MixRGB", [k, dusty, there.outputs[0]]).outputs[0]
+    if name == "Gravel":                           # lumps, ruts and pebbles too small for the mesh
+        at = geo.outputs["Position"]
+        lump = out("Math", "ADD", node("TexNoise", [at, None, .75, 4.0]).outputs[0], out("Math", "MULTIPLY", node("TexNoise", [at, None, 4.0, 3.0]).outputs[0], .3))
+        peb = out("Math", "MAXIMUM", out("Math", "SUBTRACT", .32, node("TexVoronoi", [at, None, 1.5]).outputs[0]), 0.0)
+        lump = out("Math", "ADD", lump, peb)
+        relief = node("Bump")
+        relief.inputs["Strength"].default_value, relief.inputs["Distance"].default_value = 1, .28
+        nt.links.new(lump, relief.inputs["Height"])
+        nt.links.new(normal.outputs[0], relief.inputs["Normal"])
+        nt.links.new(relief.outputs[0], bump.inputs["Normal"])
+        dark = node("VectorMath", [dusty], operation="SCALE")
+        nt.links.new(out("Math", "MULTIPLY_ADD", lump, 1.7, -.1), dark.inputs["Scale"])
+        dusty = dark.outputs[0]
     ends = {"color": node("Emission", [dusty]), "normal": bump}
     for kind, v in (("rough", out("Math", "MAXIMUM", rough, out("Math", "MULTIPLY", dust, 2.0))), ("metal", out("Math", "MULTIPLY", 1.0, METAL.get(name, 0.0)))):
         ends[kind] = node("Emission")
@@ -430,19 +444,55 @@ def leaves():
     return im
 
 
+def meadow():
+    """leaves() again, but its upper half is a long row of many tufts: one strip of it stands for a dozen cards."""
+    path = os.path.join(TEX, "Meadow.png")
+    if not os.path.exists(path):
+        old = leaves()
+        n, rng = old.size[0], np.random.default_rng(3)
+        px = np.array(old.pixels[:], np.float32).reshape(n, n, 4)
+        tuft, row = px[:n // 2 - 12, :n // 2], np.zeros((n // 2, n, 4), np.float32)
+        row[..., :3] = tuft[tuft[..., 3] > .5][:, :3].mean(0) * .8
+        for i in range(26):                            # the tall ones behind, the short ones before them
+            high, wide = int(n * .49 * (1 - .6 * i / 26) * rng.uniform(.8, 1)), int(n * rng.uniform(.16, .26))
+            y, x = np.arange(high) * tuft.shape[0] // high, np.arange(wide) * tuft.shape[1] // wide
+            bit, at = tuft[y][:, x[::rng.choice((-1, 1))]], (np.arange(wide) + rng.integers(n)) % n
+            a = bit[..., 3:]
+            under = row[:high][:, at]
+            row[np.ix_(range(high), at)] = np.concatenate([np.where(a > .3, bit[..., :3] * rng.uniform(.8, 1.1), under[..., :3]), np.maximum(a, under[..., 3:])], 2)
+        px[n // 2:] = row
+        px[n // 2:n // 2 + 6, :, 3] = 0
+        for low, left, right in ((n // 2, 0, n), (0, 0, n // 2)):     # the blades begin at different heights: no straight line where the ground cuts them
+            x = left
+            while x < right:
+                wide = int(rng.integers(3, 9))
+                bare = int(n * .5 * (.05 + .3 * rng.random() ** 1.6))
+                px[low:low + bare, x:min(right, x + wide), 3] = 0
+                x += wide
+        im = bpy.data.images.new("Meadow", n, n, alpha=True)
+        im.pixels.foreach_set(np.clip(px, 0, 1).ravel())
+        im.filepath_raw, im.file_format = path, "PNG"
+        im.save()
+        bpy.data.images.remove(im)
+    im = bpy.data.images.load(path, check_existing=True)
+    im.alpha_mode = "CHANNEL_PACKED"
+    return im
+
+
 def plain(name):
     m = bpy.data.materials.get(name)
     if not m:
         colour, rough, alpha, glow = PLAIN[name]
         m = bpy.data.materials.new(name)
-        m.use_nodes = m.use_backface_culling = True
+        m.use_nodes = True
+        m.use_backface_culling = name not in ("Leaves", "Meadow")     # (MeshPart.DoubleSided in the game)
         b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
         rgb = [(c / 255) ** 2.2 for c in colour] + [1]
         b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value, b.inputs["Alpha"].default_value = rgb, rough, alpha
         b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = rgb, glow
-        if name == "Leaves":
+        if name in ("Leaves", "Meadow"):
             t = m.node_tree.nodes.new("ShaderNodeTexImage")
-            t.image = leaves()
+            t.image = leaves() if name == "Leaves" else meadow()
             m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
             m.node_tree.links.new(t.outputs[1], b.inputs["Alpha"])
             b.inputs["Specular IOR Level"].default_value = .1
@@ -660,19 +710,33 @@ class Piece:
         b.faces.new([b.verts.new(c) for c in corners])
         self._add(mat, b, None, uv, face=face)
 
-    def card(self, rows, spot):
-        """Leaves on a strip. rows: (left, right) from root to tip. spot: "bough", "grass" or "bush". Seen from both sides."""
+    def card(self, rows, spot, mat="Leaves"):
+        """Leaves on a strip. rows: (left, right) from root to tip. spot: "bough", "grass" or "bush". One-sided: in the game its part is DoubleSided."""
         u0, v0, u1, v1 = {"bough": (0, .5, 1, 1), "grass": (0, 0, .5, .49), "bush": (.5, 0, 1, .49)}[spot]
         b, whole, n = bmesh.new(), [], len(rows) - 1
-        for back in (False, True):
-            V = []
-            for i, row in enumerate(rows):
-                V.append([b.verts.new(q) for q in row])
-                t = i / n
-                whole += [(u0 + (u1 - u0) * t, v0), (u0 + (u1 - u0) * t, v1)] if spot == "bough" else [(u0, v0 + (v1 - v0) * t), (u1, v0 + (v1 - v0) * t)]
-            for lo, hi in zip(V, V[1:]):
-                b.faces.new((lo[0], hi[0], hi[1], lo[1]) if back else (lo[0], lo[1], hi[1], hi[0]))
-        self._add("Leaves", b, None, whole, chamfer=False, known=True)
+        V = []
+        for i, row in enumerate(rows):
+            V.append([b.verts.new(q) for q in row])
+            t = i / n
+            whole += [(u0 + (u1 - u0) * t, v0), (u0 + (u1 - u0) * t, v1)] if spot == "bough" else [(u0, v0 + (v1 - v0) * t), (u1, v0 + (v1 - v0) * t)]
+        for lo, hi in zip(V, V[1:]):
+            b.faces.new((lo[0], hi[0], hi[1], lo[1]))  # a bough's upper side
+        self._add(mat, b, None, whole, chamfer=False, known=True)
+
+    def hedge(self, feet, h, lean):
+        """A row of grass along the points feet, h high."""
+        b, whole, V = bmesh.new(), [], []
+        long = sum((q - p).length for p, q in zip(feet, feet[1:]))
+        span = min(1, long / (4 * h))
+        u0 = self.rng.uniform(0, 1 - span)
+        for i, q in enumerate(feet):
+            u = u0 + span * i / (len(feet) - 1)
+            k = self.rng.uniform(.2, .4) if i in (0, len(feet) - 1) else 1      # both ends run out low, no cut edge
+            V.append((b.verts.new(q), b.verts.new(q + (lean + Vector((0, 0, h))) * k)))
+            whole += [(u, .51), (u, .88)]
+        for p, q in zip(V, V[1:]):
+            b.faces.new((p[0], q[0], q[1], p[1]))
+        self._add("Meadow", b, None, whole, chamfer=False, known=True)
 
     def hoop(self, mat, r0, r1, y0, y1, at=(0, 0), a0=0, a1=180, n=24):
         """Flat band bent round a centre (x, z), standing up and facing the front: an archivolt, or a ring with 0 to 360."""
