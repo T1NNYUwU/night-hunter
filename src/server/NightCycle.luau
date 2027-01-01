@@ -46,6 +46,7 @@ local Travel = require(script.Parent.Travel)
 
 local DAY_SECONDS = 30
 local REPORT_SECONDS = 8
+local CODE_SECONDS = 20 -- the report that ends a closed-playtest run: time to write down the survey code
 local LAST_NIGHT = 7
 local REVIVE_SECONDS = 3
 local WAKE_SECONDS = 8 -- the hunter stays asleep for the first seconds of the night
@@ -1054,9 +1055,10 @@ function NightCycle.start(house)
 			return
 		end
 		phase = "Report"
-		phaseEndsAt = Workspace:GetServerTimeNow() + REPORT_SECONDS
 		wakeAt = 0
 		result = if outcome == "Win" and night >= LAST_NIGHT then "Complete" else outcome
+		local showsCode = result ~= "Win" and (state:GetAttribute("SurveyCode") or "") ~= ""
+		phaseEndsAt = Workspace:GetServerTimeNow() + (if showsCode then CODE_SECONDS else REPORT_SECONDS)
 		hunter.setActive(false)
 		if outcome == "Win" then
 			for _, player in Players:GetPlayers() do
